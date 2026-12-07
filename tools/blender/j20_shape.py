@@ -17,6 +17,9 @@ import jk
 from jk import Body, Line, Longeron, Surface
 
 NAME = "j20"
+GLASS = ((0.52, 0.42, 0.16), 0.42)          # the gold tinted canopy (jk_blend.GLASS)
+# the drawing makes it 21.35 m over the fins; satellite pictures measure 20.3 - 20.5 m (specs.js 20.4)
+LENGTH_K = 20.4 / 21.35
 Y_NOSE = 10.05
 Y_PITOT = Y_NOSE                  # the J-20s in service have no nose probe (the prototypes 2001 and 2002 had)
 Z_GROUND = -2.15

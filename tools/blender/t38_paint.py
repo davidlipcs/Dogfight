@@ -38,6 +38,7 @@ def painter(pos, nrm, oid, names, mask):
     lines = np.zeros(len(p))
     for yy in (-1.20, -2.75, -6.45, -8.00, -9.50, -11.00, -12.50):
         lines = np.maximum(lines, P.line_mask(yd - yy, 0.009) * (is_fus | is_nac))
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - 0.12 * lines)[:, None]
     near = np.hypot(ax - 0.30, z - 0.10)
     soot = is_fus * P.smooth(-13.0, -13.4, yd) * P.smooth(0.45, 0.30, near)

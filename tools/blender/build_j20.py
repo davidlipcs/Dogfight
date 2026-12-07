@@ -63,4 +63,4 @@ def refs():
 
 
 B.build_jet(S, M, j20_paint.painter, "j20", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(width=0.40))
+            cockpit=dict(style="j20", width=0.40))

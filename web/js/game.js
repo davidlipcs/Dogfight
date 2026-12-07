@@ -1461,24 +1461,25 @@ function loadTexture(url, onDone) {
 }
 
 // the aircraft built in Blender (tools/blender): assets/<model>.glb
+// the missiles' models (render.js MISSILE_MODELS picks one by the missile's name)
+const MISSILE_GLBS = ['aim9m', 'aim120c', 'r73', 'r77', 'r27r', 'r33', 'asraam', 'micair', 'micaem', 'meteor', 'pl10', 'pl15'];
 const GLB_MODELS = ['f16', 'fa18', 'f22', 'f15', 'f15a', 'f35', 'su35', 'su57', 'mig29', 'mig31', 'gripen', 'typhoon', 'rafale', 'j20', 't38', 't45', 't6'];
 
 async function boot() {
   const status = $('status'), bar = $('bar');
   if (!THREE) { status.textContent = 'A three.js nem töltődött be - ellenőrizd az internetkapcsolatot.'; return; }
   let done = 0;
-  const total = 10 + GLB_MODELS.length;
+  const total = 8 + MISSILE_GLBS.length + GLB_MODELS.length;
   const tick = () => { done++; bar.style.width = `${done / total * 100}%`; };
   let assets;
   try {
-    const [f16, terrain, viper, aggressor, terrainTex, cockpitTex, glbAim9, glbAim120, ...jets] = await Promise.all([
+    const [f16, terrain, viper, aggressor, terrainTex, cockpitTex, ...models] = await Promise.all([
       fetchJSON(assetUrl('f16.json'), tick), fetchJSON(assetUrl('terrain.json'), tick),
       loadTexture(assetUrl('livery_viper.jpg'), tick), loadTexture(assetUrl('livery_aggressor.jpg'), tick),
       loadTexture(assetUrl('terrain_color.jpg'), tick), loadTexture(assetUrl('cockpit.png'), tick),
-      fetchGLB(assetUrl('aim9m.glb'), tick), fetchGLB(assetUrl('aim120c.glb'), tick),
-      ...GLB_MODELS.map((k) => fetchGLB(assetUrl(`${k}.glb`), tick))]);
-    const glb = { aim9m: glbAim9, aim120c: glbAim120 };
-    GLB_MODELS.forEach((k, i) => { glb[k] = jets[i]; });
+      ...[...MISSILE_GLBS, ...GLB_MODELS].map((k) => fetchGLB(assetUrl(`${k}.glb`), tick))]);
+    const glb = {};
+    [...MISSILE_GLBS, ...GLB_MODELS].forEach((k, i) => { glb[k] = models[i]; });
     assets = { f16, terrain, viper, aggressor, terrainTex, cockpitTex, glb };
   } catch (e) {
     status.textContent = 'Betöltési hiba: ' + e.message; console.error(e); return;

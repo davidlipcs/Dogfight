@@ -1,7 +1,8 @@
 """F/A-18E Super Hornet: the shape (pure numpy), measured off its three-view (the top view drawn turned 24.7 degrees:
 measured on the image turned back about the nose; 47.95 px per metre there, the side view 48.0 px per metre after a
 2.3 % correction to the same 18.2 m from the radome tip to the nozzles).  The wing span is scaled to the real 13.62 m
-over the tip launchers (the drawing's is 6 % wider), the ground set for the real 4.88 m height.
+over the tip launchers (the drawing's is 6 % wider), the ground set for the real 4.88 m height; the nose
+shortened to the real 18.31 m overall length (nose_y).
 
 Drawing -> model:  y = 9.30 + y_drawing (y_drawing = 0 at the radome tip, negative aft), x and z as measured.
 
@@ -17,8 +18,18 @@ import jk_std
 
 NAME = "fa18"
 Y0 = 9.30
-Y_NOSE = Y0
-Y_PITOT = Y0
+# the drawing's nose came out 0.9 m too long against the real 18.31 m: its first 3.4 m (to the windscreen) are
+# drawn 2.5 m long, the radome a little blunter for it
+NOSE_CUT = 0.90
+
+
+def nose_y(yd):
+    """Drawing y (from the radome tip) -> model y - Y0, the nose shortened."""
+    return yd if yd <= -3.40 else -3.40 + (yd + 3.40) * (3.40 - NOSE_CUT) / 3.40
+
+
+Y_NOSE = Y0 - NOSE_CUT
+Y_PITOT = Y_NOSE
 Z_GROUND = -1.72
 SPAN_K = 0.952
 
@@ -47,7 +58,7 @@ _D = [
     (-17.20, 0.400, 0.30, 0.350, 0.50, 0.300, 0.60, 0.100, 0.45, -0.200, -0.300),
     (-17.40, 0.100, 0.00, 0.100, 0.00, 0.100, 0.00, 0.100, 0.00, 0.100, 0.100),
 ]
-_T = [(Y0 + r[0],) + tuple(r[1:]) for r in _D]
+_T = [(Y0 + nose_y(r[0]),) + tuple(r[1:]) for r in _D]
 fuselage_ring, SPINE, KEEL = jk_std.fuselage(_T, sharp=(-0.8, 4.75))
 
 

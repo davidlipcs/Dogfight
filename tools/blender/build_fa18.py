@@ -40,11 +40,11 @@ def details():
         Part("matte", None, color=C_DARK)
     Y0 = S.Y0
     # the retractable refuelling probe fairing on the right of the nose, the M61 port on top of the nose
-    tube(grey, [(0.36, Y0 - 3.20, 0.62), (0.36, Y0 - 4.60, 0.70)], [0.05, 0.07], 10, (0.50, 0.53, 0.57))
-    tube(dark, [(0.0, Y0 - 1.95, 0.62), (0.0, Y0 - 2.10, 0.66)], 0.04, 8, C_BLACK)
+    tube(grey, [(0.36, Y0 + S.nose_y(-3.20), 0.62), (0.36, Y0 - 4.60, 0.70)], [0.05, 0.07], 10, (0.50, 0.53, 0.57))
+    tube(dark, [(0.0, Y0 + S.nose_y(-1.95), 0.62), (0.0, Y0 + S.nose_y(-2.10), 0.66)], 0.04, 8, C_BLACK)
     for s in (-1, 1):                                               # the LEX fences, the angle of attack probes
         prism(grey, (s * 1.20, Y0 - 8.60, 0.36), (0, 1, 0), (0, 0, 1), [(0, 0), (-0.55, 0), (-0.55, 0.22), (-0.20, 0.22)], 0.012)
-        prism(grey, (s * 0.40, Y0 - 1.80, 0.10), (0, 1, 0), (s, 0, 0), [(0, 0), (-0.10, 0), (-0.10, 0.10), (-0.02, 0.10)], 0.006)
+        prism(grey, (s * 0.40, Y0 + S.nose_y(-1.80), 0.10), (0, 1, 0), (s, 0, 0), [(0, 0), (-0.10, 0), (-0.10, 0.10), (-0.02, 0.10)], 0.006)
     prism(grey, (0, Y0 - 10.80, float(S.SPINE(Y0 - 10.80))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.35, 0.0), (-0.40, 0.16), (-0.24, 0.16)], 0.012)
     build_object("details", [metal, grey, dark])
 
@@ -64,8 +64,8 @@ def gear():
 
 
 def refs():
-    B.lights_and_refs(S, tail_light=(0.0, S.Y0 - 17.40, 0.10), vapor=(1.90, S.Y0 - 8.70, 0.36), gun=(0.0, S.Y0 - 1.95, 0.62))
+    B.lights_and_refs(S, tail_light=(0.0, S.Y0 - 17.40, 0.10), vapor=(1.90, S.Y0 - 8.70, 0.36), gun=(0.0, S.Y0 + S.nose_y(-1.95), 0.62))
 
 
 B.build_jet(S, M, fa18_paint.painter, "fa18", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(width=0.42))
+            cockpit=dict(style="hornet", width=0.42))

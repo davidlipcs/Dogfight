@@ -66,5 +66,5 @@ def refs():
 
 
 B.build_jet(S, M, mig29_paint.painter, "mig29", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(floor_z=float(S.CANOPY_SILL_Z(4.0)) - 0.62, sill_z=float(S.CANOPY_SILL_Z(4.0)),
-                         panel_z=float(S.CANOPY_SILL_Z(5.0)) + 0.05, russian=True))
+            cockpit=dict(style="fulcrum", floor_z=float(S.CANOPY_SILL_Z(4.0)) - 0.62, sill_z=float(S.CANOPY_SILL_Z(4.0)),
+                         russian=True))

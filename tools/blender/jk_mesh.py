@@ -81,9 +81,14 @@ def fuselage():
         for j in range(nc):
             a, b = i * nc + j, i * nc + (j + 1) % nc
             c = verts[[a, b, b + nc, a + nc]].mean(axis=0)
-            if S.Y_CAN1 + 0.05 < c[1] < S.Y_WS0 - 0.05 and abs(c[0]) < float(S.CANOPY_SILL_X(c[1])) - 0.03 \
-                    and c[2] > float(S.CANOPY_SILL_Z(c[1])) - 0.02:
-                continue                                    # the cockpit opening under the canopy
+            if S.Y_CAN1 + 0.05 < c[1] < S.Y_WS0 - 0.05 and abs(c[0]) < float(S.CANOPY_SILL_X(c[1])) - 0.03:
+                # the cockpit opening under the canopy: the skin over the sill, and the top skin a little under it
+                # (a flat topped body like the F-35's would otherwise cross the cockpit tub; its sides stay)
+                q = verts[[a, b, b + nc, a + nc]]
+                n = np.cross(q[2] - q[0], q[3] - q[1])
+                dz = c[2] - float(S.CANOPY_SILL_Z(c[1]))
+                if dz > -0.02 or (dz > -0.45 and abs(n[2]) > 0.5 * np.linalg.norm(n)):
+                    continue
             if in_hole(c):
                 continue
             faces.append((a, b, b + nc, a + nc))
@@ -115,17 +120,13 @@ def _surface_parts(srf, cuts, span_a, span_b, step=0.22):
         name, s0, s1, edge, c0, c1 = cut
         return c0 + (c1 - c0) * (sp - s0) / max(s1 - s0, 1e-9)
 
-    def s_front(sp):                     # where the fixed part starts (after a leading edge flap)
-        for c in le_cuts:
-            if c[1] - 1e-6 <= sp <= c[2] + 1e-6:
-                return chord_m(c, sp) / float(srf.chord(sp)) + 0.004
-        return 0.0
-
-    def s_back(sp):
-        for c in te_cuts:
-            if c[1] - 1e-6 <= sp <= c[2] + 1e-6:
-                return 1.0 - chord_m(c, sp) / float(srf.chord(sp)) - 0.004
-        return 1.0
+    def band(cuts_, mid, edge_of):
+        """The edge of the fixed part along a spanwise band: it follows the cut of the moving part that covers the
+        band all the way (a constant chord fraction would leave a wedge shaped gap where the cut tapers)."""
+        for c in cuts_:
+            if c[1] - 1e-6 <= mid <= c[2] + 1e-6:
+                return lambda sp, c=c: edge_of(chord_m(c, sp) / float(srf.chord(sp)))
+        return None
 
     # the fixed part in spanwise bands between all the cut ends
     ends = sorted(set([span_a, span_b] + [c[1] for c in cuts] + [c[2] for c in cuts]))
@@ -133,8 +134,9 @@ def _surface_parts(srf, cuts, span_a, span_b, step=0.22):
     fixed = []
     for a, b in zip(ends, ends[1:]):
         mid = 0.5 * (a + b)
-        v, f = srf.patch(a, b, lambda sp: s_front(mid) if s_front(mid) > 0 else 0.0,
-                         lambda sp: s_back(mid) if s_back(mid) < 1 else 1.0, step=step)
+        front = band(le_cuts, mid, lambda k: k + 0.004) or (lambda sp: 0.0)
+        back = band(te_cuts, mid, lambda k: 1.0 - k - 0.004) or (lambda sp: 1.0)
+        v, f = srf.patch(a, b, front, back, step=step)
         fixed.append(Piece(v, f))
     tip_ring = srf.tip_cap(span_b)
     fixed.append(Piece(tip_ring, [tuple(range(len(tip_ring)))]))
@@ -254,24 +256,102 @@ def nacelle():
     return dict(skin=skin + lip_piece, duct=duct_piece + cap)
 
 
+def _ring_at(ang, cx, cz, hw, hh, k, y):
+    """jk.rounded_ring at the given angles (radians, 0 = right, counting towards the top)."""
+    c, s_ = np.cos(ang), np.sin(ang)
+    ex = 2.0 / k
+    x = cx + hw * np.sign(c) * np.abs(c) ** ex
+    z = cz + hh * np.sign(s_) * np.abs(s_) ** ex
+    return np.stack([x, np.full(len(ang), float(y)), z], axis=1)
+
+
 def nozzle():
-    """Round nozzles - or flat two dimensional ones (NOZZLE with hw / hh / n: half width, half height, squareness)."""
+    """The nozzles: round ones with the petals (flaps) of an afterburning nozzle, a sawtooth edged one (F-35), plain
+    ones (no afterburner) - or flat two dimensional ones (NOZZLE with hw / hh / n: half width, half height,
+    squareness).  NOZZLE keys: x, z, y0 (front), y1 (exit), r0, r1, petals (count), style ("petals", "saw", "plain"),
+    tip (how far the petal tips / teeth reach back), ring (the actuator ring round the petals' roots: True / False).
+    Returns the outer metal, the dark lining (seen from inside) and the sooty core (the turbine's tail cone and the
+    flame holder ring deep inside)."""
     n = S.NOZZLE
     k = n.get("n", 2.0)
+    flat = "hw" in n
     hw0, hh0 = n.get("hw", n["r0"]), n.get("hh", n["r0"])
     sh = n["r1"] / n["r0"]
+    y0, y1 = n["y0"], n["y1"]
+    cx, cz = n["x"], n["z"]
+    npet = 0 if flat else int(n.get("petals", 0))
+    style = n.get("style", "petals" if npet else "plain")
+    if style == "plain":
+        npet = 0
+    # the angles: per petal m + 1 points, the last one at the same angle as the next petal's first, so that the
+    # petals overlap with a little step (the edge of the plate on top)
+    if style == "petals":
+        m = 4
+        per = np.linspace(0.0, 1.0, m + 1)
+        phase = np.tile(per, npet)
+        ang = 0.5 * np.pi + 2 * np.pi * (np.repeat(np.arange(npet), m + 1) + phase) / npet
+    elif style == "saw":
+        m = 6
+        phase = np.tile(np.arange(m) / m, npet)
+        ang = 0.5 * np.pi + 2 * np.pi * (np.repeat(np.arange(npet), m) + phase) / npet
+    else:
+        phase = np.zeros(32)
+        ang = 0.5 * np.pi + 2 * np.pi * np.arange(32) / 32
+    seg = len(ang)
+    tip = n.get("tip", 0.05 if style == "petals" else 0.11)
 
-    def ring(y, s, inset=0.0):
-        return jk.rounded_ring(n["x"], n["z"], hw0 * s - inset, hh0 * s - inset, hh0 * s - inset, k, k, 32, y=y)
-    outer = np.array([ring(n["y0"] + 0.02, 1.0), ring(n["y0"] - 0.10, 0.99), ring(n["y1"] + 0.05, sh * 1.01),
-                      ring(n["y1"], sh)])
-    inner = np.array([ring(n["y1"], sh, 0.03), ring(n["y1"] + 0.6, sh, 0.08)])
-    p = Piece(outer.reshape(-1, 3), jk.grid_faces(4, 32), mat="metal")
+    def ring(y, sc, inset=0.0, mod=None, yoff=None):
+        r = _ring_at(ang, cx, cz, hw0 * sc - inset, hh0 * sc - inset, k, y)
+        if mod is not None:
+            r[:, 0] = cx + (r[:, 0] - cx) * mod
+            r[:, 2] = cz + (r[:, 2] - cz) * mod
+        if yoff is not None:
+            r[:, 1] += yoff
+        return r
+
+    L = y0 - y1
+    scale = lambda y: 0.99 + (sh - 0.99) * (y0 - 0.10 - y) / max(L - 0.10, 1e-6)     # the convergent taper
+    rings = [ring(y0 + 0.02, 1.0), ring(y0 - 0.10, 0.99)]
+    if style == "petals":
+        yp = y1 + 0.55 * L                                  # where the petals start
+        over = 1.0 + 0.016 * phase                          # each plate rises to its edge, then the next one starts
+        if n.get("ring", True):
+            rings += [ring(yp + 0.06, scale(yp + 0.06)), ring(yp + 0.05, scale(yp + 0.05) * 1.018),
+                      ring(yp - 0.01, scale(yp - 0.01) * 1.018), ring(yp - 0.02, scale(yp - 0.02) * 0.998)]
+        else:
+            rings += [ring(yp, scale(yp))]
+        for t in (0.35, 0.70):
+            y = yp - 0.02 - t * (yp - 0.02 - y1)
+            rings.append(ring(y, scale(y), mod=over))
+        tips = -tip * (1.0 - (2.0 * phase - 1.0) ** 2)      # rounded petal tips reaching back
+        rings.append(ring(y1, sh, mod=over, yoff=tips))
+    elif style == "saw":
+        tri = 1.0 - np.abs(2.0 * phase - 1.0)
+        rings += [ring(y1 + 0.35 * L, scale(y1 + 0.35 * L)), ring(y1 + 0.05, sh * 1.005)]
+        tips = -tip * tri                                   # the teeth
+        rings.append(ring(y1, sh, yoff=tips))
+    else:
+        tips = None
+        rings += [ring(y1 + 0.05, sh * 1.01), ring(y1, sh)]
+    outer = np.array(rings)
+    inner0 = ring(y1, sh, 0.03, mod=(1.0 + 0.016 * phase) if style == "petals" else None, yoff=tips)
+    inner = np.array([inner0, ring(y1 + 0.25, sh, 0.06), ring(y1 + 0.75, sh, 0.10)])
+    p = Piece(outer.reshape(-1, 3), jk.grid_faces(len(outer), seg), mat="metal")
     lipf = np.array([outer[-1], inner[0]])
-    p = p + Piece(lipf.reshape(-1, 3), jk.grid_faces(2, 32), mat="metal")
-    d = Piece(inner.reshape(-1, 3), [tuple(reversed(f)) for f in jk.grid_faces(2, 32)], mat="dark")
-    d = d + Piece(inner[-1], [tuple(range(32))], mat="dark")
-    return p, d
+    p = p + Piece(lipf.reshape(-1, 3), jk.grid_faces(2, seg), mat="metal")
+    d = Piece(inner.reshape(-1, 3), [tuple(reversed(f)) for f in jk.grid_faces(len(inner), seg)], mat="dark")
+    d = d + Piece(inner[-1], [tuple(range(seg))], mat="dark")
+    # deep inside: the turbine's tail cone and the flame holder ring (sooty, seen from behind)
+    rr = min(hw0, hh0) * sh
+    yb = y1 + 0.73
+    a24 = 0.5 * np.pi + 2 * np.pi * np.arange(24) / 24
+    base = _ring_at(a24, cx, cz, 0.36 * rr, 0.36 * rr, 2.0, yb)
+    cone = Piece(np.vstack([base, [[cx, yb - 0.38 * rr - 0.10, cz]]]),
+                 [(j, (j + 1) % 24, 24) for j in range(24)] + [tuple(range(24))[::-1]], mat="soot")
+    h0 = _ring_at(a24, cx, cz, 0.58 * rr, 0.58 * rr, 2.0, y1 + 0.44)     # (narrow end towards the exit: it faces
+    h1 = _ring_at(a24, cx, cz, 0.74 * rr, 0.74 * rr, 2.0, y1 + 0.54)     # back, the way one looks in)
+    holder = Piece(np.vstack([h0, h1]), jk.grid_faces(2, 24), mat="soot")
+    return p, d, cone + holder
 
 
 def boom():
@@ -319,14 +399,15 @@ def airframe(shape):
     else:
         out["nacelle_R"], out["nacelle_L"] = nac["skin"], nac["skin"].mirrored()
         out["duct_R"], out["duct_L"] = nac["duct"], nac["duct"].mirrored()
-    nz, nd = nozzle() if getattr(S, "NOZZLE", None) else (None, None)
+    nz, nd, nk = nozzle() if getattr(S, "NOZZLE", None) else (None, None, None)
     if nz is None:
         pass
     elif abs(S.NOZZLE["x"]) < 1e-6:                        # one engine
-        out["nozzle_C"], out["nozzle_in_C"] = nz, nd
+        out["nozzle_C"], out["nozzle_in_C"], out["nozzle_core_C"] = nz, nd, nk
     else:
         out["nozzle_R"], out["nozzle_L"] = nz, nz.mirrored()
         out["nozzle_in_R"], out["nozzle_in_L"] = nd, nd.mirrored()
+        out["nozzle_core_R"], out["nozzle_core_L"] = nk, nk.mirrored()
     if getattr(S, "BOOM", None):
         bm = boom()
         out["boom_R"], out["boom_L"] = bm, bm.mirrored()

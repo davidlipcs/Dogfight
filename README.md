@@ -69,6 +69,16 @@ rakétát és ágyút használnak, notcholnak, flare-t és chaffot szórnak.
 - **Rangok**: századostól te választod a kísérőidet (arckép és képességek alapján), őrnagytól a helyet, az időpontot és a gépet is. Alatta a vezért, kísérőt és feladatot kapod.
 - **Javítások**: a T-6 kabinja (a szemmagasság hibás volt), nincs utánégető a T-6 és a T-45 gépen, rendes betonburkolat az aprón.
 
+## Valósághűbb gépek (12 javítás mind a 17 gépen)
+
+- **Saját kabin minden gépben:** a képernyők száma és helye, középső vagy oldalsó bot, HUD (az F-35-ben nincs, ott a sisak a kijelző), F-22 középső konzol, orosz gépeken türkiz falak és mutatós műszerek. A műszerfal kézközelben van, a kabinkád zárt (nem látszik be a törzs).
+- **Saját kijelzők:** F-15A / ACTIVE és T-6: mutatós órák; MiG-29 / MiG-31: régi szovjet műszerek, SPO-15 lámpás RWR; Szu-35, Szu-57, Gripen, Typhoon, Rafale, J-20, T-38, T-45: üveg-PFD; F-35: egy nagy panoráma-képernyő. Minden oldal a gép saját nevét, hajtóművét, rakétáit írja.
+- **Nemzetenként saját rakéták** (10 új modell): orosz R-73 / R-77 / R-27R / R-33, európai MICA, Meteor, ASRAAM, kínai PL-10 / PL-15. A MiG-29 R-73-mal és R-27R-rel, a MiG-31 R-33-mal, a magyar Gripen AIM-9M-mel és AIM-120-szal repül.
+- **Második pilóta** a kétüléseseken (F-15EX, F-15 ACTIVE, MiG-31, T-38, T-45, T-6), minden gépben ül pilóta.
+- **Utánégető gépenként:** saját méret és szín, teljes utánégetőnél lökéshullám-gyémántok; nem fehéredik ki az égen.
+- **Domború panelvonalak**, a szürke festés nem fakul ki a napfényben, sötétebb F-35, aranyos kabinüveg (F-16, F-22, F-35, J-20, Szu-57).
+- **Valódi méretek:** F/A-18E 18,3 m, J-20 20,4 m, Typhoon fesztáv 10,95 m, T-38 magasság 3,92 m. Lezárt beömlők és fúvócsövek (nem lehet átlátni), szirmos fúvócsövek, MiG-31 hátsó kabin navigátorral, T-6 farokkód javítva.
+
 ## A csapatod felszáll
 
 Bevetésnél a vezéred, a kísérőid és a szövetséges gépek **a kifutón állnak előtted**, sorokban, és **előbb szállnak fel**: az első sor indul először, rádión jelentik, hogy gurulnak, és a levegőben veszik át a saját feladatukat. Te utánuk indulsz, és beéred őket. Legfeljebb 9 gép fér a kifutóra, a többi már a levegőben vár.

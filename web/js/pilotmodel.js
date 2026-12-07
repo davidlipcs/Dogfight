@@ -12,7 +12,30 @@ const SKIN = 0xc79a76;
 const lin = (n) => new THREE.Color(n).convertSRGBToLinear();
 const mat = (color, rough = 0.6, metal = 0.05, extra = {}) => new THREE.MeshStandardMaterial({ color: lin(color), roughness: rough, metalness: metal, ...extra });
 
+// the other jets' crews (and the back seaters): a light figure, one copy per outfit, cloned (shared meshes)
+const LOW = new Map();
+function buildLow(o, opts) {
+  const root = new THREE.Group(), g = new THREE.Group();
+  root.add(g); g.rotation.x = Math.PI / 2;
+  const add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz); g.add(mesh); return mesh; };
+  const suit = mat(o.suit, 0.85, 0);
+  add(new THREE.SphereGeometry(0.155, 16, 10), mat(o.helmet, 0.32, 0.12), 0, 0.012, 0.012, 1.0, 1.1, 1.14);
+  add(new THREE.SphereGeometry(0.15, 16, 10), new THREE.MeshStandardMaterial({ color: lin(0x1b2228), roughness: 0.08, metalness: 0.5, envMap: opts.env || null, envMapIntensity: 1.4 }),
+    0, 0.012, -0.07, 0.97, 0.52, 0.56);
+  add(new THREE.SphereGeometry(0.095, 12, 8), mat(0x2c312e, 0.75, 0.05), 0, -0.07, -0.108, 0.9, 0.78, 0.7);
+  add(new THREE.SphereGeometry(0.2, 14, 10), suit, 0, -0.36, 0.06, 1.2, 0.8, 0.7);
+  add(new THREE.CylinderGeometry(0.17, 0.2, 0.34, 12), suit, 0, -0.55, 0.08, 1.15, 1, 0.7);
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.06, 0.46, 0.012), mat(0x2a2d30, 0.9, 0), s * 0.11, -0.45, -0.075).rotation.z = s * 0.16;
+  root.userData.helmet = true;
+  return root;
+}
+
 export function buildPilot(outfit, opts = {}) {
+  if (opts.low) {
+    const key = JSON.stringify(outfit || PLAIN);
+    if (!LOW.has(key)) LOW.set(key, buildLow(outfit || PLAIN, opts));
+    return LOW.get(key).clone();
+  }
   const o = outfit || PLAIN;
   const root = new THREE.Group();
   const g = new THREE.Group();                       // built with Y up and the face toward -Z, turned into the aircraft frame below

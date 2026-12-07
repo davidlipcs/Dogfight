@@ -41,6 +41,7 @@ def painter(pos, nrm, oid, names, mask):
     lines = np.zeros(len(p))
     for yy in (-0.62, -0.75, -1.60, -2.55, -6.30, -7.40, -8.60):
         lines = np.maximum(lines, P.line_mask(yd - yy, 0.009) * is_fus)
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - 0.12 * lines)[:, None]
     # exhaust stain along the cowling sides behind the stacks
     stain = is_fus * (np.abs(n[:, 0]) > 0.4) * P.smooth(-1.25, -1.45, yd) * P.smooth(-3.2, -1.8, yd) \

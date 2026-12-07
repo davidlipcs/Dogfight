@@ -89,6 +89,7 @@ def painter(pos, nrm, oid, names, mask):
     lines = np.zeros(len(p))
     for yy in (Y_RADOME, 4.30, 0.05, -3.00, -6.40):
         lines = np.maximum(lines, P.line_mask(y - yy, 0.010) * (is_fus | is_nac))
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - 0.15 * lines)[:, None]
 
     # red stars on the wings (top and bottom) and the fins

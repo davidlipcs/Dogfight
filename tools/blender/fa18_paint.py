@@ -37,7 +37,7 @@ def painter(pos, nrm, oid, names, mask):
     rgb[is_fin] = UPPER
     rgb = rgb * (0.965 + 0.07 * P.fbm(p, 1.3, 3, seed=3))[:, None]          # the weathered navy finish
     rgb = rgb * (0.985 + 0.03 * P.fbm(p, 0.22, 2, seed=9))[:, None]
-    rad = is_fus & (yd > -2.30)
+    rad = is_fus & (yd > S.nose_y(-2.30))
     rgb[rad] = RADOME
 
     lines = np.zeros(len(p))
@@ -45,6 +45,7 @@ def painter(pos, nrm, oid, names, mask):
         lines = np.maximum(lines, P.line_mask(yd - yy, 0.011) * (is_fus | is_nac))
     for xx in (3.10, 4.30, 5.50):
         lines = np.maximum(lines, P.line_mask(ax - xx, 0.009) * is_wing * (np.abs(n[:, 2]) > 0.5))
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - 0.18 * lines)[:, None]
     near = np.hypot(ax - 0.58, z - 0.04)
     soot = is_fus * P.smooth(-16.2, -16.8, yd) * P.smooth(0.70, 0.46, near)
@@ -65,7 +66,7 @@ def painter(pos, nrm, oid, names, mask):
         insignia(sel, yd * s_, z, (-7.90 * s_, 0.10), 0.30)
 
     txt = np.zeros(len(p))
-    nose = is_fus & (np.abs(n[:, 0]) > 0.5) & (yd > -3.4) & (yd < -1.2)
+    nose = is_fus & (np.abs(n[:, 0]) > 0.5) & (yd > -3.4) & (yd < S.nose_y(-1.2))
     txt[nose] = P.text_mask(MODEX, (yd[nose] + 2.40) * sx[nose], z[nose], (0.0, 0.22), 0.30)
     eng = is_fus & (np.abs(n[:, 0]) > 0.5) & (yd < -11.5) & (yd > -14.5)
     txt[eng] = np.maximum(txt[eng], P.text_mask("NAVY", (yd[eng] + 13.0) * sx[eng], z[eng], (0.0, 0.20), 0.26))

@@ -43,6 +43,7 @@ def painter(pos, nrm, oid, names, mask):
     lines = np.zeros(len(p))
     for yy in (-1.30, -2.20, -5.75, -7.20, -8.80, -10.20):
         lines = np.maximum(lines, P.line_mask(yd - yy, 0.009) * (is_fus | is_nac))
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - 0.12 * lines)[:, None]
 
     wtop = is_wing & (n[:, 2] > 0.5) & (x < 0)

@@ -18,7 +18,7 @@ NAME = "t38"
 Y0 = 7.00
 Y_NOSE = Y0 - 0.69
 Y_PITOT = Y0
-Z_GROUND = -1.20
+Z_GROUND = -1.30                 # (the model stood 3.82 m tall on its wheels: 10 cm more gear for the real 3.92 m)
 
 _D = [
     # y_drw  spine  shoul x z     upper x z      edge x z       lower x z      keel

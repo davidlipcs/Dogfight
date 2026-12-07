@@ -78,6 +78,7 @@ def painter(pos, nrm, oid, names, mask):
     for xx in (3.40, 4.70, 6.20):
         lines = np.maximum(lines, P.line_mask(ax - xx, 0.010) * is_wing * (np.abs(n[:, 2]) > 0.5))
     lines = np.maximum(lines, P.line_mask(z - 1.4, 0.010) * is_fin)
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - 0.18 * lines)[:, None]
 
     near = np.hypot(ax - 1.18, z + 0.46)

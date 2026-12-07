@@ -68,4 +68,4 @@ def refs():
 
 
 B.build_jet(S, M, rafale_paint.painter, "rafale", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(width=0.36))
+            cockpit=dict(style="rafale", width=0.36))

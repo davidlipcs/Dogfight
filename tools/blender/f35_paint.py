@@ -12,10 +12,10 @@ import jk_paint as P
 
 TAIL_CODE = "HL"
 SERIAL = "AF 12-5050"
-GREY = (0.500, 0.505, 0.505)
-BELLY = (0.535, 0.540, 0.540)
-EDGE = (0.600, 0.605, 0.600)
-MARK = (0.330, 0.335, 0.340)
+GREY = (0.420, 0.425, 0.430)          # FS 36170, the dark grey of the F-35 (it read too light at 0.50)
+BELLY = (0.450, 0.455, 0.460)
+EDGE = (0.520, 0.525, 0.525)
+MARK = (0.280, 0.285, 0.290)
 Y_RADOME = 6.40
 
 
@@ -49,6 +49,7 @@ def painter(pos, nrm, oid, names, mask):
     for yy in (Y_RADOME, 4.20, 1.60, -0.80, -3.20, -5.40):
         zig = 0.12 * np.abs(((ax * 3.0) % 2.0) - 1.0)
         lines = np.maximum(lines, P.line_mask(y - yy - zig, 0.016) * (is_fus | is_nac))
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = P.mix(rgb, EDGE, 0.55 * lines)
     near = np.hypot(x, z - 0.12)
     soot = is_fus * P.smooth(-5.9, -6.4, y) * P.smooth(0.85, 0.60, near)

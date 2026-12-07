@@ -315,7 +315,7 @@ export const T38C = {
   clAlpha: 3.6, clMax: 1.25, alphaStall: 22, alphaLimit: 19, cd0: 0.0165, kInduced: 0.13, pylonCd: 0,
   waveDrag: [[0, 0], [0.86, 0], [0.92, 0.008], [0.98, 0.03], [1.05, 0.045], [1.2, 0.046], [1.5, 0.04]],
   gMax: 7.33, gMin: -2.9, rollRate: 420, yawBeta: 6, airbrakeCd: 0.05, hp: 70, rcsFront: 1, rcsSide: 3,
-  gearHeight: 1.49, tailStrike: 12, rotateIas: 70,
+  gearHeight: 1.59, tailStrike: 12, rotateIas: 70,
   hitboxes: [[[0, 0, 0], [0.7, 7, 0.65]], [[0, -2, -0.25], [3.85, 1.6, 0.15]], [[0, -5.6, 1.2], [2.3, 1.0, 1.4]]],
   gunPos: [0, 5, -0.2],
 };
@@ -442,11 +442,14 @@ export const J20 = jet(F15EX, {
 
 // the missiles under their own names (the game's AIM-9M / AIM-120A stations: IR and active radar)
 const NAMES = { ru: ['R-73', 'R-77'], se: ['IRIS-T', 'Meteor'], uk: ['ASRAAM', 'Meteor'], fr: ['MICA IR', 'MICA EM'], cn: ['PL-10', 'PL-15'] };
+// jets that carry other missiles than their nation's newest pair: the MiG-29 (9.12) the semi-active R-27R,
+// the MiG-31 the long range R-33 under its belly, the Hungarian Gripen C the AIM-9 and the AIM-120
+const AAM = { mig29: ['R-73', 'R-27R'], mig31: ['R-73', 'R-33'], gripen: ['AIM-9M', 'AIM-120A'] };
 export const WEAPON_CLASS = {};
-for (const [ir, arh] of Object.values(NAMES)) { WEAPON_CLASS[ir] = 'AIM-9M'; WEAPON_CLASS[arh] = 'AIM-120A'; }
+for (const [ir, arh] of [...Object.values(NAMES), ...Object.values(AAM)]) { WEAPON_CLASS[ir] = 'AIM-9M'; WEAPON_CLASS[arh] = 'AIM-120A'; }
 const named = (set, n) => (n ? { 'AIM-9M': { ...set['AIM-9M'], name: n[0] }, 'AIM-120A': { ...set['AIM-120A'], name: n[1] } } : set);
 export function missilesFor(spec, enemy) {
-  const n = NAMES[spec.nation || (spec.id && spec.id.startsWith('su') ? 'ru' : '')];
+  const n = AAM[spec.id] || NAMES[spec.nation || (spec.id && spec.id.startsWith('su') ? 'ru' : '')];
   return named(enemy ? BANDIT_MISSILES : PLAYER_MISSILES, n);
 }
 export const RU_MISSILES = named(BANDIT_MISSILES, NAMES.ru);

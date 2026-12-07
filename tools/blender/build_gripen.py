@@ -65,4 +65,4 @@ def refs():
 
 
 B.build_jet(S, M, gripen_paint.painter, "gripen", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(width=0.36))
+            cockpit=dict(style="gripen", width=0.36))

@@ -55,6 +55,7 @@ def painter(pos, nrm, oid, names, mask):
         lines = np.maximum(lines, P.line_mask(ax - xx, 0.010) * is_wing * (np.abs(n[:, 2]) > 0.5))
     lines = np.maximum(lines, P.line_mask(z - 0.55, 0.010) * is_fin)
     lines = np.maximum(lines, P.line_mask(ax - 0.62, 0.012) * is_fus * (n[:, 2] > 0.6) * (y < 5.5) * (y > -3.0))
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - (1.0 - LINE) * lines)[:, None]
 
     # the auxiliary intake louvers on top of the LERX (open on the ground: dark slots)

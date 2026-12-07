@@ -18,6 +18,7 @@ import jk
 from jk import Body, Line, Longeron, Surface
 
 NAME = "su57"
+GLASS = ((0.50, 0.42, 0.18), 0.40)          # the gold tinted canopy (jk_blend.GLASS)
 Y_NOSE = 10.05
 Y_PITOT = 10.05
 Z_GROUND = -1.62

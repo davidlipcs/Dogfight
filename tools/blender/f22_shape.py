@@ -16,6 +16,7 @@ import jk
 import jk_std
 
 NAME = "f22"
+GLASS = ((0.58, 0.45, 0.12), 0.50)          # the gold tinted canopy (jk_blend.GLASS)
 Y0 = 9.62
 Y_NOSE = Y0
 Y_PITOT = Y0

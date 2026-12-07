@@ -1,6 +1,6 @@
 """Eurofighter Typhoon: the shape (pure numpy), measured off its three-view (Wikimedia Commons "Eurofighter Typhoon
-3-view"; 35.78 px per metre: 15.96 m from the nose to the fin tip).  The span is stretched to the real 10.95 m over
-the wing tip pods (the drawing's is 10.4 m) and the ground set for the real 5.28 m height.
+3-view"; 35.78 px per metre: 15.96 m from the nose to the fin tip).  The wing is pulled in so the real 10.95 m span is
+over the wing tip pods (WING_K) and the ground set for the real 5.28 m height.
 
 Drawing pixels -> metres:  top view (nose to the left) y = (780 - X) / 35.78, x = |Y - 1276.5| / 35.78;
 side view y = (773.9 - X) / 35.78, z = (993 - Y) / 35.78 (z = 0: the nose tip).
@@ -20,7 +20,6 @@ NAME = "typhoon"
 Y_NOSE = 8.00
 Y_PITOT = 8.00
 Z_GROUND = -1.98
-SPAN_K = 10.95 / 10.42           # the real span over the drawing's
 
 # y | spine z | shoulder (x, z) | upper side (x, z) | edge (x, z) | lower side (x, z) | keel z
 _T = [
@@ -97,9 +96,17 @@ def canopy_stations():
 
 # ------------------------------------------------------------------ cranked delta (LE 53 deg), straight trailing edge
 Z_WING = 0.10
-X_WTIP = 5.40
-_LE = jk.Lin([(0.95, 2.20), (1.16, 1.82), (5.40, -3.40)])
-_TE = jk.Lin([(0.95, -5.05), (5.40, -5.10)])
+# the real 10.95 m span is over the wingtip pods: the drawing's wing (tip at 5.40) pulled in to put them there
+WING_K = (5.285 - 0.95) / (5.40 - 0.95)
+
+
+def _wx(x):
+    return 0.95 + (x - 0.95) * WING_K
+
+
+X_WTIP = _wx(5.40)
+_LE = jk.Lin([(0.95, 2.20), (_wx(1.16), 1.82), (_wx(5.40), -3.40)])
+_TE = jk.Lin([(0.95, -5.05), (_wx(5.40), -5.10)])
 
 
 def wing_le(x):
@@ -114,12 +121,12 @@ def wing_z(x):
     return Z_WING + 0.0 * np.asarray(x, float)
 
 
-WING = Surface([(x, float(_LE(x)), float(_TE(x)), Z_WING, t) for x, t in ((0.95, 0.050), (1.16, 0.050), (3.20, 0.040),
-                                                                           (5.40, 0.035))], nc=20)
-FLAP = (1.20, 3.20, 0.85, 0.70)
-AIL = (3.20, 5.20, 0.70, 0.55)
-LEF = (2.30, 5.30, 0.42, 0.30)
-TIP_POD = dict(x=5.46, z=Z_WING, y0=-3.05, y1=-5.25, r=0.13)
+WING = Surface([(x, float(_LE(x)), float(_TE(x)), Z_WING, t) for x, t in ((0.95, 0.050), (_wx(1.16), 0.050), (_wx(3.20), 0.040),
+                                                                           (_wx(5.40), 0.035))], nc=20)
+FLAP = (_wx(1.20), _wx(3.20), 0.85, 0.70)
+AIL = (_wx(3.20), _wx(5.20), 0.70, 0.55)
+LEF = (_wx(2.30), _wx(5.30), 0.42, 0.30)
+TIP_POD = dict(x=_wx(5.40) + 0.06, z=Z_WING, y0=-3.05, y1=-5.25, r=0.13)
 
 # ------------------------------------------------------------------ canards behind the radome
 CANARD_Z = 0.45

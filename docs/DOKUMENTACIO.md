@@ -416,6 +416,13 @@ képkockánként a kijelzők fele rajzolódik újra (mindegyik ~30-szor másodpe
 | F-16C | MFD: RDR / SMS / ENG | MFD: SA / ENG / SMS | – | DED, RWR-szkóp |
 | F/A-18E | DDI: ENG / SMS / RWR | DDI: RDR / SMS | AMPCD: SA / RWR | UFCD |
 
+**Gépenkénti elrendezés (`mfd.js` `LAYOUTS` / `MODEL_LAYOUT`).** Mind a 17 gép a saját kabinjának megfelelő
+oldalakat kapja: F-15A/ACTIVE és T-6: mutatós műszerek (sebesség, magasság, variométer, fordulat, EGT,
+üzemanyag, G, műhorizont, HSI), MiG-29 / MiG-31: régi szovjet műszerek és SPO-15 lámpás RWR (MiG-31 hátul:
+navigátor-radarernyő), Szu-35 / Szu-57 / Gripen / Typhoon / Rafale / J-20 / T-38 / T-45: üveg-PFD (műhorizont,
+sebesség- és magasságszalag, irány) és a saját kijelzők, F-35: egy nagy panoráma-képernyő. Minden oldal a gép
+saját nevét, hajtóművét, rakétáit és RWR-jét írja ki (pl. MiG-29: RD-33, R-73 / R-27R, SPO-15).
+
 Az F-16 képernyői a régi modell négy képernyő-négyszögére kerülnek (0–1 UV-val szétválasztva), a Hornetéi a
 `screen_*` objektumokra – ezekre a JS vetíti a UV-t (`Models.modelScreens`).
 
@@ -441,6 +448,13 @@ Az F-16 képernyői a régi modell négy képernyő-négyszögére kerülnek (0�
 * **Hornet kormányfelületei:** csűrő orsózásra, fékszárny állásszög szerint (és kis sebességnél
   differenciálisan), orrsegédszárny 34°-ig, két oldalkormány; légféknél a kormányok kifelé, a csűrők fel,
   a LEX-spoilerek ki; a kifutón a kormányok befelé állnak (toe-in).
+* **Utánégető-láng gépenként** (`render.js` `FLAME`): sugár, hossz és szín a hajtómű szerint (F-22: lapos),
+  a mag fényesebb, a külső láng normál keveréssel (nem fehéredik ki az égen), teljes utánégetőnél
+  lökéshullám-gyémántok (11 km alatt).
+* **Festés tónusa:** a festett textúra a játék fényében 0,58-szoros tónussal és gyengébb környezeti
+  tükröződéssel jelenik meg, így a szürkék nem fakulnak ki fehérre.
+* **Személyzet:** minden gépben ül pilóta (a saját gépen részletes, a többin egyszerűsített figura),
+  kétüléseseken (F-15EX, F-15 ACTIVE, MiG-31, T-38, T-45, T-6) a hátsó ülésen is; 900 m-en túl nem rajzolódik.
 * A reptéren 2 F-16 és 2 Super Hornet parkol.
 * 102 × 102 km-es sziget LOD-terepen, légibázis, felhők, tenger, füst, robbanás, flare, nyomjelzők.
 * Minden shader az első képkockán lefordul (nincs akadás).
@@ -469,9 +483,9 @@ Mindkét gép **Blender-szkriptből** épül, kézi modellezés nélkül; a szkr
 | `gripen_shape.py`, `gripen_mesh.py`, `gripen_paint.py`, `build_gripen.py` | JAS 39C Gripen: a Wikimedia háromnézeti rajzáról lemérve (14,1 m): hegyes orr, buborékkabin, D-alakú oldalsó beömlők rajtuk a kacsaszárnyakkal, 50°-os törtélű deltaszárny, egy vezérsík (a valódi 4,5 m-hez nyújtva), egy hajtómű; a magyar légierő kékesszürke festése, alacsony láthatóságú (körvonalas) háromszögek, HUNAF |
 | `rafale_shape.py`, `rafale_mesh.py`, `rafale_paint.py`, `build_rafale.py` | Rafale C: a Rafale B rajzáról lemérve a rajz saját méretvonalai szerint (15,27 × 10,80 m), együléses kabinnal: hegyes orr, buborékkabin, alacsony vese alakú beömlők rajtuk a kacsaszárnyakkal, 45°-os deltaszárny, nagy nyilazott vezérsík, két közeli M88 fúvócső; sötétszürke festés, francia felségjelek |
 | `typhoon_shape.py`, `typhoon_mesh.py`, `typhoon_paint.py`, `build_typhoon.py` | Eurofighter Typhoon: a Wikimedia háromnézeti rajzáról lemérve (15,96 m), a fesztáv a valódi 10,95 m-re, a magasság 5,28 m-re igazítva: hosszú hegyes orr, kacsaszárnyak a kabin előtt, osztott hasi beömlő, 53°-os törtélű delta, nagy vezérsík a hátsó beömlővel, szárnyvég-konténerek; kétszínű szürke festés a fotó alapján, RAF alacsony láthatóságú felségjelek |
-| `j20_shape.py`, `j20_mesh.py`, `j20_paint.py`, `build_j20.py` | Chengdu J-20: a „Black Eagle” háromnézeti rajzról lemérve (20,3 × 13,1 m): hosszú élezett orr, buborékkabin, DSI beömlők rajtuk a kacsaszárnyakkal, LERX, 48°-os delta, széles lapos törzs, 24°-ban döntött teljesen mozgó vezérsíkok rövid farokgerendákon, hasúszók; szürke festés, alacsony láthatóságú felségjelek, fűrészfogas panelvonalak. Orr-pitotcső nélkül (csak a 2001-es és 2002-es prototípuson volt); teljes hossza így 21,4 m (a becslések 20,3–21,2 m) |
+| `j20_shape.py`, `j20_mesh.py`, `j20_paint.py`, `build_j20.py` | Chengdu J-20: a „Black Eagle” háromnézeti rajzról lemérve (20,3 × 13,1 m): hosszú élezett orr, buborékkabin, DSI beömlők rajtuk a kacsaszárnyakkal, LERX, 48°-os delta, széles lapos törzs, 24°-ban döntött teljesen mozgó vezérsíkok rövid farokgerendákon, hasúszók; szürke festés, alacsony láthatóságú felségjelek, fűrészfogas panelvonalak. Orr-pitotcső nélkül (csak a 2001-es és 2002-es prototípuson volt); a rajz 21,35 m-es hossza hosszában 20,4 m-re zsugorítva (`LENGTH_K`, a műholdképes mérések 20,3–20,5 m-t adnak; a fesztáv és a magasság marad) |
 | `f35_shape.py`, `f35_mesh.py`, `f35_paint.py`, `build_f35.py` | F-35A: I. Mikhelevich háromnézeti rajzáról és A–H metszeteiről lemérve (15,67 × 10,7 m): élezett orr, hosszú buborékkabin, DSI beömlők, széles lapos törzs a szárnnyal összeolvasztva, előre nyilazott kilépőél, vízszintes vezérsíkok, 25°-ban döntött kettős vezérsík, egy F135 fúvócső; „Have Glass” szürke festés világosabb élekkel, alacsony láthatóságú csillag-sáv jelzések, HL farokkód. `jk_std.py`: a törzstáblázat, a kabintető és a szárny közös leírása |
-| `fa18_shape.py`, `fa18_mesh.py`, `fa18_paint.py`, `build_fa18.py` | F/A-18E Super Hornet: a háromnézeti rajzról lemérve (a ferdén rajzolt felülnézetet az orr körül visszaforgatva; 18,2 m, a fesztáv a valódi 13,62 m-re igazítva): hosszú kerek orr, nagy egyrészes kabintető, nagy LEX, ferde négyszögletes beömlők, trapézszárny, 20°-ban kifelé dőlő kettős vezérsík, vízszintes vezérsíkok, két F414 fúvócső; US Navy kétszínű szürke, alacsony láthatóságú jelzések (csillag-sáv, NAVY, 200, NH). Ismert eltérés: a rajz méretaránya úgy készült, mintha a radomtól a fúvócsövekig 18,2 m lenne, pedig a valódi 18,31 m a teljes hossz (a vízszintes vezérsíkok végéig), ezért a modell kb. 5%-kal hosszabb (19,2 m) |
+| `fa18_shape.py`, `fa18_mesh.py`, `fa18_paint.py`, `build_fa18.py` | F/A-18E Super Hornet: a háromnézeti rajzról lemérve (a ferdén rajzolt felülnézetet az orr körül visszaforgatva; 18,2 m, a fesztáv a valódi 13,62 m-re igazítva): hosszú kerek orr, nagy egyrészes kabintető, nagy LEX, ferde négyszögletes beömlők, trapézszárny, 20°-ban kifelé dőlő kettős vezérsík, vízszintes vezérsíkok, két F414 fúvócső; US Navy kétszínű szürke, alacsony láthatóságú jelzések (csillag-sáv, NAVY, 200, NH). A rajz méretaránya úgy készült, mintha a radomtól a fúvócsövekig 18,2 m lenne, pedig a valódi 18,31 m a teljes hossz (a vízszintes vezérsíkok végéig): ezért az orrból 0,90 m le van vágva (`NOSE_CUT`, `nose_y()`), a teljes hossz így 18,30 m |
 | `f16_shape.py`, `f16_mesh.py`, `f16_paint.py`, `build_f16.py` | F-16C: az F-16A/B háromnézeti rajzáról lemérve (15,03 m; a vezérsík a valódi 5,09 m magassághoz igazítva): rövid radom, buborékkabin, ívelt törzs-szárny átmenet (strake), mosolygó hasi beömlő (középvonali gondola), 40°-os csonka delta szárnyvég-sínekkel, egy vezérsík, két hasúszó, egy F110 fúvócső; „Hill grey II” festés, HL farokkód, sárga-fekete kockás vezérsík-csúcs. Az F-16 pilótanézete is az új modell saját kabinja lett (a régi `f16.json` kabin helyett) |
 | `f15_shape.py`, `f15_mesh.py`, `f15_paint.py`, `build_f15.py` | F-15EX: A. V. Khaustov F-15E rajzáról lemérve (19,43 × 13,05 m, a rajz méretléce szerint): hosszú orr, nagy kétüléses kabintető (két ülés), nagy ferde négyszögletes beömlők a konform tartályokkal, magas 45°-os csonka delta, farokgerendák a két függőleges vezérsíkkal és a vízszintes vezérsíkokkal, két F110 fúvócső; „Mod Eagle” szürke foltos festés, ET farokkód |
 | `f15a_shape.py`, `f15a_mesh.py`, `f15a_paint.py`, `build_f15a.py` | F-15 ACTIVE (NASA 837, az F-15B 71-0290): az F-15EX rajza konform tartályok nélkül (karcsúbb hajtóműtér, a szárnytő beljebb ér), az S/MTD kacsaszárnyai (F/A-18 vízszintes vezérsíkokból) a beömlők külső oldalán, 20° V-állással, teljesen mozgók (`canard_L` / `canard_R`, fordított csuklóval: a játék a magassági kormánnyal együtt mozgatja); NASA fehér festés kék és piros csíkokkal (a csíkok formája a fotókhoz képest egyszerűsítve), NASA és 837 feliratok, sötét tükröződésgátló a szélvédő előtt |
@@ -481,12 +495,25 @@ Mindkét gép **Blender-szkriptből** épül, kézi modellezés nélkül; a szkr
 | `t6_shape.py`, `t6_mesh.py`, `t6_paint.py`, `build_t6.py` | T-6A Texan II: a tervrajzról lemérve (10,16 × 10,19 m; az oldalnézet a valódi hosszra nyújtva): orrkúp és négylapátos légcsavar (`prop`, a játék forgatja), hosszú motorburkolat a kipufogókkal, lépcsős tandem kabin két üléssel, alsó egyenes trapézszárny V-állással, nyilazott vezérsík gerincuszonnyal, vízszintes vezérsík; fehér festés kék vezérsík-sávval, RA farokkód. A `jk_mesh` beömlő és fúvócső nélküli (légcsavaros) gépet is épít |
 | `jk_mesh.py` | a hálók egy alakmodulból: törzs, kabintető, szárny és kormányfelületek, vízszintes vezérsík vagy kacsaszárny (a játék `stab_*`-ként mozgatja, fordított csuklóval), egy vagy két függőleges vezérsík, hasúszók, szárnyvég-konténerek, gondolák beömlővel, egy vagy két fúvócső, farokgerendák |
 | `preview.py`, `look.py` | ellenőrzés: a modell a tervrajzra vetítve; fotószerű Cycles-képek több szögből |
-| `build_missiles.py` | AIM-120C, AIM-9M |
+| `build_missiles.py` | 12 rakéta, mindegyik a saját méretével és formájával: AIM-9M, AIM-120C (amerikai gépek), R-73, R-77, R-27R, R-33 (orosz), ASRAAM (a Typhoon IRIS-T-je helyett, közel azonos forma), MICA IR / EM, Meteor (Rafale, Gripen, Typhoon), PL-10, PL-15 (J-20) |
 
 **Kimenet:** `models/<gép>/<gép>.glb` (teljes felbontású textúrák), `web/assets/<gép>.glb` (kisebb
 textúrák, ezt tölti a játék), `models/<gép>/<gép>.blend`, a festés textúrái `models/<gép>/textures/`
 (nincs a repóban, újragenerálható), renderképek `models/<gép>/previews/`. Az F-16 építése a rakéták
-`.glb`-jét is kiírja (`aim9m.glb`, `aim120c.glb`).
+`.glb`-jét is kiírja (`aim9m.glb`, `aim120c.glb`); a többi rakétát a `build_missiles.py` építi (`web/assets/<rakéta>.glb`).
+
+**Kabin gépenként (`jk_blend.COCKPIT_STYLES`).** Minden gép saját kabinstílust kap a `build_<gép>.py`
+`cockpit=dict(style=...)` sorában: a képernyők száma és helye, középső vagy oldalsó bot (F-16, F-22, F-35,
+Rafale: oldalsó), HUD vagy anélkül (F-35: sisak-kijelző), F-22 középső konzol, orosz gépeken türkiz falak és
+mutatós műszerek, kétüléseseken a hátsó ülés saját műszerfallal (MiG-31: a navigátor radarernyője). A
+műszerfal az ülés előtt 0,88 m-re van (a kézzel elérhető távolságban), a peremek lezárják a kabinkádat, így
+a törzs burkolata nem látszik belülről. A pilótanézetet a `ref_eye` (hátsó ülés: `ref_eye_rear`) adja.
+
+**Domború panelvonalak.** A festés panelvonalaiból (`P.LINES`) normáltérkép készül (`groove_normals`, 1024 px a
+webes változatban), így a vonalak fényben-árnyékban kirajzolódnak, nem csak rá vannak festve.
+
+**Kabinüveg-árnyalat gépenként** (`<gép>_shape.GLASS`, alapból `jk_blend.GLASS`): az F-16, F-22, J-20 és
+Szu-57 aranyos bevonatú, az F-35 füstös arany, a többi semleges szürkés.
 
 **Konvenciók** (a játék ezekre épít):
 * Tengelyek: +Y előre, +X jobbra, +Z fel, méter (a glTF-export +Y fel / −Z előre; a játék visszaforgatja).
@@ -625,6 +652,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 29 | F-15EX, hasonló legyen, mint az F-16 | `build_f15.py` + `f15_shape.py` + `f15_paint.py`, `F15EX` (2× F110, 56,5 m², 9 G, T/W 1,31), APG-82, 12 állomás (pilonok + konform tartályok), menü, kabin (nagy kijelző + UFC), oktatási lecke (energiaharc, 8 G), parkoló F-15 | – |
 | 30 | Online játék a barátokkal (GitHub-os változat) | szoba 5 jeles kóddal és meghívó linkkel (PeerJS), max 8 pilóta; közös harc a hullámok ellen (a nyitó vezeti az AI-t), csapatharc A/B csapatban pontokkal, futamok helyezéssel, közös repülés; gépágyú- és rakéta-sebzés a célpont gépén; a régi kódmásolós mód megmaradt; tesztelve saját PeerServerrel 4 böngészőablakkal | – |
 | 31 | Ellenőrizd a gépek kinézetét, olyanok-e, mint a valódiak | mind a 17 gép felül-, oldal- és elölnézetből lemérve a valódi méretekhez (14 gép 3%-on belül); javítva: T-45C fesztáv 8,75 → 9,39 m (a rajz nyújtása fordított irányú volt), J-20 orr-pitotcső törölve (csak prototípuson volt), F-15 ACTIVE saját modell (`build_f15a.py`: kacsaszárny, konform tartály nélkül, NASA piros-fehér-kék, mozgó `canard_*`); ismert eltérés: F/A-18E kb. 5%-kal hosszabb | – |
+| 32 | Írd le minden gép gyengéjét kinézetben, majd javítsd ki mindet, egyiket a másik után | 12 javítás mind a 17 gépen: átlátszó beömlők és fúvócsövek lezárva; T-6A farokkód hibája; MiG-31 hátsó kabin navigátorral és lapos farokrész; szirmos fúvócsövek (F-35 fűrészfogas, F-15 ACTIVE vektorált); nemzetenként saját rakéták (10 új modell, pl. MiG-29: R-73 / R-27R, Gripen: AIM-9M / AIM-120 a magyar gépeken); saját kabin gépenként (`COCKPIT_STYLES`) és saját kijelzőoldalak (`LAYOUTS`); domború panelvonalak (normáltérkép); a szürkék nem fakulnak ki; második pilóta a kétüléseseken; gépenkénti utánégető-láng gyémántokkal; méretek: F/A-18E 18,30 m, J-20 20,4 m, Typhoon fesztáv 10,95 m, T-38 magasság, kabinüveg-árnyalatok, sötétebb F-35 | – |
 
 ---
 

@@ -107,4 +107,4 @@ def refs():
 
 
 B.build_jet(S, M, f22_paint.painter, "f22", OUT, WEB, details=lambda: (details(), bays()), gear=gear, refs=refs,
-            cockpit=dict(width=0.44))
+            cockpit=dict(style="raptor", width=0.44))

@@ -3,6 +3,8 @@ the ACTIVE flew it in 1993-99 and later as NASA's IFCS test jet:
 
 * no conformal fuel tanks: the engine bays behind the intakes without their bulges (the wing root reaches a little
   further in, under the skin, so the slimmer bays still carry it);
+* the Pratt & Whitney pitch / yaw balance beam nozzles (P/YBBN): longer than the Eagle's, twelve big outer petals
+  round a wide exit, the actuator ring at their roots (the thrust vectoring nozzles the programme flew);
 * the canards of the S/MTD programme (F/A-18 stabilators) on the outer sides of the intakes, just behind the intake
   faces, 20 degrees of dihedral; all moving, the game turns them with the pitch stick (``canard_L`` / ``canard_R``,
   hinge reversed like jk_mesh's canards: the command that lowers a tailplane's leading edge lifts theirs).
@@ -15,9 +17,12 @@ import numpy as np
 import jk
 import jk_std
 from f15_shape import *  # noqa: F401,F403   (the Eagle)
+from f15_shape import NOZZLE as _EAGLE_NOZZLE
 from f15_shape import Y0
 
 NAME = "f15a"
+
+NOZZLE = dict(_EAGLE_NOZZLE, y1=Y0 - 18.45, r1=0.60, petals=12, tip=0.10, ring=True)
 
 # the wing: the same planform, its root carried on in to x 1.25 (inside the slimmer engine bays)
 jk_std.wing(globals(), le=[(1.25, Y0 - 8.37), (1.45, Y0 - 8.57), (6.55, Y0 - 13.67)],

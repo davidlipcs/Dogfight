@@ -72,7 +72,7 @@ _N = [
 NACELLE = [jk.Line([(r[0], r[i]) for r in _N]) for i in range(1, 6)]
 Y_NAC1 = Y0 - 6.80
 DUCT_DEPTH = 1.0
-NOZZLE = dict(x=0.0, z=0.60, y0=Y0 - 11.80, y1=Y0 - 12.20, r0=0.32, r1=0.30, petals=10)
+NOZZLE = dict(x=0.0, z=0.60, y0=Y0 - 11.80, y1=Y0 - 12.20, r0=0.32, r1=0.30, style="plain")     # the Adour has no afterburner: a plain nozzle
 
 
 def nacelle_rake(d):

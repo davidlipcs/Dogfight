@@ -15,6 +15,7 @@ import jk
 import jk_std
 
 NAME = "f35"
+GLASS = ((0.44, 0.38, 0.22), 0.40)          # the smoky gold canopy (jk_blend.GLASS)
 Y_NOSE = 7.84
 Y_PITOT = 7.84
 Z_GROUND = -1.80
@@ -70,7 +71,7 @@ _N = [
 NACELLE = [jk.Line([(r[0], r[i]) for r in _N]) for i in range(1, 6)]
 Y_NAC1 = 0.00
 DUCT_DEPTH = 1.6
-NOZZLE = dict(x=0.0, z=0.12, y0=-6.40, y1=-7.50, r0=0.62, r1=0.55, petals=15)
+NOZZLE = dict(x=0.0, z=0.12, y0=-6.40, y1=-7.50, r0=0.62, r1=0.55, petals=15, style="saw", tip=0.13)   # the F135's sawtooth edge
 
 
 def nacelle_rake(d):

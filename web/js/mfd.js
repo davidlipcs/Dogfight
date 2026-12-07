@@ -41,6 +41,94 @@ const LAYOUTS = {
     screen_ufd_r: { w: 333, h: 256, pages: ['rwrmini'] },
   },
 };
+// the other jets' own panels (tools/blender/jk_blend.py COCKPIT_STYLES builds their screens under these names, the
+// canvases have the screens' shape); dials: the round instruments of an analog screen
+Object.assign(LAYOUTS, {
+  viper: {
+    screen_mfd_l: { w: 512, h: 512, pages: ['radar', 'sms', 'eng'], key: 'J' },
+    screen_mfd_r: { w: 512, h: 512, pages: ['sa', 'eng', 'rwr'], key: 'K' },
+    screen_ded: { w: 512, h: 205, pages: ['ded'] },
+    screen_rwr: { w: 256, h: 256, pages: ['rwrmini'] },
+    screen_adi: { w: 256, h: 256, pages: ['dials'], dials: ['adi'], analog: true },
+  },
+  eagle_old: {
+    screen_vsd: { w: 384, h: 384, pages: ['radar', 'sa'], key: 'J' },
+    screen_tews: { w: 256, h: 256, pages: ['rwrmini'] },
+    screen_dials: { w: 512, h: 256, pages: ['dials'], dials: ['asi', 'adi', 'alt'], analog: true },
+    screen_dials_eng: { w: 512, h: 256, pages: ['dials'], dials: ['rpm', 'egt', 'fuel'], analog: true },
+  },
+  panoramic: {
+    screen_pcd_l: { w: 640, h: 512, pages: ['pfd', 'sa', 'sms'], key: 'J' },
+    screen_pcd_r: { w: 640, h: 512, pages: ['radar', 'eng', 'rwr'], key: 'K' },
+    screen_isfd: { w: 256, h: 192, pages: ['pfd'] },
+  },
+  flanker: {
+    screen_mfi_l: { w: 576, h: 450, pages: ['pfd', 'sms', 'eng'], key: 'J' },
+    screen_mfi_r: { w: 576, h: 450, pages: ['radar', 'sa', 'rwr'], key: 'K' },
+    screen_pui: { w: 448, h: 256, pages: ['ded'] },
+    screen_stby: { w: 256, h: 256, pages: ['dials'], dials: ['adi'], analog: true },
+  },
+  felon: {
+    screen_mfi_l: { w: 640, h: 512, pages: ['sa', 'pfd', 'eng'], key: 'J' },
+    screen_mfi_r: { w: 640, h: 512, pages: ['radar', 'sms', 'rwr'], key: 'K' },
+    screen_low_l: { w: 448, h: 224, pages: ['ded'] },
+    screen_low_r: { w: 448, h: 224, pages: ['spo'] },
+  },
+  fulcrum: {
+    screen_ipv: { w: 384, h: 384, pages: ['radar', 'sa'], key: 'K' },
+    screen_spo: { w: 384, h: 192, pages: ['spo'] },
+    screen_dials: { w: 512, h: 256, pages: ['dials'], dials: ['asi', 'adi', 'alt'], analog: true },
+    screen_dials_eng: { w: 512, h: 256, pages: ['dials'], dials: ['rpm', 'egt', 'fuel'], analog: true },
+  },
+  gripen: {
+    screen_mfd_l: { w: 400, h: 528, pages: ['pfd', 'eng'], key: 'J' },
+    screen_mfd_c: { w: 400, h: 528, pages: ['sa', 'rwr'], key: 'L' },
+    screen_mfd_r: { w: 400, h: 528, pages: ['radar', 'sms'], key: 'K' },
+  },
+  typhoon: {
+    screen_mhdd_l: { w: 512, h: 512, pages: ['eng', 'sms', 'rwr'], key: 'J' },
+    screen_mhdd_c: { w: 512, h: 512, pages: ['sa', 'pfd'], key: 'L' },
+    screen_mhdd_r: { w: 512, h: 512, pages: ['radar', 'sms'], key: 'K' },
+  },
+  rafale: {
+    screen_hld: { w: 554, h: 400, pages: ['sa', 'radar'], key: 'L' },
+    screen_lat_l: { w: 448, h: 448, pages: ['eng', 'sms', 'rwr'], key: 'J' },
+    screen_lat_r: { w: 448, h: 448, pages: ['radar', 'pfd'], key: 'K' },
+  },
+  j20: {
+    screen_big_l: { w: 600, h: 450, pages: ['sa', 'pfd', 'eng'], key: 'J' },
+    screen_big_r: { w: 600, h: 450, pages: ['radar', 'sms', 'rwr'], key: 'K' },
+    screen_low_c: { w: 384, h: 256, pages: ['rwrmini'] },
+    screen_ufcp: { w: 448, h: 192, pages: ['ded'] },
+  },
+  trainer: {
+    screen_mfd_l: { w: 512, h: 512, pages: ['pfd', 'eng'], key: 'J' },
+    screen_mfd_r: { w: 512, h: 512, pages: ['sa', 'sms'], key: 'K' },
+    screen_ufcp: { w: 448, h: 192, pages: ['ded'] },
+    screen_stby: { w: 256, h: 256, pages: ['dials'], dials: ['adi'], analog: true },
+  },
+  texan: {
+    screen_eadi: { w: 320, h: 320, pages: ['pfd'] },
+    screen_ehsi: { w: 320, h: 320, pages: ['dials'], dials: ['hsi'] },
+    screen_dials_eng: { w: 448, h: 448, pages: ['dials'], dials: ['rpm', 'egt', 'fuel', 'g'], analog: true },
+  },
+});
+LAYOUTS.foxhound = { ...LAYOUTS.fulcrum, screen_rear_radar: { w: 448, h: 448, pages: ['radar'] } };
+const MODEL_LAYOUT = { f16: 'viper', fa18: 'fa18', f15: 'f15', f15a: 'eagle_old', f22: 'f22', f35: 'panoramic', su35: 'flanker',
+  su57: 'felon', mig29: 'fulcrum', mig31: 'foxhound', gripen: 'gripen', typhoon: 'typhoon', rafale: 'rafale', j20: 'j20',
+  t38: 'trainer', t45: 'trainer', t6: 'texan' };
+// the jets' engines and radar warning receivers (the ENG and RWR pages' titles)
+const ENGINE = { f16: 'F110-GE-129', fa18: 'F414-GE-400', f15: 'F110-GE-129', f15a: 'F100-PW-229', f22: 'F119-PW-100',
+  f35: 'F135-PW-100', su35: 'AL-41F1S', su57: 'AL-41F1', mig29: 'RD-33', mig31: 'D-30F6', gripen: 'RM12', typhoon: 'EJ200',
+  rafale: 'M88-2', j20: 'WS-10C', t38: 'J85-GE-5', t45: 'F405-RR-401', t6: 'PT6A-68' };
+const RWR_NAME = { f16: 'ALR-56M', fa18: 'ALR-67', f15: 'ALQ-250', f15a: 'ALR-56C', f22: 'ALR-94', f35: 'ASQ-239', su35: 'L150',
+  su57: 'L150', mig29: 'SPO-15', mig31: 'SPO-15', gripen: 'EWS-39', typhoon: 'DASS', rafale: 'SPECTRA', j20: 'RWR', t38: 'RWR', t45: 'RWR' };
+// the analog instruments: black faces, white marks
+const A = { panel: '#111315', face: '#050606', bezel: '#2c3033', mark: '#ece9dc', dim: '#8f8c83', amber: '#ffb52e', red: '#e0402f',
+  sky: '#3f7fb3', ground: '#5c3d22', skyRu: '#2f8fc8', groundRu: '#6e4524', symbol: '#ffcf33' };
+// the jet's own name of a missile class (R-73 for an AIM-9M station...), short for the small boxes
+const nameOf = (ac, key) => ac.stations.find((s) => s.key === key)?.spec.name || key;
+const short = (n) => n.replace(/^AIM-/, '').replace(/^MICA /, '');
 const SIDE_KEYS = { left: 'J', right: 'K', center: 'L' };
 
 const bearingTo = (ac, p) => ((Math.atan2(p.x - ac.pos.x, p.y - ac.pos.y) / DEG) + 360) % 360;
@@ -50,7 +138,7 @@ const km = (m) => (m >= 10000 ? (m / 1000).toFixed(0) : (m / 1000).toFixed(1));
 export class CockpitDisplays {
   constructor(spec, screens) {
     this.spec = spec; this.list = []; this.turn = 0; this.time = 0; this.gHi = 1; this.gLo = 1; this.dlzCache = new Map();
-    const layout = LAYOUTS[spec.mfdLayout] || LAYOUTS[spec.model] || LAYOUTS.f16;
+    const layout = LAYOUTS[MODEL_LAYOUT[spec.model]] || LAYOUTS[spec.mfdLayout] || LAYOUTS[spec.model] || LAYOUTS.f16;
     for (const [name, lay] of Object.entries(layout)) {
       const meshes = screens[name];
       if (!meshes || !meshes.length) continue;
@@ -83,20 +171,24 @@ export class CockpitDisplays {
 
   // --------------------------------------------------------------- drawing
   draw(d, ac, world, info) {
-    const g = d.g, W = d.w, H = d.h;
+    const g = d.g;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = d.analog ? A.panel : C.bg; g.fillRect(0, 0, d.w, d.h);
     g.lineWidth = 2.5; g.lineCap = 'round'; g.lineJoin = 'round';
     const page = d.pages[d.page];
-    // the old F-16 panel's bezels cover the screen edges: draw the page a little smaller
-    if (d.inset) { const k = 1 - 2 * d.inset; g.setTransform(k, 0, 0, k, W * d.inset, H * d.inset); }
+    // every page is drawn 512 wide (as tall as the screen's shape makes it) and scaled onto the canvas;
+    // the old F-16 panel's bezels cover the screen edges: there the page is a little smaller
+    const sc = d.w / 512, W = 512, H = d.h / sc, k = d.inset ? 1 - 2 * d.inset : 1;
+    g.setTransform(k * sc, 0, 0, k * sc, d.w * (d.inset || 0), d.h * (d.inset || 0));
     if (!ac.alive) { this.text(g, 'NO DATA', W / 2, H / 2, C.gd, Math.round(H / 8), 'center'); d.tex.needsUpdate = true; return; }
     this[page](g, W, H, ac, world, info, d);
     if (d.pages.length > 1) this.osb(g, W, H, d);
     // a faint scanline glow: the screen reads as a display, not a sticker
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = 'rgba(82,255,115,0.025)';
-    for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+    if (!d.analog) {
+      g.fillStyle = 'rgba(82,255,115,0.025)';
+      for (let y = 0; y < d.h; y += 4) g.fillRect(0, y, d.w, 1);
+    }
     d.tex.needsUpdate = true;
   }
   text(g, t, x, y, col, size, align = 'left', bold = true) {
@@ -136,7 +228,7 @@ export class CockpitDisplays {
     else if (tgt) { const dd = len(sub(tgt.pos, ac.pos)); scale = [10000, 20000, 40000, 80000, 160000].find((s) => dd < s * 0.85) || 160000; }
     this.text(g, r.mode === OFF ? 'RDR OFF' : r.mode, 14, 24, r.mode === STT ? C.w : C.g, 28);
     this.text(g, `${scale / 1000} KM`, W / 2 - 20, 24, C.g, 28, 'center');
-    this.text(g, (sp.name.match(/APG-\d+/) || ['RADAR'])[0], W - 14, 24, C.gd, 22, 'right');
+    this.text(g, (sp.name.match(/APG-\d+/) || [sp.name.split(/[ (]/)[0] || 'RADAR'])[0], W - 14, 24, C.gd, 22, 'right');
     // scope frame, azimuth and range ticks
     this.box(g, x0, y0, sw, sh, C.gd, 2);
     const azMax = sp.scanAz * DEG, toXY = (az, dist) => [cx + clamp(az / azMax, -1, 1) * sw / 2, y1 - Math.min(dist / scale, 1) * sh];
@@ -305,14 +397,14 @@ export class CockpitDisplays {
       const is9 = st.spec.guidance === IR, col = !st.loaded ? C.gdd : st.key === sel ? C.w : C.g;
       if (st.loaded) { g.fillStyle = col; g.fillRect(x - 15, y, 30, 54); }
       else this.box(g, x - 15, y, 30, 54, col, 2);
-      this.text(g, is9 ? '9' : '120', x, y + 70, st.loaded ? col : C.gdd, is9 ? 22 : 18, 'center');
+      this.text(g, short(st.spec.name), x, y + 70, st.loaded ? col : C.gdd, short(st.spec.name).length > 3 ? 16 : 20, 'center');
       this.text(g, String(st.number), x, y - 14, C.gd, 18, 'center');
       if (!st.loaded && st.reload !== undefined) this.text(g, `${Math.ceil(st.reload)}`, x, y + 27, C.a, 18, 'center');
     }
     const rows = [];
     for (const key of ac.weaponKeys()) {
       const total = ac.stations.filter((s) => s.key === key).length;
-      rows.push([`${key === sel ? '>' : ' '} ${key.padEnd(9)} ${ac.missileCount(key)} / ${total}`, key === sel ? C.w : C.g]);
+      rows.push([`${key === sel ? '>' : ' '} ${nameOf(ac, key).padEnd(9)} ${ac.missileCount(key)} / ${total}`, key === sel ? C.w : C.g]);
     }
     rows.push([`  GUN ${sp.gun.name}  ${ac.gun.ammo} RDS`, ac.gun.ammo ? C.g : C.a]);
     rows.push([`  FLARE ${ac.flares}   CHAFF ${ac.chaff}`, ac.flares ? C.g : C.a]);
@@ -320,11 +412,12 @@ export class CockpitDisplays {
     let status = '', col = C.g;
     if (s && s.guidance === IR) {
       const sk = ac.irSeeker;
-      status = sk.locked ? 'AIM-9M: LOCK' : sk.candidate ? 'AIM-9M: HŐFORRÁS (F)' : 'AIM-9M: KERESÉS';
+      const n9 = nameOf(ac, sel);
+      status = sk.locked ? `${n9}: LOCK` : sk.candidate ? `${n9}: HŐFORRÁS (F)` : `${n9}: KERESÉS`;
       col = sk.locked ? C.w : sk.candidate ? C.a : C.gd;
     } else if (s && s.guidance === ARH) {
       const lock = ac.radar.mode === STT;
-      status = lock ? 'AIM-120A: RADAR LOCK OK' : 'AIM-120A: NINCS LOCK (T)'; col = lock ? C.w : C.a;
+      status = lock ? `${nameOf(ac, sel)}: RADAR LOCK OK` : `${nameOf(ac, sel)}: NINCS LOCK (T)`; col = lock ? C.w : C.a;
     }
     rows.push([`  ${status}`, col]);
     rows.forEach(([t, c], i) => this.text(g, t, 18, 318 + i * 30, c, 23));
@@ -337,7 +430,7 @@ export class CockpitDisplays {
     const rpm = e > 1 ? 100 + 2 * ab : 64 + 36 * Math.pow(dry, 0.7);
     const noz = e > 1 ? 25 + 75 * ab : 8 + 30 * (1 - dry);
     const egt = 420 + 430 * Math.pow(dry, 1.6) + 40 * ab;
-    this.text(g, n > 1 ? ({ f22: 'ENG  F119-PW-100 ×2', f15: 'ENG  F110-GE-129 ×2' }[sp.id] || 'ENG  F414-GE-400 ×2') : 'ENG  F110-GE-129', 14, 26, C.g, 26);
+    this.text(g, `ENG  ${ENGINE[sp.model] || ENGINE[sp.id] || 'F110-GE-129'}${n > 1 ? ' ×2' : ''}`, 14, 26, C.g, 26);
     // per engine: RPM bar, nozzle, temperature, fuel flow, thrust
     const colW = n > 1 ? 112 : 150;
     for (let k = 0; k < n; k++) {
@@ -391,7 +484,7 @@ export class CockpitDisplays {
       this.line(g, cx + Math.sin(a) * R, cy - Math.cos(a) * R, cx + Math.sin(a) * R * 0.9, cy - Math.cos(a) * R * 0.9, C.gd, 2);
     }
     this.poly(g, [[cx, cy - 10], [cx + 8, cy + 8], [cx - 8, cy + 8]], C.g);
-    if (!mini) this.text(g, 'RWR  ALR-67', 14, 26, C.g, 26);
+    if (!mini) this.text(g, `RWR  ${RWR_NAME[ac.spec.model] || 'ALR-67'}`, 14, 26, C.g, 26);
     const blink = Math.floor(this.time * 6) % 2 === 0;
     for (const t of ac.rwr.threats) {
       let rad = R * 0.8, col = C.g;
@@ -421,7 +514,7 @@ export class CockpitDisplays {
     if (info.zone) rows.push([`ZÓNA ${pad3(bearingTo(ac, info.zone))}° ${km(Math.max(0, toZone - info.zone.r)).padStart(4)}  BÁZ ${pad3(bearingTo(ac, info.base))}° ${km(toBase)}`, C.g]);
     const perKm = ac.spec.fuelFlowDry * 0.35 / 0.23, bingo = toBase / 1000 * perKm + ac.spec.internalFuel * 0.08;
     rows.push([`FUEL ${String(Math.round(fm.fuel)).padStart(5)}  BINGO ${Math.round(bingo)}`, fm.fuel < bingo ? C.r : C.g]);
-    const w = ac.weaponKeys().map((k) => `${k === 'AIM-9M' ? '9M' : '120'}×${ac.missileCount(k)}`).join(' ');
+    const w = ac.weaponKeys().map((k) => `${short(nameOf(ac, k))}×${ac.missileCount(k)}`).join(' ');
     rows.push([`${w}  GUN ${ac.gun.ammo}`, C.g]);
     rows.push(where || [`HULLÁM ${info.wave || 0}  BANDITA ${info.enemies || 0}`, C.gd]);
     if (H > W * 0.6) {                // the Hornet's taller UFCD: flight data and fuel endurance too
@@ -432,5 +525,208 @@ export class CockpitDisplays {
     }
     const lh = H / (rows.length + 0.4), fs = Math.min(Math.floor(lh * 0.66), Math.floor(W / 19));
     rows.forEach(([t, c], i) => this.text(g, t, 12, lh * (i + 0.7), c, fs));
+  }
+  // ------------------------------------------------ round analog instruments
+  // the dials of d.dials in a row (a wide screen) or a grid (a square one)
+  dials(g, W, H, ac, world, info, d) {
+    const n = d.dials.length, cols = W / H >= 1.5 ? n : Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+    const cw = W / cols, ch = H / rows, r = Math.min(cw, ch) * 0.43;
+    d.dials.forEach((kind, i) => this.dial(g, kind, cw * (i % cols + 0.5), ch * (Math.floor(i / cols) + 0.5), r, ac, info));
+  }
+  engineState(ac) {
+    const e = ac.fm.engine, ab = clamp((e - 1) / 0.1, 0, 1), dry = Math.min(e, 1);
+    return { rpm: e > 1 ? 100 + 2 * ab : 64 + 36 * Math.pow(dry, 0.7), egt: 420 + 430 * Math.pow(dry, 1.6) + 40 * ab };
+  }
+  dial(g, kind, cx, cy, r, ac, info) {
+    const fm = ac.fm, sp = ac.spec;
+    g.fillStyle = A.bezel; g.beginPath(); g.arc(cx, cy, r * 1.09, 0, Math.PI * 2); g.fill();
+    g.fillStyle = A.face; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    if (kind === 'adi') { this.adiBall(g, cx, cy, r, ac); return; }
+    if (kind === 'hsi') { this.hsiCard(g, cx, cy, r, ac, info); return; }
+    const es = this.engineState(ac), vmax = sp.id === 't6' ? 600 : sp.trainer ? 1200 : 2000;
+    // value -> angle (0 = up, clockwise), the marks, their labels, the needles
+    const S = {
+      asi: { min: 0, max: vmax, a0: -150, a1: 150, major: vmax / 10, minor: 2, lab: (v) => v / 100, unit: 'KM/H', val: [fm.ias * 3.6] },
+      alt: { min: 0, max: 1000, a0: 0, a1: 360, major: 100, minor: 5, lab: (v) => (v < 1000 ? v / 100 : null), unit: 'M',
+        val: [ac.pos.z % 1000], short: ac.pos.z / 10000, digits: String(Math.max(0, Math.round(ac.pos.z))).padStart(5, '0') },
+      vsi: { min: -60, max: 60, a0: -240, a1: 60, major: 20, minor: 4, lab: (v) => Math.abs(v / 10), unit: 'M/S ×10', val: [fm.vel.z] },
+      rpm: { min: 0, max: 110, a0: -135, a1: 135, major: 10, minor: 2, lab: (v) => (v % 20 ? null : v / 10), unit: 'RPM %',
+        val: (sp.engines || 1) > 1 ? [es.rpm, es.rpm - 0.6] : [es.rpm], red: 100 },
+      egt: { min: 200, max: 1000, a0: -135, a1: 135, major: 100, minor: 2, lab: (v) => v / 100, unit: 'EGT °C', val: [es.egt], red: 870 },
+      fuel: { min: 0, max: Math.ceil(sp.internalFuel / 1000) * 1000, a0: -135, a1: 135, major: sp.internalFuel > 6000 ? 2000 : 1000, minor: 2,
+        lab: (v) => v / 1000, unit: 'KG ×1000', val: [fm.fuel] },
+      g: { min: -4, max: 10, a0: -135, a1: 135, major: 2, minor: 2, lab: (v) => v, unit: 'G', val: [fm.gLoad], marks: [this.gHi, this.gLo], red: sp.gMax },
+    }[kind];
+    const ang = (v) => (S.a0 + (S.a1 - S.a0) * (clamp(v, S.min, S.max) - S.min) / (S.max - S.min)) * DEG;
+    const at = (a, rr) => [cx + Math.sin(a) * rr, cy - Math.cos(a) * rr];
+    if (S.red !== undefined && S.red < S.max) {          // the red band: overspeed, overtemperature, over G
+      g.strokeStyle = A.red; g.lineWidth = r * 0.07; g.beginPath();
+      g.arc(cx, cy, r * 0.93, ang(S.red) - Math.PI / 2, ang(S.max) - Math.PI / 2); g.stroke();
+    }
+    const step = S.major / S.minor;
+    for (let v = S.min; v <= S.max + 1e-6; v += step) {
+      const a = ang(v), maj = Math.abs((v - S.min) / S.major - Math.round((v - S.min) / S.major)) < 1e-6;
+      const [x0, y0] = at(a, r * 0.95), [x1, y1] = at(a, r * (maj ? 0.80 : 0.87));
+      this.line(g, x0, y0, x1, y1, A.mark, maj ? r * 0.035 : r * 0.02);
+      const t = maj ? S.lab(v) : null;
+      if (t !== null && t !== undefined && !(S.a1 - S.a0 >= 360 && v >= S.max)) {
+        const [tx, ty] = at(a, r * 0.64);
+        this.text(g, String(Math.round(t * 10) / 10), tx, ty, A.mark, Math.round(r * 0.2), 'center');
+      }
+    }
+    this.text(g, S.unit, cx, cy + r * 0.40, A.dim, Math.round(r * 0.13), 'center');
+    if (S.digits) {                                       // the altimeter's counter
+      g.fillStyle = '#000'; g.fillRect(cx - r * 0.36, cy - r * 0.42, r * 0.72, r * 0.22);
+      this.text(g, S.digits, cx, cy - r * 0.31, A.mark, Math.round(r * 0.17), 'center');
+    }
+    for (const m of S.marks || []) {                      // the G meter's max / min pointers
+      const [x0, y0] = at(ang(m), r * 0.95), [x1, y1] = at(ang(m), r * 0.72);
+      this.line(g, x0, y0, x1, y1, A.amber, r * 0.03);
+    }
+    if (S.short !== undefined) {                          // the altimeter's short needle: tens of kilometres
+      const a = S.short * Math.PI * 2, [x1, y1] = at(a, r * 0.5);
+      this.line(g, cx, cy, x1, y1, A.mark, r * 0.08);
+    }
+    S.val.forEach((v, i) => {
+      const a = ang(v), [x1, y1] = at(a, r * 0.86), [x2, y2] = at(a + Math.PI, r * 0.16);
+      this.line(g, x2, y2, x1, y1, i ? A.amber : A.mark, r * 0.045);
+    });
+    g.fillStyle = A.bezel; g.beginPath(); g.arc(cx, cy, r * 0.08, 0, Math.PI * 2); g.fill();
+  }
+  // the attitude ball: sky and ground turning with the bank, the horizon moving with the pitch
+  adiBall(g, cx, cy, r, ac) {
+    const fm = ac.fm, ru = ac.spec.nation === 'ru';
+    const pitch = Math.asin(clamp(fm.forward.z, -1, 1)) / DEG, roll = Math.atan2(-fm.right.z, fm.up.z);
+    const ppd = r / 40;
+    g.save();
+    g.beginPath(); g.arc(cx, cy, r * 0.97, 0, Math.PI * 2); g.clip();
+    g.translate(cx, cy); g.rotate(-roll);
+    const hy = clamp(pitch, -90, 90) * ppd;
+    g.fillStyle = ru ? A.skyRu : A.sky; g.fillRect(-2 * r, hy - 4 * r, 4 * r, 4 * r);
+    g.fillStyle = ru ? A.groundRu : A.ground; g.fillRect(-2 * r, hy, 4 * r, 4 * r);
+    this.line(g, -2 * r, hy, 2 * r, hy, '#ffffff', r * 0.03);
+    for (let e = -30; e <= 30; e += 10) {
+      if (!e) continue;
+      const y = hy - e * ppd, half = r * 0.22;
+      this.line(g, -half, y, half, y, '#ffffff', r * 0.022);
+      this.text(g, String(Math.abs(e)), half + r * 0.1, y, '#ffffff', Math.round(r * 0.13), 'center');
+    }
+    g.restore();
+    // the bank scale and the fixed aircraft symbol
+    for (const b of [-60, -30, -20, -10, 0, 10, 20, 30, 60]) {
+      const a = b * DEG, rr = r * 0.97;
+      this.line(g, cx + Math.sin(a) * rr, cy - Math.cos(a) * rr, cx + Math.sin(a) * rr * (b % 30 ? 0.9 : 0.84), cy - Math.cos(a) * rr * (b % 30 ? 0.9 : 0.84), '#ffffff', r * 0.025);
+    }
+    const ra = -roll, rr = r * 0.82;
+    this.poly(g, [[cx + Math.sin(ra) * rr, cy - Math.cos(ra) * rr], [cx + Math.sin(ra + 0.08) * rr * 0.86, cy - Math.cos(ra + 0.08) * rr * 0.86],
+      [cx + Math.sin(ra - 0.08) * rr * 0.86, cy - Math.cos(ra - 0.08) * rr * 0.86]], '#ffffff', true);
+    const w = r * 0.5, col = A.symbol, lw = r * 0.06;
+    this.line(g, cx - w, cy, cx - w * 0.35, cy, col, lw); this.line(g, cx + w * 0.35, cy, cx + w, cy, col, lw);
+    this.line(g, cx - w * 0.35, cy, cx - w * 0.2, cy + w * 0.18, col, lw); this.line(g, cx + w * 0.35, cy, cx + w * 0.2, cy + w * 0.18, col, lw);
+    g.fillStyle = col; g.beginPath(); g.arc(cx, cy, lw * 0.8, 0, Math.PI * 2); g.fill();
+  }
+  // the compass card turning with the heading, the base's bearing pointer
+  hsiCard(g, cx, cy, r, ac, info) {
+    const hdg = headingDeg(ac.forward);
+    for (let a = 0; a < 360; a += 5) {
+      const t = (a - hdg) * DEG, maj = a % 30 === 0, rr = r * 0.95;
+      this.line(g, cx + Math.sin(t) * rr, cy - Math.cos(t) * rr, cx + Math.sin(t) * rr * (maj ? 0.82 : a % 10 ? 0.92 : 0.88), cy - Math.cos(t) * rr * (maj ? 0.82 : a % 10 ? 0.92 : 0.88), A.mark, r * (maj ? 0.03 : 0.018));
+      if (maj) this.text(g, a % 90 ? String(a / 10) : 'ÉKDN'[a / 90], cx + Math.sin(t) * r * 0.66, cy - Math.cos(t) * r * 0.66, a % 90 ? A.mark : A.amber, Math.round(r * 0.17), 'center');
+    }
+    if (info.base) {
+      const t = (bearingTo(ac, info.base) - hdg) * DEG;
+      this.line(g, cx - Math.sin(t) * r * 0.5, cy + Math.cos(t) * r * 0.5, cx + Math.sin(t) * r * 0.5, cy - Math.cos(t) * r * 0.5, C.c, r * 0.04);
+      this.poly(g, [[cx + Math.sin(t) * r * 0.58, cy - Math.cos(t) * r * 0.58], [cx + Math.sin(t + 0.25) * r * 0.42, cy - Math.cos(t + 0.25) * r * 0.42],
+        [cx + Math.sin(t - 0.25) * r * 0.42, cy - Math.cos(t - 0.25) * r * 0.42]], C.c, true);
+    }
+    this.poly(g, [[cx, cy - r * 0.99], [cx + r * 0.06, cy - r * 1.09], [cx - r * 0.06, cy - r * 1.09]], A.amber, true);
+    this.poly(g, [[cx, cy - r * 0.16], [cx + r * 0.12, cy + r * 0.12], [cx, cy + r * 0.05], [cx - r * 0.12, cy + r * 0.12]], A.mark, true);
+    this.text(g, pad3(hdg), cx, cy + r * 0.36, A.mark, Math.round(r * 0.16), 'center');
+  }
+
+  // ------------------------------------- primary flight display (glass jets)
+  pfd(g, W, H, ac, world, info) {
+    const fm = ac.fm, pitch = Math.asin(clamp(fm.forward.z, -1, 1)) / DEG, roll = Math.atan2(-fm.right.z, fm.up.z);
+    const cx = W / 2, cy = H * 0.45, ppd = H / 70, wh = '#ffffff';
+    g.save();
+    g.translate(cx, cy); g.rotate(-roll);
+    const hy = clamp(pitch, -90, 90) * ppd;
+    g.fillStyle = '#2d6aa8'; g.fillRect(-2 * W, hy - 4 * H, 4 * W, 4 * H);
+    g.fillStyle = '#76491f'; g.fillRect(-2 * W, hy, 4 * W, 4 * H);
+    this.line(g, -2 * W, hy, 2 * W, hy, wh, 3);
+    for (let e = -60; e <= 60; e += 5) {
+      const y = hy - e * ppd;
+      if (!e || Math.abs(y) > H * 0.36) continue;
+      const half = e % 10 ? 26 : 56;
+      this.line(g, -half, y, half, y, wh, 2.5);
+      if (e % 10 === 0) { this.text(g, String(Math.abs(e)), -half - 10, y, wh, 20, 'right'); this.text(g, String(Math.abs(e)), half + 10, y, wh, 20); }
+    }
+    g.restore();
+    // bank scale, aircraft symbol
+    for (const b of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) {
+      const a = b * DEG, r0 = H * 0.34, r1 = r0 - (b % 30 ? 10 : 18);
+      this.line(g, cx + Math.sin(a) * r0, cy - Math.cos(a) * r0, cx + Math.sin(a) * r1, cy - Math.cos(a) * r1, wh, 2.5);
+    }
+    const rr = H * 0.34 - 20, ra = -roll;
+    this.poly(g, [[cx + Math.sin(ra) * rr, cy - Math.cos(ra) * rr], [cx + Math.sin(ra) * (rr - 16) - Math.cos(ra) * 9, cy - Math.cos(ra) * (rr - 16) - Math.sin(ra) * 9],
+      [cx + Math.sin(ra) * (rr - 16) + Math.cos(ra) * 9, cy - Math.cos(ra) * (rr - 16) + Math.sin(ra) * 9]], wh, true);
+    const sym = A.symbol;
+    g.fillStyle = sym;
+    g.fillRect(cx - 110, cy - 4, 70, 8); g.fillRect(cx + 40, cy - 4, 70, 8); g.fillRect(cx - 5, cy - 5, 10, 10);
+    // speed and altitude tapes
+    const tape = (x, w, val, step, pxPer, fmt, align) => {
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x, cy - H * 0.33, w, H * 0.66);
+      g.save(); g.beginPath(); g.rect(x, cy - H * 0.33, w, H * 0.66); g.clip();
+      const v0 = Math.floor((val - H * 0.33 / pxPer) / step) * step;
+      for (let v = v0; v <= val + H * 0.33 / pxPer; v += step) {
+        const y = cy - (v - val) * pxPer, tx = align === 'right' ? x + w - 4 : x + 4;
+        this.line(g, align === 'right' ? x + w : x, y, align === 'right' ? x + w - 12 : x + 12, y, wh, 2);
+        if (v >= 0) this.text(g, fmt(v), align === 'right' ? tx - 14 : tx + 14, y, wh, 18, align === 'right' ? 'right' : 'left');
+      }
+      g.restore();
+      g.fillStyle = '#000'; g.fillRect(x - 4, cy - 17, w + 8, 34); this.box(g, x - 4, cy - 17, w + 8, 34, wh, 2);
+      this.text(g, fmt(val), x + w / 2, cy, wh, 24, 'center');
+    };
+    tape(10, 84, Math.round(fm.ias * 3.6), 50, 1.1, (v) => String(Math.round(v)), 'right');
+    tape(W - 104, 94, Math.round(ac.pos.z), 100, 0.55, (v) => String(Math.round(v)), 'left');
+    this.text(g, 'KM/H', 52, cy - H * 0.33 - 14, C.gd, 16, 'center');
+    this.text(g, 'M', W - 57, cy - H * 0.33 - 14, C.gd, 16, 'center');
+    // heading, Mach, G
+    const hdg = headingDeg(ac.forward), hy0 = H * 0.86;
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(W * 0.2, hy0 - 22, W * 0.6, 44);
+    for (let a = Math.floor(hdg / 10) * 10 - 30; a <= hdg + 30; a += 10) {
+      const x = cx + (a - hdg) * 5;
+      if (x < W * 0.2 || x > W * 0.8) continue;
+      this.line(g, x, hy0 - 22, x, hy0 - 12, wh, 2);
+      if (a % 30 === 0) this.text(g, pad3((a + 360) % 360), x, hy0 + 6, wh, 16, 'center');
+    }
+    this.box(g, cx - 32, hy0 - 40, 64, 22, wh, 2); this.text(g, pad3(hdg), cx, hy0 - 29, wh, 18, 'center');
+    this.text(g, `M ${fm.mach.toFixed(2)}`, 12, H * 0.84, wh, 20);
+    this.text(g, `G ${fm.gLoad.toFixed(1)}`, 12, H * 0.84 + 24, fm.gLoad > ac.spec.gMax * 0.85 ? C.a : wh, 20);
+    this.text(g, `AOA ${(fm.alpha / DEG).toFixed(0)}`, W - 12, H * 0.84, wh, 20, 'right');
+  }
+
+  // ------------------------------- SPO-15 like warning panel (Russian jets)
+  spo(g, W, H, ac) {
+    const cx = W / 2, cy = H * 0.5, r = Math.min(W * 0.3, H * 0.4), blink = Math.floor(this.time * 6) % 2 === 0;
+    // the aircraft silhouette and its ring of sector lamps
+    this.poly(g, [[cx, cy - r * 0.55], [cx + r * 0.08, cy - r * 0.1], [cx + r * 0.55, cy + r * 0.1], [cx + r * 0.08, cy + r * 0.12],
+      [cx + r * 0.2, cy + r * 0.45], [cx, cy + r * 0.38], [cx - r * 0.2, cy + r * 0.45], [cx - r * 0.08, cy + r * 0.12],
+      [cx - r * 0.55, cy + r * 0.1], [cx - r * 0.08, cy - r * 0.1]], A.dim, true);
+    const sectors = [-90, -50, -30, -10, 10, 30, 50, 90, 180];
+    for (const sdeg of sectors) {
+      const a = sdeg * DEG, x = cx + Math.sin(a) * r * 0.85, y = cy - Math.cos(a) * r * 0.85;
+      let lit = null;
+      for (const t of ac.rwr.threats) {
+        let b = t.bearing / DEG; b = ((b + 540) % 360) - 180;
+        const near = sectors.reduce((m, q) => (Math.abs(q - b) < Math.abs(m - b) ? q : m), sectors[0]);
+        if (near === sdeg) lit = t.level === 'launch' ? (blink ? A.red : null) : t.level === 'lock' ? A.red : A.amber;
+      }
+      g.fillStyle = lit || '#2a1c12'; g.beginPath(); g.arc(x, y, r * 0.11, 0, Math.PI * 2); g.fill();
+    }
+    const any = ac.rwr.threats.length, launch = ac.rwr.incoming.length > 0;
+    this.text(g, 'ПУСК', W * 0.08, H * 0.25, launch && blink ? A.red : '#3a2618', Math.round(H * 0.12));
+    this.text(g, 'ЗАХВАТ', W * 0.08, H * 0.5, ac.rwr.threats.some((t) => t.level === 'lock') ? A.red : '#3a2618', Math.round(H * 0.12));
+    this.text(g, `${any}`, W * 0.92, H * 0.5, any ? A.amber : '#3a2618', Math.round(H * 0.2), 'right');
   }
 }

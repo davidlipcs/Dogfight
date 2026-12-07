@@ -46,6 +46,36 @@ def details():
     tube(grey, [(1.02, 0.60, -0.92), (1.02, -1.40, -0.92)], [0.10, 0.12], 10, (0.55, 0.57, 0.59))
     tube(dark, [(1.02, 0.62, -0.92), (1.02, 0.55, -0.92)], 0.05, 8, C_BLACK)
     build_object("details", [metal, grey, dark])
+    rear_hood()
+
+
+def rear_hood():
+    """The navigator's hood: metal, with two small windows on each side (the rear seat sees little), laid just over
+    the glass between the middle and the rear canopy bows."""
+    ys = np.linspace(5.08, 2.97, 23)
+    n = 14
+    win = [(4.82, 4.28), (4.10, 3.52)]                     # the windows (y from .. to), in the side panel
+    rows = []
+    for y in ys:
+        h = S.canopy_half(y, n)
+        right = np.stack([h[:, 0] * 1.012 + 0.004, np.full(n + 1, y), h[:, 1] + 0.008], axis=1)
+        left = right[::-1][:-1] * np.array([-1.0, 1.0, 1.0])
+        rows.append(np.vstack([left, right]))
+    rows = np.array(rows)
+    nr, nc = rows.shape[:2]
+    verts = rows.reshape(-1, 3)
+    faces = []
+    for i in range(nr - 1):
+        for j in range(nc - 1):
+            yc = 0.5 * (ys[i] + ys[i + 1])
+            k = min(j, nc - 2 - j)                          # 0 at the sills .. n at the top
+            if 2 <= k <= 7 and any(a >= yc >= b for a, b in win):
+                continue
+            a = i * nc + j
+            faces.append((a, a + 1, a + 1 + nc, a + nc))
+    p = Part("paint", "auto")
+    p.add(verts, faces)
+    build_object("hood_rear", [p])
 
 
 def stores():
@@ -63,8 +93,8 @@ def gear():
 
 
 def refs():
-    B.lights_and_refs(S, tail_light=(0.0, -10.88, 0.25), vapor=(2.20, 0.20, 0.62), gun=(1.02, 0.60, -0.92))
+    B.lights_and_refs(S, tail_light=(0.0, -11.03, 0.11), vapor=(2.20, 0.20, 0.62), gun=(1.02, 0.60, -0.92))
 
 
 B.build_jet(S, M, mig31_paint.painter, "mig31", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(width=0.40, russian=True, seat_y=5.55))
+            cockpit=dict(style="foxhound", width=0.40, russian=True, seat_y=5.55, rear_seats=(3.70,)))

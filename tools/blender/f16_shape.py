@@ -17,6 +17,7 @@ import jk
 import jk_std
 
 NAME = "f16"
+GLASS = ((0.55, 0.42, 0.13), 0.42)          # the gold tinted canopy (jk_blend.GLASS)
 Y0 = 8.00
 Y_NOSE = Y0 - 0.38          # radome tip
 Y_PITOT = Y0

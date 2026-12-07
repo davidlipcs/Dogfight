@@ -142,8 +142,27 @@ const MOVING = ['lef_L', 'lef_R', 'flap_L', 'flap_R', 'ail_L', 'ail_R', 'stab_L'
 const ROT = new THREE.Quaternion(), V3 = new THREE.Vector3();
 const VAPOR_STEP = { f16: [0.27, -1.0, -0.03], fa18: [0.45, -1.4, -0.05] };   // second LEX / strake vapour point
 const LEGACY_SCREENS = ['mfd_l', 'mfd_r', 'ded', 'rwr'];                   // the quads of f16.json's screens, in order
-const MISSILE_MODELS = { 'AIM-9M': 'aim9m', 'AIM-120A': 'aim120c', 'R-73': 'aim9m', 'R-77': 'aim120c', 'IRIS-T': 'aim9m', 'ASRAAM': 'aim9m',
-  'MICA IR': 'aim9m', 'PL-10': 'aim9m', 'Meteor': 'aim120c', 'MICA EM': 'aim120c', 'PL-15': 'aim120c' };
+// each engine's afterburner: exit radius (m), length at full burner (in exit radii), the flame's and its core's
+// colours, the shock diamonds in it, its cross-section (sx / sz: the F-22's flat two-dimensional nozzles)
+const FLAME = {
+  f16: { r: 0.46, len: 9, col: 0xff8a3c, core: 0xfff0c8, diamonds: 5 },
+  fa18: { r: 0.40, len: 9, col: 0xff8a3c, core: 0xfff0c8, diamonds: 5 },
+  f15: { r: 0.48, len: 9, col: 0xff8a3c, core: 0xfff0c8, diamonds: 5 },
+  f15a: { r: 0.52, len: 9, col: 0xff9a4c, core: 0xfff4d8, diamonds: 5 },
+  f22: { r: 0.42, len: 8, col: 0xffa050, core: 0xfff4d8, diamonds: 4, sx: 1.5, sz: 0.45 },
+  f35: { r: 0.56, len: 9, col: 0xff7a50, core: 0xfff0e0, diamonds: 6 },
+  su35: { r: 0.52, len: 11, col: 0xff7a2a, core: 0xffe8b0, diamonds: 6 },
+  su57: { r: 0.50, len: 10, col: 0xff8030, core: 0xffecc0, diamonds: 6 },
+  mig29: { r: 0.45, len: 10, col: 0xff7a2a, core: 0xffe8b0, diamonds: 5 },
+  mig31: { r: 0.62, len: 11, col: 0xff6a20, core: 0xffe0a0, diamonds: 6 },
+  gripen: { r: 0.42, len: 9, col: 0xff8a3c, core: 0xfff0c8, diamonds: 5 },
+  typhoon: { r: 0.42, len: 9, col: 0xff9040, core: 0xfff2d0, diamonds: 5 },
+  rafale: { r: 0.38, len: 9, col: 0xff9040, core: 0xfff2d0, diamonds: 5 },
+  j20: { r: 0.48, len: 10, col: 0xff8030, core: 0xffecc0, diamonds: 5 },
+};
+const PAINT_TONE = 0.58;          // the aircraft paint's brightness under the game's light (Models.material)
+const MISSILE_MODELS = { 'AIM-9M': 'aim9m', 'AIM-120A': 'aim120c', 'R-73': 'r73', 'R-77': 'r77', 'R-27R': 'r27r', 'R-33': 'r33',
+  'IRIS-T': 'asraam', 'ASRAAM': 'asraam', 'MICA IR': 'micair', 'MICA EM': 'micaem', 'Meteor': 'meteor', 'PL-10': 'pl10', 'PL-15': 'pl15' };
 // any other name: a short-range (heat) missile looks like the AIM-9, a long-range one like the AMRAAM
 const missileModel = (key) => MISSILE_MODELS[key] || (/9|73|IR|10|ASRAAM/i.test(key || '') ? 'aim9m' : 'aim120c');
 const FOLD = new THREE.Quaternion(), X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -185,6 +204,10 @@ export class Models {
     this.flameCoreGeo = new THREE.ConeGeometry(0.28, 0.55, 14, 1, true).rotateX(Math.PI).translate(0, -0.275, 0);
     this.flameMat = new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // the shock diamonds: small bright lenses along the flame
+    this.diamondGeo = new THREE.SphereGeometry(1, 12, 8);
+    this.diamondMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.flameMats = new Map();
     this.glb = glb;
     this.glbMat = {};
     for (const [key, g] of Object.entries(glb)) this.glbMat[key] = g.materials.map((m) => this.material(m));
@@ -209,17 +232,30 @@ export class Models {
     const legacy = false;          // (the F-16 used the old model built from code, assets/f16.json, for its cockpit; it has its own now)
     return {
       key: spec.model, spec, modelZ, ref, nozzles, nav, gearHeight: spec.gearHeight,
-      flameScale: spec.engines > 1 ? 0.84 : 1,
+      flameScale: spec.engines > 1 ? 0.84 : 1, flame: FLAME[spec.model] || null,
       tail: nozzles.reduce((a, n) => add(a, mul(n, 1 / nozzles.length)), V()),
       wingtips: [ref.ref_wingtip_L, ref.ref_wingtip_R],
       vapor: [vL, vR, add(vL, V(-step[0], step[1], step[2])), add(vR, V(step[0], step[1], step[2]))],
       strobes: pick(/^ref_strobe/), gun: ref.ref_gun,
       // the pilot's eye: the old F-16 cockpit model has its own; the Hornet's is a point of its model
       cockpit: legacy ? 'legacy' : 'self', eye: legacy ? V(...this.data.eye) : ref.ref_eye,
+      eyeRear: legacy ? null : ref.ref_eye_rear || null,              // the back seat of a two seater
       // the middle of the displays (N) and the field of view that fits them
       panel: legacy ? V(0, 3.28, 0.63) : ref.ref_panel || { f22: V(0, 4.98, 0.82 + modelZ), f15: V(0, 5.42, 1.13 + modelZ), f15a: V(0, 5.42, 1.13 + modelZ) }[spec.model] || V(0, 5.37, 1.0 + modelZ),
       panelFov: legacy ? 30 : { f22: 42, f15: 38, f15a: 38 }[spec.model] || 40,
     };
+  }
+  flameMaterials(fp) {
+    const key = `${fp.col}/${fp.core}`;
+    if (!this.flameMats.has(key)) {
+      // the outer flame tints what is behind it (against a bright sky an additive flame would only turn it white),
+      // the core glows on top of it
+      const outer = this.flameMat.clone(), core = this.flameCoreMat.clone();
+      outer.color.setHex(fp.col); core.color.setHex(fp.core);
+      outer.blending = THREE.NormalBlending; outer.opacity = 0.5;
+      this.flameMats.set(key, [outer, core]);
+    }
+    return this.flameMats.get(key);
   }
   // glTF material -> three.js: painted skin (textures), glass, lamps (unlit) or vertex coloured details
   material(m) {
@@ -234,7 +270,10 @@ export class Models {
         envMapIntensity: 1.2, side: THREE.FrontSide, depthWrite: false });
     }
     if (m.map) {
-      const mat = new THREE.MeshStandardMaterial({ ...common, map: m.map, normalMap: m.normalMap, roughnessMap: m.ormMap, metalnessMap: m.ormMap, envMapIntensity: 0.35 });
+      // the paint a little darker than its texture: under the game's strong sun the light greys otherwise run into
+      // the tone curve's shoulder and two-tone schemes wash out to white
+      const mat = new THREE.MeshStandardMaterial({ ...common, map: m.map, normalMap: m.normalMap, roughnessMap: m.ormMap, metalnessMap: m.ormMap,
+        envMapIntensity: 0.25, color: new THREE.Color(PAINT_TONE, PAINT_TONE, PAINT_TONE) });
       mat.normalScale.set(1, -1);                       // glTF UVs run top-down
       return mat;
     }
@@ -982,19 +1021,26 @@ export class SceneView {
       // F-22: the missiles hang inside the bays (glTF frame of the model) and ride out on their launchers
       bays.missiles = {};
       for (const st of ac.stations) {
-        const m = this.models.bayMissile(st.key);
+        const m = this.models.bayMissile(st.spec.name);
         m.position.copy(bays.stores[st.number]); outside.userData.model.add(m);
         bays.missiles[st.number] = m; stores.set(st.number, m);
       }
     } else if (!type.spec.internal) {
       for (const st of ac.stations) {
-        const m = this.models.missile(st.key);
+        const m = this.models.missile(st.spec.name);
         m.position.copy(type.ref[`store_${st.number}`] || st.mount); outside.add(m); stores.set(st.number, m);
       }
     }
+    // the afterburners: the flame (outer cone and hot core, stretched with the burner) and its shock diamonds
+    const fp = type.flame || { r: 0.36 * (type.flameScale || 1), len: 10, col: 0xff8a3c, core: 0xfff0c8, diamonds: 4 };
+    const [outerMat, coreMat] = this.models.flameMaterials(fp);
     const flames = type.nozzles.map((n) => {
-      const flame = new THREE.Group();
-      flame.add(new THREE.Mesh(this.models.flameGeo, this.models.flameMat), new THREE.Mesh(this.models.flameCoreGeo, this.models.flameCoreMat));
+      const flame = new THREE.Group(), body = new THREE.Group();
+      body.add(new THREE.Mesh(this.models.flameGeo, outerMat), new THREE.Mesh(this.models.flameCoreGeo, coreMat));
+      flame.add(body);
+      const diamonds = [];
+      for (let i = 0; i < fp.diamonds; i++) { const d = new THREE.Mesh(this.models.diamondGeo, this.models.diamondMat); flame.add(d); diamonds.push(d); }
+      flame.userData = { body, diamonds, fp };
       flame.position.copy(n);
       root.add(flame);
       return flame;
@@ -1009,10 +1055,16 @@ export class SceneView {
     });
     this.scene.add(root);
     v = { root, outside, stores, flames, strobes, lamps, type, trail: 0, phase: Math.random() * 1.2, layer: 0 };
-    if (ac.isPlayer && type.eye) {                     // the pilot sits under the canopy (seen from outside)
-      v.pilot = buildPilot(ac.outfit, { env: this.models.env });
+    if (type.eye) {                                    // the crew under the canopy (seen from outside): the player in his own
+      const env = this.models.env;                     // outfit and full detail, the others (and the back seaters) lighter
+      v.pilot = buildPilot(ac.isPlayer ? ac.outfit : null, { env, low: !ac.isPlayer });
       v.pilot.position.copy(type.eye).add(type.cockpit === 'legacy' ? V(0, 1.12, -0.12) : V(0, -0.03, -0.04));      // the old F-16 model's eye is a little behind its seat
       root.add(v.pilot);
+      if (type.eyeRear) {
+        v.crew = buildPilot(null, { env, low: !ac.isPlayer });
+        v.crew.position.copy(type.eyeRear).add(V(0, -0.03, -0.04));
+        root.add(v.crew);
+      }
     }
     this.visuals.set(ac, v);
     return v;
@@ -1057,13 +1109,16 @@ export class SceneView {
       v.root.visible = visible;
       if (!visible) continue;
       // beyond ~14 km a jet is one or two pixels: its 70-120 thousand triangles are not worth drawing
-      if (ac !== player && Math.hypot(ac.pos.x - this.camera.position.x, ac.pos.y - this.camera.position.y, ac.pos.z - this.camera.position.z) > 14000) { v.root.visible = false; continue; }
+      const dist = ac === player ? 0 : Math.hypot(ac.pos.x - this.camera.position.x, ac.pos.y - this.camera.position.y, ac.pos.z - this.camera.position.z);
+      if (dist > 14000) { v.root.visible = false; continue; }
       if (ac === player && !v.screens) this.addInside(ac, v);
       const inside = this.cockpitView && ac === player;
       const layer = inside ? 1 : 0;
       if (v.layer !== layer) { v.root.traverse((o) => o.layers.set(layer)); v.layer = layer; }
       v.outside.visible = !inside || !v.inside;
-      if (v.pilot) v.pilot.visible = !inside && ac.alive && !ac.ejected;
+      const crewed = ac.alive && !ac.ejected && dist < 900;          // (further off the crew is not worth drawing)
+      if (v.pilot) v.pilot.visible = !inside && crewed;
+      if (v.crew) v.crew.visible = crewed;                             // the back seater: the player sees him looking back
       if (v.inside) v.inside.visible = inside;
       v.root.position.copy(ac.pos); v.root.quaternion.copy(ac.quat);
       for (const st of ac.stations) {
@@ -1076,9 +1131,20 @@ export class SceneView {
       const e = ac.engineSetting;
       v.flames.forEach((flame, k) => {
         if (ac.alive && e > 1 && !v.type.spec.noAB) {
-          const ab = (e - 1) / 0.1, fl = 1 + 0.08 * Math.sin(this.time * 61 + k * 2.1) + 0.05 * Math.sin(this.time * 23 + k);
-          const r = (0.78 + 0.14 * ab) * v.type.flameScale;
-          flame.visible = true; flame.scale.set(r, (2 + 3.2 * ab) * fl * v.type.flameScale, r);
+          const { body, diamonds, fp } = flame.userData, sx = fp.sx || 1, sz = fp.sz || 1;
+          const ab = clamp((e - 1) / 0.1, 0, 1), fl = 1 + 0.08 * Math.sin(this.time * 61 + k * 2.1) + 0.05 * Math.sin(this.time * 23 + k);
+          const r = fp.r * (0.86 + 0.14 * ab), L = fp.r * fp.len * (0.45 + 0.55 * ab) * fl;
+          flame.visible = true;
+          body.scale.set(r / 0.46 * sx, L, r / 0.46 * sz);
+          // the diamonds: about 1.2 nozzle diameters apart, fading down the flame; thin air (high up) washes them out
+          const show = ab > 0.25 && ac.pos.z < 11000, gap = 2.4 * fp.r;
+          diamonds.forEach((d, i) => {
+            const y = (0.55 + i) * gap, f = 1 - y / (L * 0.9);
+            d.visible = show && f > 0.05;
+            if (!d.visible) return;
+            const w = r * (0.34 - 0.12 * (i / diamonds.length)) * (0.9 + 0.1 * Math.sin(this.time * 47 + i * 1.7 + k)) * Math.min(1, f * 2.2);
+            d.position.set(0, -y, 0); d.scale.set(w * sx, w * 1.5, w * sz);
+          });
         } else flame.visible = false;
       });
       if (ac.alive) {

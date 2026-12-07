@@ -62,6 +62,7 @@ def painter(pos, nrm, oid, names, mask):
         lines = np.maximum(lines, P.line_mask(y - yy, 0.012) * (is_fus | is_nac))
     for xx in (3.20, 4.40, 5.60):
         lines = np.maximum(lines, P.line_mask(ax - xx, 0.010) * is_wing * (np.abs(n[:, 2]) > 0.5))
+    P.LINES = lines                       # the panel lines also go into the normal map (jk_blend.paint)
     rgb = rgb * (1.0 - 0.17 * lines)[:, None]
 
     fin_faces = is_fin & (np.abs(n[:, 0]) > 0.5)

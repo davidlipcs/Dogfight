@@ -65,4 +65,4 @@ def refs():
 
 
 B.build_jet(S, M, t38_paint.painter, "t38", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(width=0.34, seat_y=S.Y0 - 4.05, rear_seats=(S.Y0 - 5.50,)))
+            cockpit=dict(style="trainer", width=0.34, seat_y=S.Y0 - 4.05, rear_seats=(S.Y0 - 5.50,)))

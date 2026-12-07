@@ -13,6 +13,11 @@ from PIL import Image, ImageDraw, ImageFont
 FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]
 
 
+# the panel lines of the last painter run (its per-texel 0..1 mask, set by the painter): jk_blend.paint turns them into
+# grooves in the normal map
+LINES = None
+
+
 def smooth(a, b, t):
     t = np.clip((np.asarray(t, float) - a) / (b - a), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
