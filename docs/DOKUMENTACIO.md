@@ -39,6 +39,9 @@ orr-alapú célzás, egér-botkormány) **csak a böngészős változatban** van
 Az iskolai hálózatokra figyelve a böngészős változat **nem tölt semmit külső szerverről** (a three.js a
 repóban van). Csak a Google-betűtípusok jönnek kívülről; ha le vannak tiltva, a játék rendszerbetűkkel megy.
 Ha egy hálózat a `github.io` címeket is tiltja, a letöltött egyfájlos változat működik.
+Kivétel az online szoba (Barátokkal): a PeerJS kódja a repóban van, de a szobakóddal való összekapcsoláshoz
+a PeerJS nyilvános közvetítője (`0.peerjs.com`) és szükség esetén a TURN-reléje kell – csak amikor szobát
+nyitsz vagy belépsz.
 
 ---
 
@@ -108,6 +111,29 @@ alap fegyverzettel repülnek.
 
 A főmenü meccs közben is elérhető (Esc → Főmenü): onnan a **Folytatás** visszavisz, vagy új meccs indul
 ugyanazon a jeleneten (a terep és a modellek nem töltődnek újra).
+
+### Online szoba a barátokkal (`web/js/net.js`, `web/js/session.js`)
+
+* **Szobát nyitok** → 5 jeles kód (`K7QXM`) és meghívó link (`?room=K7QXM`); **Belépek kóddal** → a kód, a
+  link vagy az egész meghívó szöveg beillesztése. Legfeljebb 8 pilóta; a szoba ablakában a név megadható, és
+  látszik, ki van bent, milyen géppel, melyik csapatban.
+* Csillag-hálózat: minden vendég csak a szoba nyitójához kapcsolódik (PeerJS adatcsatorna + egy saját,
+  rendezetlen „gyors” csatorna ugyanazon a kapcsolaton), a nyitó továbbítja az üzeneteket, és beírja a
+  feladót (más nevében senki nem küldhet). Régi mód: kézzel másolt ajánlat/válasz kód (csak STUN), a
+  kapcsolat ugyanúgy a szoba vendége lesz.
+* Közös meccs: aki a Küldetés sorból indít (Hullámok, Csapatharc, futamok, Közös repülés), annál az egész
+  szoba indul; aki később lép be, egyenesen a futó meccsbe kerül. Párbaj és Túlélés egyedül megy.
+* Mindenki a saját gépének a gazdája; a többiek gépe „ghost” (csomagonként követett pozíció, másodpercenként
+  15 csomag, holtszámítással simítva), saját fizika és szenzor nélkül, de látszik a nyomjelzője és a radarlockja
+  (az RWR hallja).
+* Közös harc: a nyitó gépén fut az AI, 10/s küldi az állapotát; a többieknél ghost-ellenfelek. Gépágyú: a lövő
+  gépe számolja a találatot és üzen („dmg”, legfeljebb 40 sebzés üzenetenként); rakéta: indítás-üzenet,
+  minden gépen saját másolat, de csak a célpont gépén lévő sebez; a halált a gép gazdája jelenti („kill”).
+  A hullámot a nyitó indítja, a vendégek hullám-bónuszt kapnak a teljesítéskor.
+* Csapatharc: A és B csapat (a nyitó felváltva osztja), a zóna két oldalán 14 km-re egymástól indulnak; minden
+  gépen a saját csapat kék, a másik piros. A pontot a nyitó számolja, és másodpercenként elküldi.
+* Online a szünet (menü) nem állítja meg a világot, a gép magától egyenesen repül; a bullet time nem megy.
+* A beérkező csomagokat a játék ellenőrzi (számok tartománya, hossz, ki küldheti), a rosszakat eldobja.
 
 ### Oktatás (`web/js/tutorial.js`)
 
@@ -511,6 +537,9 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/audio.js` | hangok |
 | `js/game.js` | kamera, bemenet (egér-botkormány), játékmenet (zóna, hullámok, kiszolgálás), betöltés, menü |
 | `js/tutorial.js` | az oktatás leckéi, céldrónok, rakéta-gyakorlat |
+| `js/net.js` | online szoba: PeerJS szobakód, kódmásolós kapcsolat, továbbítás a nyitón át, `NetPilot` (ghost), csomag |
+| `js/session.js` | a közös meccs: ghostok, közös ellenség, gépágyú-sebzés, rakéta-másolatok, lelövések, csapatpontok |
+| `js/peerjs.min.js` | PeerJS 1.5.5 (MIT, `peerjs.LICENSE`), csak szobanyitáskor töltődik be |
 
 ### 8.2 Megfeleltetés a Python változattal
 
@@ -590,6 +619,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 27 | F-22 Raptor: 8 rakéta belül, nehezen lockolható (lopakodó), hasból kijövő rakéta szép animációval, jobb radar, max 8 G; a fejtámla ne lógjon ki egyik gépnél se; Blenderben festve mutasd | `build_f22.py` + `f22_shape.py` + `f22_paint.py`, `F22A` (2× F119, 78 m², APG-77 LPI, RCS 0,0006, 8 G, TVC mindig), belső fegyvertér kilövési sorrenddel és animációval, RCS-alsó korlát törölve, HUD „lopakodó” jelzés, F-22 oktatási lecke, menü; `fit_under_canopy` mindhárom gépre; `.blend` Material Preview nézettel, háttérben futtatható Blender-építés | `e889689` |
 | 28 | Az egér érzékenysége legyen állítható (túl érzékeny) | két csúszka (célzás, kabin-botkormány) százalékban, 5–200%, alap 60%; a főmenüben és a szünet menüben is, mindkét egérmódra (pointer lock és kurzoros) hat, `localStorage`-ban megmarad | `16c713e` |
 | 29 | F-15EX, hasonló legyen, mint az F-16 | `build_f15.py` + `f15_shape.py` + `f15_paint.py`, `F15EX` (2× F110, 56,5 m², 9 G, T/W 1,31), APG-82, 12 állomás (pilonok + konform tartályok), menü, kabin (nagy kijelző + UFC), oktatási lecke (energiaharc, 8 G), parkoló F-15 | – |
+| 30 | Online játék a barátokkal (GitHub-os változat) | szoba 5 jeles kóddal és meghívó linkkel (PeerJS), max 8 pilóta; közös harc a hullámok ellen (a nyitó vezeti az AI-t), csapatharc A/B csapatban pontokkal, futamok helyezéssel, közös repülés; gépágyú- és rakéta-sebzés a célpont gépén; a régi kódmásolós mód megmaradt; tesztelve saját PeerServerrel 4 böngészőablakkal | – |
 
 ---
 
@@ -610,6 +640,10 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 * Az „aggressor” F-16 festés elkészül, de a játék nem használja.
 * Böngészőben a Ctrl lenyomva tartása közben a böngésző gyorsbillentyűi működnek – a Z biztonságosabb gáz le.
 * Az offline fájl pillanatkép: változtatás után újra kell építeni és újra letölteni.
+* **Online szoba:** helyi PeerServerrel és 4 fej nélküli Chrome-ablakkal teszteltük (belépés kóddal, linkkel és
+  kódmásolással, közös harc, csapatharc, futam, kilépés). A nyilvános PeerJS-közvetítőt és a TURN-relét innen
+  nem lehetett elérni, élesben azt nem próbáltuk. Ha a szoba nyitója kilép, a szoba bezárul (nincs
+  gazdaváltás). Szigorú mobil- vagy céges hálózaton a kapcsolat lassabb lehet (relén megy).
 
 ## 12. Ötletek a folytatáshoz
 

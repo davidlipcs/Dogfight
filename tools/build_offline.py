@@ -88,6 +88,8 @@ def main():
     table = ",\n".join('"%s": "%s"' % (n, data_uri(n)) for n in assets)
     with open(os.path.join(WEB, "js", "tiles.min.js"), "rb") as f:     # Google 3D tiles: loaded on demand
         table += ',\n"tiles.min.js": "data:text/javascript;base64,%s"' % base64.b64encode(f.read()).decode("ascii")
+    with open(os.path.join(WEB, "js", "peerjs.min.js"), "rb") as f:    # rooms with friends: loaded on demand
+        table += ',\n"peerjs.min.js": "data:text/javascript;base64,%s"' % base64.b64encode(f.read()).decode("ascii")
     tags = ('<script src="js/three.min.js"></script>', '<script type="module" src="js/game.js"></script>')
     for tag in tags:
         if tag not in page:

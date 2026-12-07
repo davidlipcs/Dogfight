@@ -162,6 +162,14 @@
   #netdlg textarea { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.35); color: var(--text); border: 1px solid var(--panel-edge); border-radius: 5px; padding: 8px; font: 12px/1.35 monospace; word-break: break-all; resize: vertical; }
   #netdlg .buttons { margin-top: 8px; }
   #net-state.on { color: var(--hud); }
+  #netdlg input#nd-name, #netdlg input#nd-room, #netdlg input#nd-link { box-sizing: border-box; background: rgba(0,0,0,.35); color: var(--text); border: 1px solid var(--panel-edge); border-radius: 5px; padding: 8px; font: 14px/1.3 inherit; }
+  #netdlg input#nd-link { width: 100%; font: 12px/1.3 monospace; margin-top: 6px; }
+  #netdlg input#nd-room { width: 100%; font: 700 26px/1.2 monospace; letter-spacing: .25em; text-transform: uppercase; text-align: center; }
+  #netdlg .ndrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+  #netdlg .ndcode { font: 700 54px/1.1 monospace; letter-spacing: .3em; color: var(--hud); text-align: center; margin: 4px 0; user-select: all; }
+  #nd-members { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+  #nd-members .mem { padding: 4px 8px; border-radius: 4px; background: rgba(255,255,255,.05); }
+  #nd-members .mem.me { color: var(--hud); }
   #wl-bar { height: 100%; width: 0; background: var(--hud); }
   .hangar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   #hangar-credits { font: 600 22px var(--display); color: var(--caution); }
@@ -356,15 +364,16 @@
           <input type="radio" name="scen" id="s-canyon" value="canyon"><label for="s-canyon">Kanyonfutam</label>
           <input type="radio" name="scen" id="s-tube" value="tube"><label for="s-tube">Alagútfutam</label>
           <input type="radio" name="scen" id="s-free" value="free"><label for="s-free">Közös repülés</label>
+          <input type="radio" name="scen" id="s-pvp" value="pvp"><label for="s-pvp">Csapatharc 👥</label>
         </div>
         <span class="hint" id="scen-hint"></span>
       </div>
       <div class="row">
-        <span class="label">Barátommal</span>
+        <span class="label">Barátokkal</span>
         <button type="button" class="small primary" id="net-host">👥 Szobát nyitok</button>
-        <button type="button" class="small" id="net-join">🔗 Csatlakozom</button>
-        <b id="net-state">nincs összekötve</b>
-        <span class="hint">két játékos, szerver nélkül: gyűrű-, kanyon-, alagútfutam és közös repülés – egymást látjátok</span>
+        <button type="button" class="small" id="net-join">🔗 Belépek kóddal</button>
+        <b id="net-state">nincs szoba</b>
+        <span class="hint">online, max 8 pilóta: közös harc a hullámok ellen, csapatharc egymás ellen, versenyek, közös repülés</span>
       </div>
       <div class="row">
         <span class="label">Helyszín</span>
@@ -571,9 +580,20 @@
 </div>
 <div id="netdlg" class="screen dim" hidden>
   <div class="card">
-    <div class="eyebrow">Két játékos · szerver nélkül</div>
-    <h1 id="nd-title" style="font-size:34px">Összekötés</h1>
+    <div class="eyebrow">Barátokkal · online · max 8 pilóta</div>
+    <h1 id="nd-title" style="font-size:34px">Szoba</h1>
     <p id="nd-help"></p>
+    <div class="ndrow"><span class="hint">A neved a szobában:</span> <input id="nd-name" maxlength="16" placeholder="Pilóta" autocomplete="off"></div>
+    <div id="nd-codewrap" hidden>
+      <div class="ndcode" id="nd-code">–</div>
+      <input id="nd-link" readonly>
+      <div class="buttons"><button type="button" class="primary" id="nd-share">📋 Meghívó másolása</button></div>
+      <div id="nd-members"></div>
+    </div>
+    <div id="nd-joinwrap" hidden>
+      <input id="nd-room" maxlength="300" placeholder="pl. K7QXM" autocomplete="off" spellcheck="false">
+      <div class="buttons"><button type="button" class="primary" id="nd-enter">Belépés</button></div>
+    </div>
     <div id="nd-outwrap" hidden>
       <div class="hint" id="nd-outlabel"></div>
       <textarea id="nd-out" readonly rows="4"></textarea>
@@ -585,7 +605,11 @@
       <div class="buttons"><button type="button" class="primary" id="nd-go">Tovább</button></div>
     </div>
     <div id="nd-msg" class="hint"></div>
-    <div class="buttons"><button type="button" id="nd-close">Mégse</button></div>
+    <div class="buttons">
+      <button type="button" class="small" id="nd-old" title="Ha a szobakód nem működik (pl. a szobaszerver nem elérhető): egy barátnak, kézzel másolt kódokkal">Régi mód: kódmásolás</button>
+      <button type="button" id="nd-leave" hidden>Kilépés a szobából</button>
+      <button type="button" id="nd-close">Bezár</button>
+    </div>
   </div>
 </div>
 <div id="worldload" class="screen dim" hidden>

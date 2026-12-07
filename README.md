@@ -81,12 +81,18 @@ A háborúban bármikor, bármilyen rangon **megszólalhat a riadó**: amint vis
 
 A főmenüben a **Küldetés** sorban a **Kanyonfutam**: alacsony repülés egy szoros völgyben (a Grand Canyonban, ha nincs más világtérkép kiválasztva), kapuk a völgy fenekén, a végén egy célpont, utána meredek kihúzás a gerincen át. **2:15 alatt** kell teljesíteni. 350 m fölött a radar meglát: 4 másodpercenként +5 s büntetés. A pálya mindig ugyanaz az adott térképen (a domborzatból számolódik), így az idők összehasonlíthatók; a rekordot a böngésző őrzi. Szabad játékban, a karrier nélkül játszható.
 
-## Alagútfutam és játék a barátoddal (két játékos)
+## Online játék a barátaiddal (szoba, max 8 pilóta)
 
-- **Alagútfutam** (Küldetés sor): zárt pálya egy üvegrács-csőben, az útja a cső alján fut; 3 kör, a rendszer méri a körök idejét és a legjobbat. Aki kilóg a csőből, annak duplán számít az idő. A pálya mindig ugyanaz, így az idők összehasonlíthatók.
-- **Közös repülés**: ellenség nélküli szabad repülés a bázis fölött, formációban.
-- **Barátommal** sor a főmenüben: szerver nélkül, böngészőből böngészőbe (WebRTC). Az egyik játékos **Szobát nyit** és elküldi a kapott kódot (Messenger, Discord…), a másik **Csatlakozik**: beilleszti, és visszaküld egy válaszkódot; ezt a házigazda beilleszti, és összekapcsol titeket. Utána bármelyikőtök indítja a gyűrű-, kanyon-, alagútfutamot vagy a közös repülést, a másiknál ugyanaz indul el (ugyanazon a térképen). Egymást ghost-gépként látjátok, távolsággal („BARÁT 53 m”), a futamokban látod a barátod állását, a célban pedig az eredmény-összehasonlítást.
-- Egyelőre nincs közös harc (lövés, rakéta): mindenki a saját fizikáját repüli, és csak a pozíciók mennek át. Ha az internet mögött szigorú tűzfal / mobilháló van, a kapcsolat nem mindig jön létre.
+- **Barátokkal** sor a főmenüben → **👥 Szobát nyitok**: kapsz egy 5 jeles **szobakódot** (pl. `K7QXM`) és egy meghívó linket (`…/Dogfight/?room=K7QXM`). Küldd el a barátaidnak (Messenger, Discord…). Ők a **🔗 Belépek kóddal** gombbal beírják a kódot, vagy egyszerűen megnyitják a linket – és bent vannak, akár meccs közben is.
+- Amit a szobában bárki elindít a **Küldetés** sorból, azt az egész szoba együtt repüli, ugyanazon a térképen:
+  - **Hullámok = közös harc**: a szoba nyitójának gépe vezérli az ellenséges hullámokat, mindenki ugyanazokra az ellenfelekre lő; a lelövést az kapja, aki lelőtte.
+  - **Csapatharc 👥**: barátok egymás ellen, A és B csapatban (a szoba felváltva osztja be őket), a harci zóna két oldaláról indulva; a pontállás mindenkinél látszik.
+  - **Gyűrű-, kanyon-, alagútfutam**: egymás mellől indultok, látod a többiek állását, a célban a helyezést.
+  - **Közös repülés**: ellenség nélkül, formációban.
+- Gépágyú: a lövő gépe számolja a találatot, és szól a célpont gépének. Rakéta: minden gépen repül egy másolata, de csak a célpont saját gépén lévő sebez – ott, ahol a flare és a kitérés valóban számít.
+- Online meccsben a játék nem áll meg, ha megnyitod a menüt: a géped addig magától egyenesen repül.
+- Szerver nincs: a böngészők közvetlenül beszélnek egymással (WebRTC). A szobakódhoz a **PeerJS** ingyenes nyilvános közvetítője kell (csak az összekapcsoláshoz); ha egy hálózat nem enged közvetlen kapcsolatot, a PeerJS TURN-relé viszi az adatot. Ha a szobakód nem működik, a **Régi mód: kódmásolás** gomb két játékosnak kézzel másolt kódokkal is összeköt.
+- Ha a szoba nyitója kilép, a szoba bezárul (mindenki egyedül repül tovább).
 
 ## 200 skin és Roblox változat
 

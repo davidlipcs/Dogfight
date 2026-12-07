@@ -4,7 +4,7 @@ import { THREE, V, add, sub, mul, dot, cross, len, norm, clamp, DEG, qaxis, qmul
 import { AIRCRAFT, BANDITS, TRAINERS, PLAYER_MISSILES, BANDIT_MISSILES, IR, buildLoadout, loadoutLimits, PLANE_GROUPS, missilesFor, WEAPON_CLASS } from './specs.js';
 import { Terrain } from './terrain.js';
 import { Aircraft, World } from './sim.js';
-import { PlayerPilot, AIPilot, WingmanPilot } from './ai.js';
+import { PlayerPilot, AIPilot, WingmanPilot, steerTowards } from './ai.js';
 import { Models, SceneView } from './render.js';
 import { parseGLB } from './glb.js';
 import { HUD } from './hud.js';
@@ -23,7 +23,8 @@ import { CanyonRun, LIMIT as CANYON_LIMIT } from './canyon.js';
 import { TubeRun } from './tube.js';
 import { pilotSvg, visorEffect } from './skinart.js';
 import { buildPilot } from './pilotmodel.js';
-import { link, NetPilot, snapshot } from './net.js';
+import { room, Link, MAX_PLAYERS, cleanCode, isLinkCode } from './net.js';
+import { NetSession, NET_SCENS, NET_SIDE } from './session.js';
 import { Carrier, DECK_Z } from './carrier.js';
 import { buildWorld, PLACES } from './world.js';
 import { Radio } from './radio.js';
@@ -31,8 +32,6 @@ import { MapPicker } from './mappick.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
 
-// the matches that can be played with a friend over the link, and how far apart the two start (m)
-const NET_SCENS = new Set(['race', 'canyon', 'tube', 'free']), NET_SIDE = { race: 40, canyon: 25, tube: 35, free: 90 };
 
 // The fight happens on the far side of the map: the enemies live in the combat zone and never attack anyone
 // near the home base (safe area), so taking off and landing is quiet.  An air start puts the player on the
@@ -54,6 +53,14 @@ const STICK_GAIN = 0.045;                             // mouse joystick: px of m
 const SENS_BASE = 0.09;                               // "100 %" on the sensitivity sliders
 const STICK_DEADZONE = 0.07;                          // mouse joystick: neutral band around the centre
 const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+// a room's match goes on while the menu is open: the jet flies straight and level by itself (climbs when low)
+function holdLevel(ac, terrain) {
+  const f = ac.forward, flat = Math.hypot(f.x, f.y) > 0.2 ? V(f.x, f.y, 0) : V(ac.vel.x, ac.vel.y, 0);
+  const h = norm(flat, V(0, 1, 0)), agl = ac.pos.z - terrain.height(ac.pos.x, ac.pos.y);
+  steerTowards(ac.fm, V(h.x, h.y, agl < 700 ? 0.3 : 0), ac.controls, 0.5);
+  ac.controls.yaw = 0; ac.trigger = false; ac.cmHold = false;
+  if (ac.speed < 160) ac.controls.throttle = Math.max(ac.controls.throttle, 0.9);
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -361,10 +368,8 @@ class Game {
     this.threats = new Set(); this.hitBy = new Set(); this.rumbleT = 0;
     this.hangar = window.dogfightHangar || new Hangar();
     this.bt = { charge: 1, active: 0 }; this.race = null; this.prevPos = null; this.realFps = { n: 0, t: performance.now() };
-    this.ghost = null; this.peerProg = null; this.myFin = null; this.netT = 0; this.progT = 0;
-    link.on('s', (m) => { if (this.ghost && this.ghost.pilot) this.ghost.pilot.receive(m); });
-    link.on('prog', (m) => { this.peerProg = m; this.versus(); });
-    link.on('bye', () => this.hud.message('A barátod kilépett a meccsből', 'warn', 4, 'net'));
+    this.myFin = null; this.progT = 0;
+    this.net = new NetSession(this);                 // playing together with a room of friends (session.js)
     addEventListener('gamepadconnected', (e) => this.hud.message(`KONTROLLER CSATLAKOZTATVA`, 'good', 3, 'pad'));
     this.state = Game.freshState();
     this.player = null; this.pilot = null; this.helpVisible = false; this.locked = false; this.inMenu = false;
@@ -441,7 +446,7 @@ class Game {
     this.stick = { x: 0, y: 0, idle: 0 };
     this.player = null; this.wingman = null; this.killCam = null; this.followM = null;
     if (this.race) { this.race.dispose(); this.race = null; }
-    this.ghost = null; this.peerProg = null; this.myFin = null;
+    this.net.reset(); this.myFin = null; this.versusShown = null;
     this.bt = { charge: 1, active: 0 };
     this.threats.clear(); this.hitBy.clear();
     this.spawnPlayer();
@@ -498,7 +503,7 @@ class Game {
   spawnPlayer() {
     const w = this.world;
     if (this.player) w.aircraft = w.aircraft.filter((a) => a !== this.player);
-    const sc = this.scenario, duel = sc === 'duel', canyon = sc === 'canyon', tube = sc === 'tube', free = sc === 'free', race = sc === 'race' || canyon || tube, air = this.opts.airStart || duel || race || free, field = this.terrain.airfield;
+    const sc = this.scenario, duel = sc === 'duel', canyon = sc === 'canyon', tube = sc === 'tube', free = sc === 'free', pvp = sc === 'pvp', race = sc === 'race' || canyon || tube, air = this.opts.airStart || duel || race || free || pvp, field = this.terrain.airfield;
     let pos, heading = 0, speed = 0;
     if (race) {
       // ring race: 3 km north of the base, heading north, the first ring ahead
@@ -520,6 +525,12 @@ class Game {
       for (const a of this.world.aircraft) if (a.team !== 'blue' && a.alive) a.alive = false;
       this.world.aircraft = this.world.aircraft.filter((a) => a.team === 'blue');
       this.state.waveActive = false; this.state.waveTimer = 3;
+    } else if (pvp) {
+      // team fight: the two teams 14 km apart across the combat zone, facing each other, the team mates in a line
+      const me = room.me || { tm: 0, sl: 0 }, mates = [...room.members.values()].filter((m) => m.tm === me.tm).sort((a, b) => a.sl - b.sl);
+      const i = Math.max(0, mates.indexOf(me)), side = me.tm ? 1 : -1;
+      pos = V(ZONE.x + side * 7000, ZONE.y + (i - (mates.length - 1) / 2) * 700, 5000);
+      pos.z = Math.max(pos.z, this.terrain.height(pos.x, pos.y) + 1500); speed = 250; heading = me.tm ? 270 : 90;
     } else if (free) {
       // free flight (together with a friend): over the base, heading north
       pos = V(field.x, field.y + 2500, 0); pos.z = Math.max(1800, this.terrain.height(pos.x, pos.y) + 900); speed = 230;
@@ -530,15 +541,16 @@ class Game {
       pos.z = Math.max(pos.z, this.terrain.height(pos.x, pos.y) + 1500); speed = 250;
       heading = Math.atan2(ZONE.x - pos.x, ZONE.y - pos.y) / DEG;
     } else if (this.opts.carrierStart && this.carrier.active !== false) {
-      const [x, y, hdg] = this.carrier.catapult(0);          // on catapult 1, facing the bow
+      const [x, y, hdg] = this.carrier.catapult(this.net.active && room.me ? room.me.sl % 2 : 0);   // on catapult 1 (2 for a friend), facing the bow
       pos = V(x, y, 0); heading = hdg;
     } else {
       const [x, y, hdg] = field.startPosition();
       pos = V(x, y, 0); heading = hdg;
     }
-    if (link.open && NET_SCENS.has(sc)) {                // two players: side by side, not on top of each other
-      const side = link.role === 'host' ? -1 : 1, h = heading * DEG;
-      pos = pos.clone(); pos.x += Math.cos(h) * side * NET_SIDE[sc]; pos.y -= Math.sin(h) * side * NET_SIDE[sc];
+    if (this.net.active && !pvp && room.me && !(this.opts.carrierStart && !air)) {
+      // a room: in the air side by side in pairs, a row behind the other; on the runway one after the other
+      const sl = room.me.sl, h = heading * DEG, lat = air ? (sl % 2 ? 1 : -1) * (NET_SIDE[sc] || 120) : 0, fwd = air ? -Math.floor(sl / 2) * 150 : sl * 70;
+      pos = pos.clone(); pos.x += Math.cos(h) * lat + Math.sin(h) * fwd; pos.y += -Math.sin(h) * lat + Math.cos(h) * fwd;
     }
     // the hangar: engine-room upgrades, the paint scheme and the mods ride on the player's jet
     const hg = this.hangar, base = AIRCRAFT[this.opts.aircraft] || TRAINERS[this.opts.aircraft] || AIRCRAFT.f16;
@@ -561,48 +573,49 @@ class Game {
     this.killCam = null; this.followM = null; this.threats.clear(); this.hitBy.clear();
     if (this.wingman && this.wingman.alive) this.wingman.pilot.lead = ac;
     else if (air && this.wantWingman()) this.spawnWingman();
-    this.syncGhost();
     if (this.scenario === 'survival' && this.state.wave === 0) this.state.waveTimer = air ? 12 : FIRST_WAVE_DELAY;
   }
-  wantWingman() { return !!this.opts.wingman && !this.opts.tutorial && this.scenario !== 'duel' && this.scenario !== 'race' && this.scenario !== 'canyon' && this.scenario !== 'tube' && this.scenario !== 'free' && !this.opts.benchmark; }
-  // ---------------------------------------------------------------- two players (net.js)
-  // the friend's jet as a ghost aircraft in the world (made when the match and the link both exist)
-  syncGhost() {
-    const sc = this.scenario;
-    if (!link.open || !NET_SCENS.has(sc) || this.opts.tutorial || !link.peer) { this.ghost = null; return; }
-    if (this.ghost && this.world.aircraft.includes(this.ghost)) return;
-    const spec = AIRCRAFT[link.peer.aircraft] || TRAINERS[link.peer.aircraft] || AIRCRAFT.f16;
-    const ac = new Aircraft(spec, link.peer.name || 'Barát', 'blue', V(1e6, 1e6, 8000), 0, 0, { livery: 'viper', missiles: missilesFor(spec, true) });
-    ac.tag = 'BARÁT'; new NetPilot(ac);
-    this.world.addAircraft(ac); this.ghost = ac;
-  }
-  // 20 packets a second with the jet's state, once a second the race progress
+  wantWingman() { return !!this.opts.wingman && !this.opts.tutorial && this.scenario !== 'duel' && this.scenario !== 'race' && this.scenario !== 'canyon' && this.scenario !== 'tube' && this.scenario !== 'free' && this.scenario !== 'pvp' && !this.opts.benchmark && !this.net.active; }
+  // ---------------------------------------------------------------- playing together (net.js, session.js)
+  // the ghosts and the shared enemies (session.js); once a second the race progress
   netStep(dt) {
-    if (!link.open || !this.player || !NET_SCENS.has(this.scenario)) return;
-    if (!this.ghost) this.syncGhost();
-    this.netT += dt; this.progT += dt;
-    if (this.netT >= 0.05) { this.netT = 0; if (this.player.alive && !this.player.ejected) link.sendFast(snapshot(this.player)); }
-    if (this.race && this.progT >= 1) { this.progT = 0; link.send(this.progress()); }
+    this.net.step(dt);
+    if (!this.net.active || !this.race) return;
+    this.progT += dt;
+    if (this.progT >= 1) { this.progT = 0; room.send(this.progress()); }
   }
   raceTime() { const r = this.race; return !r || !r.finished ? null : this.scenario === 'tube' ? r.finalTime : r.time; }
   progress() {
     const r = this.race;
     return { t: 'prog', n: r.next, total: r.total || r.rings.length, time: this.scenario === 'tube' ? r.clock : r.time, fin: this.raceTime() };
   }
-  // both are over the line: who won
+  // the finishers so far, in order: where I am among them
   versus() {
-    const mine = this.myFin, theirs = this.peerProg && this.peerProg.fin;
-    if (mine === null || mine === undefined || theirs === null || theirs === undefined || this.versusShown === `${mine}|${theirs}`) return;
-    this.versusShown = `${mine}|${theirs}`;
-    const d = mine - theirs, name = (link.peer && link.peer.name) || 'a barátod';
-    this.hud.message(`${d < 0 ? 'NYERTÉL' : 'VESZTETTÉL'}: te ${fmtTime(mine)} · ${name} ${fmtTime(theirs)} (${d < 0 ? '' : '+'}${d.toFixed(1)} s)`, d < 0 ? 'good' : 'warn', 10, 'versus');
-    if (d < 0) this.sounds.play('medal', 0.6);
+    const mine = this.myFin;
+    if (mine === null || mine === undefined || !this.net.active) return;
+    const done = [];
+    for (const [id, g] of this.net.prog) {
+      const m = room.members.get(id);
+      if (m && g.fin !== null && g.fin !== undefined && Number.isFinite(g.fin)) done.push({ n: m.n, t: g.fin });
+    }
+    if (!done.length) return;
+    const key = `${mine}|${done.map((d) => d.t).join(',')}`;
+    if (this.versusShown === key) return;
+    this.versusShown = key;
+    const all = [...done, { n: 'te', t: mine, me: true }].sort((a, b) => a.t - b.t), place = all.findIndex((d) => d.me) + 1;
+    this.hud.message(`${place}. HELY (${all.length} célba ért): ${all.slice(0, 4).map((d, i) => `${i + 1}. ${d.n} ${fmtTime(d.t)}`).join(' · ')}`, place === 1 ? 'good' : 'warn', 10, 'versus');
+    if (place === 1) this.sounds.play('medal', 0.6);
   }
-  // the friend's race standing for the mode line
+  // the friends' race standing for the mode line
   friendLine() {
-    const g = this.peerProg;
-    if (!link.open || !g) return link.open ? ' · barát: csatlakozva' : '';
-    return ` · barát ${g.fin !== null && g.fin !== undefined ? fmtTime(g.fin) : `${Math.min(g.n, g.total)}/${g.total} · ${fmtTime(g.time)}`}`;
+    if (!this.net.active) return '';
+    const others = room.others;
+    if (!others.length) return ' · egyedül a szobában';
+    const parts = others.slice(0, 3).map((m) => {
+      const g = this.net.prog.get(m.id);
+      return `${m.n} ${!g ? '…' : g.fin !== null && g.fin !== undefined ? fmtTime(g.fin) : `${Math.min(g.n, g.total)}/${g.total}`}`;
+    });
+    return ` · ${parts.join(' · ')}${others.length > 3 ? ` · +${others.length - 3}` : ''}`;
   }
   // the wingman joins behind and to the right of the player (same type, the weaker AI airframe and missiles)
   spawnWingman() {
@@ -651,6 +664,7 @@ class Game {
       const loadout = type === 'f16' || spec.proc ? 'default' : buildLoadout(spec, 2, 4).layout;
       const ac = new Aircraft(spec, `Bandita ${++st.spawned} (${spec.short})`, 'red', pos, heading, 240, { livery: 'viper', missiles: missilesFor(spec, true), loadout, rnd: rng(Math.floor(r() * 1e9)) });
       new AIPilot(ac, this.opts.difficulty, area);
+      ac.specKey = type;                                   // a room sends it by this name (session.js)
       this.world.addAircraft(ac);
     }
   }
@@ -670,6 +684,7 @@ class Game {
     const ac = new Aircraft(spec, `Ellenfél (${spec.short})`, 'red', pos, Math.atan2(p.pos.x - pos.x, p.pos.y - pos.y) / DEG, 240,
       { livery: 'viper', missiles: missilesFor(spec, true), loadout, rnd: rng(Math.floor(r() * 1e9)) });
     new AIPilot(ac, this.opts.difficulty, null);
+    ac.specKey = type;
     this.world.addAircraft(ac);
     st.waveActive = true;
     this.hud.message(`${st.wave}. PÁRBAJ - ${spec.short} szemből, 9 km`, 'warn', 4);
@@ -704,6 +719,7 @@ class Game {
     if (k === 'eject' && !this.state.paused) { this.ejectHandle(); return; }
     if (k === 'o' && this.canAct()) {
       if (!this.hangar.modOn('bullettime')) this.hud.message('Bullet time: a Hangárban vehető meg (mod)', 'info', 2, 'bt');
+      else if (this.net.active) this.hud.message('Bullet time: közös meccsben nem megy (a többiek ideje nem lassul)', 'info', 2, 'bt');
       else if (this.bt.active > 0) this.bt.active = 0;
       else if (this.bt.charge >= 1) { this.bt.active = 4; this.bt.charge = 0; this.hud.message('BULLET TIME', 'warn', 1.5, 'bt'); }
       else this.hud.message(`Bullet time töltődik: ${Math.round(this.bt.charge * 100)}%`, 'info', 1.2, 'bt');
@@ -959,12 +975,17 @@ class Game {
       if (!this.inMenu && this.pad.pressed(PAD.BACK)) this.toggleHelp();
       if ((!this.player.alive || this.player.ejected) && this.pad.pressed(PAD.A)) this.respawn();
     }
-    if (!st.paused) {
-      if (this.walking) this.base.walker.update(dt);
+    // a room's match does not stop for the menu: the others fly on, the jet holds itself level meanwhile
+    const online = this.net.active;
+    if (!st.paused || online) {
+      if (st.paused) { this.input.takeDelta(); if (this.player.alive && !this.player.ejected && !this.player.onGround && !this.walking) holdLevel(this.player, this.terrain); }
+      else if (this.walking) this.base.walker.update(dt);
       else if (this.player.alive && !this.player.ejected && !this.player.autopilot) this.applyInput(dt);
       else this.input.takeDelta();
-      // bullet time (hangar mod): the world runs slower while it is on; it recharges in 20 s
+      // bullet time (hangar mod): the world runs slower while it is on; it recharges in 20 s (not in a room:
+      // this world would fall behind the others)
       const bt = this.bt;
+      if (online) bt.active = 0;
       if (bt.active > 0) bt.active = Math.max(0, bt.active - dt); else bt.charge = Math.min(1, bt.charge + dt / 20);
       const wdt = bt.active > 0 ? dt * 0.35 : dt;
       this.world.update(wdt);
@@ -973,7 +994,7 @@ class Game {
       if (this.chute) this.chute.update(wdt, this.terrain);
       if (this.player.alive && !this.player.ejected && this.carrier.active !== false) this.carrierStep(dt);
       this.carrier.update(dt);
-      if (this.player.alive && !this.player.onGround) this.career.tick(dt);
+      if (!st.paused && this.player.alive && !this.player.onGround) this.career.tick(dt);
       for (const { missile } of this.player.rwr.incoming) this.threats.add(missile);
       if (this.tutorial) this.tutorial.update(dt);
       this.gameFlow(dt);
@@ -983,6 +1004,7 @@ class Game {
       this.hud.handleEvent(kind, d, this.player);
       this.sounds.handleEvent(kind, d, this.player);
       this.onEvent(kind, d);
+      this.net.onEvent(kind, d);
       this.extraEvent(kind, d);
       if (this.tutorial) this.tutorial.onEvent(kind, d);
     }
@@ -1167,7 +1189,7 @@ class Game {
     const prev = this.prevPos || copy(p.pos);
     this.prevPos = copy(p.pos);
     const ev = r.update(dt, p, prev);
-    if (ev === 'finish') { this.myFin = this.raceTime(); if (link.open) link.send(this.progress()); this.versus(); }
+    if (ev === 'finish') { this.myFin = this.raceTime(); if (this.net.active) room.send(this.progress()); this.versus(); }
     if (this.scenario === 'tube' && ev === 'lap') {
       this.addScore(60); this.hud.popup(`${r.lap - 1}. KÖR  ${fmtTime(r.lastLap)}`, 'rgba(255,200,64,0.95)'); this.sounds.play('medal', 0.4);
     } else if (this.scenario === 'tube' && ev === 'out') this.hud.message('KILÓGTÁL A CSŐBŐL – az idő duplán számít', 'warn', 2, 'race');
@@ -1220,7 +1242,15 @@ class Game {
       const r = this.race;
       return `ALAGÚTFUTAM · kör ${r.lap}/${r.laps} · ${fmtTime(r.clock)}${r.lastLap ? ` · utolsó ${fmtTime(r.lastLap)}` : ''}${r.bestLap ? ` · legjobb ${fmtTime(r.bestLap)}` : ''}${r.outside ? ' · KILÓGSZ A CSŐBŐL' : ''}${this.friendLine()}`;
     }
-    if (this.scenario === 'free') return `KÖZÖS REPÜLÉS${link.open ? ' · a barátoddal' : ' · egyedül (a menüben köss össze a barátoddal)'}`;
+    if (this.scenario === 'free') return `KÖZÖS REPÜLÉS${this.net.active ? ` · ${room.members.size} pilóta a szobában` : ' · egyedül (a menüben nyiss szobát a barátaidnak)'}`;
+    if (this.scenario === 'pvp') {
+      if (!this.net.active) return 'CSAPATHARC · ehhez szoba kell: a menüben nyiss szobát, és hívd be a barátaidat';
+      const s = this.net.score, t = this.net.myTeam(), mates = room.others.filter((m) => m.tm === t).length, foes = room.others.length - mates;
+      return `CSAPATHARC · a csapatod ${s[t]} : ${s[1 - t]} az ellenfél · ${mates + 1} vs ${foes}${foes ? '' : ' (még nincs ellenfél a szobában)'}`;
+    }
+    if (this.scenario === 'waves' && this.net.active) {
+      return `KÖZÖS HARC · ${st.wave ? `${st.wave}. hullám` : 'az első hullám hamarosan'} · ${room.members.size} pilóta${this.net.host ? '' : ' (a hullámokat a szoba nyitója indítja)'}`;
+    }
     if (this.scenario === 'canyon' && this.race) {
       const r = this.race, t = r.time + r.penalty, left = CANYON_LIMIT - t;
       return `KANYONFUTÁS · ${r.hit ? 'célpont találva · húzz fel!' : 'cél: a völgy végén'} · ${fmtTime(t)} / ${fmtTime(CANYON_LIMIT)}${left < 0 ? ' · LEJÁRT' : ''}${r.penalty ? ` · radar +${r.penalty} s` : ''} · rekord ${fmtTime(r.best)}${this.friendLine()}`;
@@ -1337,8 +1367,10 @@ class Game {
       this.hud.message('SIKERES FELSZÁLLÁS - húzd be a futóművet (G)', 'good', 4);
     }
     if (this.scenario === 'race' || this.scenario === 'canyon' || this.scenario === 'tube' || this.scenario === 'free') return;
+    // the waves: a team fight has none, in a room's co-op fight the host runs them (session.js)
+    const waves = this.scenario !== 'pvp' && !this.net.guest;
     // reinforcements: the rest of a big wave comes in groups, when the first ones are thinned out (or after a while)
-    if (!this.tutorial && st.waveActive && st.reserve > 0) {
+    if (waves && !this.tutorial && st.waveActive && st.reserve > 0) {
       st.reserveT += dt;
       if (this.enemiesAlive().length <= 1 || st.reserveT > REINFORCE_GAP) {
         const n = Math.min(st.reserve, 3);
@@ -1346,7 +1378,7 @@ class Game {
         this.hud.message(`ERŐSÍTÉS: még ${n} ellenség érkezik${st.reserve ? ` (utána még ${st.reserve})` : ''}`, 'warn', 4, 'reinf');
       }
     }
-    if (!this.tutorial && st.waveActive && !(st.reserve > 0) && !this.enemiesAlive().length) {
+    if (waves && !this.tutorial && st.waveActive && !(st.reserve > 0) && !this.enemiesAlive().length) {
       st.waveActive = false; st.waveTimer = WAVE_DELAY;
       const scen = this.scenario;
       if (scen === 'duel') {
@@ -1365,7 +1397,7 @@ class Game {
       this.career.best('bestScore', st.score); this.career.save();
     }
     if (!this.tutorial && this.wantWingman() && !this.wingman && airborne) this.spawnWingman();
-    if (!this.tutorial && !st.waveActive && airborne) {
+    if (waves && !this.tutorial && !st.waveActive && airborne) {
       st.waveTimer -= dt;
       if (st.waveTimer <= 0) this.spawnWave();
     }
@@ -1554,7 +1586,7 @@ async function boot() {
     menuSaved = m;
     try { localStorage.setItem(MENU_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ }
   };
-  const SCEN_HINT = { waves: 'egyre nagyobb hullámok, a bázison újratölthetsz', canyon: 'alacsony repülés a völgyben, célpont a végén, meredek kihúzás a gerincen át – 2:15 alatt (Grand Canyon)', tube: 'üvegrács-alagút úttal, 3 kör, a körök és a legjobb idő mérve – a barátoddal egymás ellen is', free: 'szabad repülés ellenség nélkül – a barátoddal együtt, formációban', duel: '1 ellenfél szemből - minden kör tele géppel, a levegőben indul',
+  const SCEN_HINT = { waves: 'egyre nagyobb hullámok, a bázison újratölthetsz – szobában a barátaiddal együtt harcoltok', pvp: 'barátok egymás ellen, A és B csapatban, a harci zóna két oldaláról – ehhez szoba kell (Barátokkal)', canyon: 'alacsony repülés a völgyben, célpont a végén, meredek kihúzás a gerincen át – 2:15 alatt (Grand Canyon)', tube: 'üvegrács-alagút úttal, 3 kör, a körök és a legjobb idő mérve – a barátaiddal egymás ellen is', free: 'szabad repülés ellenség nélkül – a barátaiddal együtt, formációban', duel: '1 ellenfél szemből - minden kör tele géppel, a levegőben indul',
     survival: 'egy életed van, a hullámok gyorsan jönnek - meddig bírod?' };
   const DIFF_HINT = { easy: 'pont ×0,6', normal: 'pont ×1', hard: 'pont ×1,5', ace: 'teljes erejű ellenfél · pont ×2' };
   const showHints = () => { $('scen-hint').textContent = SCEN_HINT[pick('scen')]; $('diff-hint').textContent = DIFF_HINT[pick('diff')]; };
@@ -1619,7 +1651,13 @@ async function boot() {
   // The main menu starts a match, and the game can come back to it any time (Esc -> Főmenü), during a match
   // or after it: from there the match continues (Folytatás) or a new one starts on the same scene.
   let fromPeer = false;
-  const helloMsg = () => ({ t: 'hello', name: (window.dogfightCareerMode && window.dogfightCareerMode.s && window.dogfightCareerMode.s.callsign) || 'Pilóta', aircraft: document.querySelector('input[name=plane]:checked').value });
+  // who I am in a room: the name typed in the room window (else the career call sign) and the chosen jet
+  const netName = () => {
+    let n = '';
+    try { n = localStorage.getItem('dogfight.netName') || ''; } catch (e) { /* private mode */ }
+    return n || (window.dogfightCareerMode && window.dogfightCareerMode.s && window.dogfightCareerMode.s.callsign) || 'Pilóta';
+  };
+  const me = () => ({ n: netName(), a: document.querySelector('input[name=plane]:checked').value });
   const start = (airStart, tutorial = false, benchmark = false) => {
     const difficulty = document.querySelector('input[name=diff]:checked').value;
     const enemies = Number($('enemies').value);
@@ -1634,8 +1672,10 @@ async function boot() {
     // the canyon run needs a canyon: the Grand Canyon, unless a world place is chosen
     if (opts.scenario === 'canyon' && placeKey(place) === 'island') { place = PLACES.find((q) => q.id === 'grandcanyon') || place; showPlace(); }
     saveMenu();
-    if (!tutorial && !benchmark && link.open && NET_SCENS.has(scenario) && !fromPeer) {       // the friend starts the same match
-      link.send(helloMsg()); link.send({ t: 'start', scen: scenario, place: placeKey(place) === 'island' ? null : place });
+    if (!tutorial && !benchmark && room.open && NET_SCENS.has(scenario)) {
+      room.introduce(me());                                    // the jet may have changed in the menu
+      // the whole room flies the same match (a friend who joins later comes straight into it)
+      if (!fromPeer) room.send({ t: 'start', scen: scenario, place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon } });
     }
     if (!tutorial && !benchmark) { career.data.matches++; career.save(); }
     $('menu').hidden = true;
@@ -1727,64 +1767,133 @@ async function boot() {
     applySettings();
     game.resume();
   };
-  // two players over a WebRTC link (net.js): the offer / answer codes are copied by hand
+  // Playing together (net.js, session.js): a room with a short code - the host opens it, the friends type the code
+  // (or open the invite link); the old copy-paste codes still work for two players when the broker cannot be reached.
   const nd = { open: (v) => { $('netdlg').hidden = !v; } };
+  const shareBase = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : 'https://davidlipcs.github.io/Dogfight/';
+  const inviteText = () => `Gyere repülni velem a Dogfight Plusban! Szobakód: ${room.code} – ${shareBase}?room=${room.code}`;
+  const planeName = (k) => (ALL[k] ? ALL[k].short || ALL[k].callsign || k : k);
   const netShow = () => {
-    const st = link.status;
-    $('net-state').textContent = st === 'open' ? `összekötve${link.peer ? ': ' + link.peer.name : ''}` : st === 'wait' ? 'várakozás a barátra…' : st === 'closed' ? 'megszakadt' : 'nincs összekötve';
+    const st = room.status, n = room.members.size;
+    $('net-state').textContent = st === 'open' ? `${room.code ? 'SZOBA ' + room.code : 'szoba (kódmásolós)'} · ${n} pilóta${room.role === 'host' ? ' · te nyitottad' : ''}`
+      : st === 'connecting' ? 'kapcsolódás…' : st === 'closed' ? `megszakadt${room.reason ? ': ' + room.reason : ''}` : 'nincs szoba';
     $('net-state').classList.toggle('on', st === 'open');
+    $('net-host').textContent = st === 'open' ? '👥 A szoba' : '👥 Szobát nyitok';
+    $('net-join').textContent = st === 'open' ? '🚪 Kilépek' : '🔗 Belépek kóddal';
+    if (!$('netdlg').hidden) dlgShow();
   };
-  link.onstatus = (st) => {
-    netShow();
-    if (st === 'open') {
-      link.send(helloMsg());
-      nd.open(false);
-      const g = window.game;
-      if (g && g.inMenu === false) g.hud.message('A barátod csatlakozott', 'good', 3, 'net');
-    } else if (st === 'closed') {
-      const g = window.game;
-      if (g) { g.ghost = null; g.world.aircraft = g.world.aircraft.filter((a) => !a.ghost); g.hud.message('Megszakadt a kapcsolat a barátoddal', 'warn', 4, 'net'); }
+  // the room window: the code, the invite and who is in (or, when not in a room, the way in)
+  let dlgMode = 'room';
+  const dlgShow = () => {
+    const open = room.open;
+    $('nd-codewrap').hidden = !open;
+    $('nd-joinwrap').hidden = open || dlgMode !== 'join';
+    $('nd-leave').hidden = !open;
+    $('nd-old').hidden = room.role === 'guest' || room.status === 'connecting' || dlgMode === 'join';
+    if (open) {
+      $('nd-title').textContent = room.code ? `Szoba: ${room.code}` : 'Szoba';
+      $('nd-code').textContent = room.code || '–';
+      $('nd-link').value = room.code ? inviteText() : '';
+      $('nd-share').hidden = !room.code;
+      $('nd-help').textContent = room.role === 'host'
+        ? 'Küldd el a kódot vagy a meghívót a barátaidnak (Messenger, Discord…). Aki beírja, belép – akár meccs közben is. Amit a Küldetésnél indítasz, azt az egész szoba együtt repüli.'
+        : 'Bent vagy a szobában. Amit bárki elindít (Hullámok = közös harc, Csapatharc, versenyek, közös repülés), azt mindenki együtt repüli.';
+      const list = [...room.members.values()].sort((a, b) => a.sl - b.sl);
+      $('nd-members').innerHTML = list.map((m) => `<span class="mem${m.id === room.myId ? ' me' : ''}">${m.id === 'p0' ? '👑 ' : ''}${esc(m.n)}${m.id === room.myId ? ' (te)' : ''} · ${esc(planeName(m.a))} · ${m.tm ? 'B' : 'A'} csapat</span>`).join('')
+        + `<span class="hint">${list.length}/${MAX_PLAYERS} pilóta · a Csapatharcban az A és a B csapat harcol egymással</span>`;
     }
   };
-  link.on('hello', (m) => { link.peer = { name: String(m.name || 'Barát').slice(0, 24), aircraft: m.aircraft }; netShow(); if (!m.re) link.send({ ...helloMsg(), re: 1 }); const g = window.game; if (g && g.world) g.syncGhost(); });
-  link.on('start', (m) => {
-    if (!NET_SCENS.has(m.scen)) return;
-    setPick('scen', m.scen); place = m.place || PLACES[0]; showPlace(); showHints();
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const resetOld = () => { $('nd-outwrap').hidden = $('nd-inwrap').hidden = true; $('nd-out').value = $('nd-in').value = ''; };
+  const openDlg = (mode) => {
+    dlgMode = mode; resetOld(); $('nd-msg').textContent = '';
+    $('nd-name').value = netName() === 'Pilóta' ? '' : netName();
+    if (mode === 'join') { $('nd-title').textContent = 'Belépés egy szobába'; $('nd-help').textContent = 'Írd be a barátod 5 jeles szobakódját (vagy illeszd be az egész meghívót).'; }
+    else if (!room.open) { $('nd-title').textContent = 'Szoba nyitása'; $('nd-help').textContent = ''; }
+    nd.open(true); dlgShow();
+    if (mode === 'join') setTimeout(() => $('nd-room').focus(), 50);
+  };
+  const fail = (e) => { $('nd-msg').textContent = 'Hiba: ' + (e && e.message ? e.message : e); netShow(); };
+  room.onchange = () => netShow();
+  window.dogfightRoom = room;                                  // for the console / tests
+  room.on('start', (m) => {
+    if (!m || !NET_SCENS.has(m.scen)) return;
+    const pl = m.place && typeof m.place === 'object' && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon)
+      ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon } : null;
+    nd.open(false);
+    setPick('scen', m.scen); place = pl || PLACES[0]; showPlace(); showHints();
     fromPeer = true;
     try { start(true); } finally { fromPeer = false; }
   });
-  const dlg = (title, help) => { $('nd-title').textContent = title; $('nd-help').textContent = help; $('nd-msg').textContent = ''; $('nd-outwrap').hidden = $('nd-inwrap').hidden = true; $('nd-out').value = $('nd-in').value = ''; nd.open(true); };
-  const fail = (e) => { $('nd-msg').textContent = 'Hiba: ' + (e && e.message ? e.message : e); };
+  $('nd-name').addEventListener('change', () => {
+    const v = $('nd-name').value.trim().slice(0, 16);
+    try { localStorage.setItem('dogfight.netName', v); } catch (e) { /* private mode */ }
+    room.introduce(me());
+  });
   $('net-host').addEventListener('click', async () => {
-    dlg('Szobát nyitok', 'Elkészítem a meghívó kódot – ezt küldd el a barátodnak (Messenger, Discord…). Ő beilleszti, és visszaküld egy válaszkódot; azt illeszd be ide.');
-    $('nd-msg').textContent = 'A kód készül… (pár másodperc)';
+    openDlg('room');
+    if (room.open || room.status === 'connecting') return;
+    $('nd-msg').textContent = 'Szoba nyitása… (pár másodperc)';
+    try { await room.create(me()); $('nd-msg').textContent = ''; } catch (e) { fail(e); }
+    dlgShow();
+  });
+  $('net-join').addEventListener('click', () => { if (room.open) { room.leave(); netShow(); } else openDlg('join'); });
+  // the code, or the whole invite text / link pasted, or an old DF1- code
+  const enter = async () => {
+    const raw = $('nd-room').value.trim();
+    if (!raw) return;
+    if (isLinkCode(raw)) {                                     // the old way: answer the friend's offer code
+      try {
+        $('nd-msg').textContent = 'A válaszkód készül…';
+        const link = new Link(), joined = room.joinLink(link, me());
+        const code = await link.answer(raw);
+        $('nd-out').value = code; $('nd-outlabel').textContent = 'Ezt küldd vissza a barátodnak – ha beilleszti, beléptél:'; $('nd-outwrap').hidden = false;
+        $('nd-msg').textContent = 'Várakozás, hogy a barátod beillessze…';
+        await joined; $('nd-msg').textContent = ''; resetOld(); dlgShow();
+      } catch (e) { fail(e); }
+      return;
+    }
+    const m = /room=([A-Za-z0-9]+)/.exec(raw) || /\b([A-Za-z0-9]{5})\b(?!.*\b[A-Za-z0-9]{5}\b)/.exec(raw.replace(/https?:\/\/\S+/g, ''));
+    const code = cleanCode(m ? m[1] : raw);
+    $('nd-msg').textContent = `Belépés a(z) ${code} szobába…`;
+    try { await room.join(code, me()); $('nd-msg').textContent = ''; dlgShow(); } catch (e) { fail(e); }
+  };
+  $('nd-enter').addEventListener('click', enter);
+  $('nd-room').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
+  $('nd-share').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(inviteText()); $('nd-msg').textContent = 'A meghívó kimásolva – illeszd be a barátaidnak.'; }
+    catch (e) { $('nd-link').select(); $('nd-msg').textContent = 'Jelöld ki és másold ki kézzel (Ctrl+C).'; }
+  });
+  $('nd-leave').addEventListener('click', () => { room.leave(); netShow(); nd.open(false); });
+  // the old way, host side: an offer code for one friend (no broker needed, only STUN)
+  $('nd-old').addEventListener('click', async () => {
+    resetOld();
+    $('nd-msg').textContent = 'A meghívó kód készül… (pár másodperc)';
     try {
-      const code = await link.host();
-      $('nd-out').value = code; $('nd-outlabel').textContent = '1. Ezt küldd el a barátodnak:'; $('nd-outwrap').hidden = false;
-      $('nd-inlabel').textContent = '2. Az ő válaszkódját illeszd be ide:'; $('nd-inwrap').hidden = false; $('nd-go').textContent = 'Kapcsolódás';
+      const link = new Link();
+      link.onpipe = (pipe) => { room.hostLink(link, me(), pipe); resetOld(); $('nd-msg').textContent = 'A barátod belépett.'; dlgShow(); };
+      const code = await link.offer();
+      $('nd-out').value = code; $('nd-outlabel').textContent = '1. Ezt a meghívó kódot küldd el a barátodnak (ő a Belépek kóddal ablakba illeszti):'; $('nd-outwrap').hidden = false;
+      $('nd-inlabel').textContent = '2. Az ő válaszkódját illeszd be ide:'; $('nd-inwrap').hidden = false;
       $('nd-go').onclick = async () => { try { $('nd-msg').textContent = 'Kapcsolódás…'; await link.accept($('nd-in').value); } catch (e) { fail(e); } };
       $('nd-msg').textContent = '';
     } catch (e) { fail(e); }
-  });
-  $('net-join').addEventListener('click', () => {
-    dlg('Csatlakozom', 'Illeszd be a barátod meghívó kódját. Kapsz egy válaszkódot – azt küldd vissza neki, és ő kapcsol össze.');
-    $('nd-inlabel').textContent = 'A barátod meghívó kódja:'; $('nd-inwrap').hidden = false; $('nd-go').textContent = 'Válaszkód készítése';
-    $('nd-go').onclick = async () => {
-      try {
-        $('nd-msg').textContent = 'A válaszkód készül…';
-        const code = await link.join($('nd-in').value);
-        $('nd-out').value = code; $('nd-outlabel').textContent = 'Ezt küldd vissza a barátodnak – ha beilleszti, összekapcsol titeket:'; $('nd-outwrap').hidden = false;
-        $('nd-inwrap').hidden = true; $('nd-msg').textContent = 'Várakozás, hogy a barátod beillessze…';
-      } catch (e) { fail(e); }
-    };
   });
   $('nd-copy').addEventListener('click', async () => {
     const t = $('nd-out').value;
     try { await navigator.clipboard.writeText(t); $('nd-msg').textContent = 'Kimásolva.'; } catch (e) { $('nd-out').select(); $('nd-msg').textContent = 'Jelöld ki és másold ki kézzel (Ctrl+C).'; }
   });
-  $('nd-close').addEventListener('click', () => { nd.open(false); if (link.status === 'wait') { link.close(); netShow(); } });
-  addEventListener('beforeunload', () => { if (link.open) link.send({ t: 'bye' }); });
+  $('nd-close').addEventListener('click', () => { nd.open(false); if (room.status === 'connecting' && room.role !== 'host') { room.leave(); netShow(); } });
+  addEventListener('beforeunload', () => room.leave());
   netShow();
+  // an invite link (…/?room=K7QXM): straight into the room window, joining
+  {
+    const q = new URLSearchParams(location.search).get('room');
+    if (q) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }
+      setTimeout(() => { openDlg('join'); $('nd-room').value = cleanCode(q); enter(); }, 300);
+    }
+  }
   // the entry view: the air base itself (base.js Lobby), the menu to the left of it.  Leaving a fight comes back
   // here; only the Kilépés button leaves the game.
   const lobbyOpts = () => ({ airStart: false, carrierStart: false, difficulty: 'normal', enemies: 0, mode: 'arcade', aircraft: document.querySelector('input[name=plane]:checked').value,
