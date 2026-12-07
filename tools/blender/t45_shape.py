@@ -1,6 +1,6 @@
 """T-45C Goshawk: the shape (pure numpy), measured off its three-view (the top view drawn nose up, turned for the
-measurement: 45.6 px per metre - the 11.99 m length; the span is scaled to the real 9.39 m, the drawing's is 4 %
-wider; the side view 45.3 px per metre).  Ground for the real 4.08 m height.
+measurement: 45.6 px per metre - the 11.99 m length; the span is scaled to the real 9.39 m, the drawing's 9.10 m is
+3 % narrower; the side view 45.3 px per metre).  Ground for the real 4.08 m height.
 
 Drawing -> model:  y_drawing = 0 at the nose probe tip, negative aft; model y = 6.20 + y_drawing; z = 0: the belly
 line under the nose.
@@ -19,7 +19,7 @@ Y0 = 6.20
 Y_NOSE = Y0 - 0.55
 Y_PITOT = Y0
 Z_GROUND = -1.13
-SPAN_K = 0.958
+SPAN_K = 9.39 / 9.10             # the real span over the drawing's
 
 _D = [
     # y_drw  spine  shoul x z     upper x z      edge x z       lower x z      keel
@@ -59,8 +59,8 @@ jk_std.wing(globals(), le=[(0.75, Y0 - 5.70), (1.00 * SPAN_K, Y0 - 5.95), (4.55 
             te=[(0.75, Y0 - 8.10), (4.55 * SPAN_K, Y0 - 8.45)],
             z=lambda x: 0.15 + 0.035 * np.maximum(np.asarray(x, float) - 0.75, 0.0),
             t=[(0.75, 0.10), (4.55 * SPAN_K, 0.09)], x_tip=4.55 * SPAN_K)
-FLAP = (0.90, 2.60, 0.62, 0.55)
-AIL = (2.60, 4.00, 0.52, 0.45)
+FLAP = (0.90, 2.60 * SPAN_K, 0.62, 0.55)
+AIL = (2.60 * SPAN_K, 4.00 * SPAN_K, 0.52, 0.45)
 LEF = None
 
 Y_FACE_TOP, Y_FACE_BOT = Y0 - 4.40, Y0 - 4.55

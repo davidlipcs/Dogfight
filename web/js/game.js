@@ -1461,7 +1461,7 @@ function loadTexture(url, onDone) {
 }
 
 // the aircraft built in Blender (tools/blender): assets/<model>.glb
-const GLB_MODELS = ['f16', 'fa18', 'f22', 'f15', 'f35', 'su35', 'su57', 'mig29', 'mig31', 'gripen', 'typhoon', 'rafale', 'j20', 't38', 't45', 't6'];
+const GLB_MODELS = ['f16', 'fa18', 'f22', 'f15', 'f15a', 'f35', 'su35', 'su57', 'mig29', 'mig31', 'gripen', 'typhoon', 'rafale', 'j20', 't38', 't45', 't6'];
 
 async function boot() {
   const status = $('status'), bar = $('bar');

@@ -28,7 +28,7 @@ import j20_shape as S  # noqa: E402
 
 for mod in (L, jk, jk_paint, jk_mesh, B, S, M, j20_paint):
     importlib.reload(mod)
-from aircraft_lib import C_BLACK, C_DARK, C_STEEL, Part, box, build_object, prism, tube  # noqa: E402
+from aircraft_lib import C_BLACK, C_DARK, Part, box, build_object, prism, tube  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, "models", "j20")
@@ -36,13 +36,12 @@ WEB = os.path.join(ROOT, "web", "assets")
 
 
 def details():
-    metal, grey, dark = Part("metal", None, color=C_STEEL), Part("matte", None, color=(0.48, 0.50, 0.53)), \
-        Part("matte", None, color=C_DARK)
-    B.pitot(metal, S.Y_NOSE - 0.02, S.Y_PITOT, -0.22, r=0.025, vanes=True)
+    grey, dark = Part("matte", None, color=(0.48, 0.50, 0.53)), Part("matte", None, color=C_DARK)
+    # (no nose probe: only the first two prototypes had one, the J-20s in service have none)
     prism(grey, (0, -2.00, float(S.SPINE(-2.00))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.30, 0.0), (-0.34, 0.14), (-0.20, 0.14)], 0.012)
     # the EOTS window under the nose
     box(dark, (0.0, 7.60, float(S.KEEL(7.60)) - 0.02), (0.14, 0.22, 0.03), color=(0.12, 0.13, 0.15))
-    build_object("details", [metal, grey, dark])
+    build_object("details", [grey, dark])
 
 
 def stores():

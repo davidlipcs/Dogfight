@@ -494,7 +494,7 @@ def build_jet(S, M, painter, name, out_dir, web_dir, details=None, stores=None, 
             hot.append(pc)
         elif k == "canopy":
             obj("canopy", [pc])
-        elif base in ("lef", "flap", "ail", "stab", "rudder"):
+        elif base in ("lef", "flap", "ail", "stab", "rudder", "canard"):
             painted.append(obj(k, [pc], hinge=pc.hinge))
         else:
             painted.append(obj(k, [pc]))

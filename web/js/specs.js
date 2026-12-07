@@ -257,10 +257,11 @@ export const F15EX = {
 };
 
 // F-15 ACTIVE (NASA, 1993-99): an F-15B with canards and pitch/yaw thrust-vectoring nozzles on two
-// F100-PW-229 engines.  The same Eagle model, re-tuned: no conformal tanks (lighter, less drag, less fuel),
-// the -229's thrust (2 x 79 / 2 x 129 kN), canards for more lift, and thrust vectoring on Tab like the F-16.
+// F100-PW-229 engines.  The Eagle re-tuned, with its own model (tools/blender/build_f15a.py: the canards, no
+// conformal tanks, NASA's red, white and blue): no conformal tanks (lighter, less drag, less fuel), the -229's
+// thrust (2 x 79 / 2 x 129 kN), canards for more lift, and thrust vectoring on Tab like the F-16.
 export const F15A = {
-  ...F15EX, id: 'f15a', name: 'F-15 ACTIVE (NASA)', short: 'F-15 ACTIVE', callsign: 'Active',
+  ...F15EX, id: 'f15a', model: 'f15a', name: 'F-15 ACTIVE (NASA)', short: 'F-15 ACTIVE', callsign: 'Active',
   emptyMass: 12900, internalFuel: 6100, thrustDry: 158000, thrustAb: 258000, fuelFlowDry: 3.3, fuelFlowAb: 14.8,
   cd0: 0.0198, clMax: 1.85, alphaStall: 34, alphaLimit: 32, rollRate: 270, hp: 110,
   tvc: { vector: 20, alphaNormal: 34, alphaPostStall: 85, rollRate: 300, pitchRate: 2.5, thrustScale: 1.12,

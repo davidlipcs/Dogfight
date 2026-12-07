@@ -138,7 +138,7 @@ function puffTexture(seed = 3) {
 // screen_* objects); the F-16 pilot's own view still uses the older model built from code (assets/f16.json)
 // with its detailed instrument panel.
 const MOVING = ['lef_L', 'lef_R', 'flap_L', 'flap_R', 'ail_L', 'ail_R', 'stab_L', 'stab_R', 'rudder', 'rudder_L', 'rudder_R',
-  'sb_up_L', 'sb_up_R', 'sb_lo_L', 'sb_lo_R', 'vec_L', 'vec_R', 'sb_dorsal'];
+  'sb_up_L', 'sb_up_R', 'sb_lo_L', 'sb_lo_R', 'vec_L', 'vec_R', 'sb_dorsal', 'canard_L', 'canard_R'];
 const ROT = new THREE.Quaternion(), V3 = new THREE.Vector3();
 const VAPOR_STEP = { f16: [0.27, -1.0, -0.03], fa18: [0.45, -1.4, -0.05] };   // second LEX / strake vapour point
 const LEGACY_SCREENS = ['mfd_l', 'mfd_r', 'ded', 'rwr'];                   // the quads of f16.json's screens, in order
@@ -217,8 +217,8 @@ export class Models {
       // the pilot's eye: the old F-16 cockpit model has its own; the Hornet's is a point of its model
       cockpit: legacy ? 'legacy' : 'self', eye: legacy ? V(...this.data.eye) : ref.ref_eye,
       // the middle of the displays (N) and the field of view that fits them
-      panel: legacy ? V(0, 3.28, 0.63) : ref.ref_panel || { f22: V(0, 4.98, 0.82 + modelZ), f15: V(0, 5.42, 1.13 + modelZ) }[spec.model] || V(0, 5.37, 1.0 + modelZ),
-      panelFov: legacy ? 30 : { f22: 42, f15: 38 }[spec.model] || 40,
+      panel: legacy ? V(0, 3.28, 0.63) : ref.ref_panel || { f22: V(0, 4.98, 0.82 + modelZ), f15: V(0, 5.42, 1.13 + modelZ), f15a: V(0, 5.42, 1.13 + modelZ) }[spec.model] || V(0, 5.37, 1.0 + modelZ),
+      panelFov: legacy ? 30 : { f22: 42, f15: 38, f15a: 38 }[spec.model] || 40,
     };
   }
   // glTF material -> three.js: painted skin (textures), glass, lamps (unlit) or vertex coloured details
@@ -472,6 +472,8 @@ export function animateSurfaces(parts, dt, c, alphaDeg, flaps, brake, onGround) 
   };
   const stab = -c.pitch * 16;
   move('stab_R', stab - c.roll * 5); move('stab_L', stab + c.roll * 5);
+  // F-15 ACTIVE: the canards in front of the wing (hinge reversed: the same command lifts their leading edges)
+  move('canard_R', stab); move('canard_L', stab);
   // F-22 two dimensional nozzles: both flaps turn with the pitch stick (nose up = exhaust up)
   move('vec_R', -c.pitch * 20); move('vec_L', -c.pitch * 20);
   move('sb_dorsal', brake * 45);                       // F-15: the big speed brake on the back

@@ -18,7 +18,7 @@ from jk import Body, Line, Longeron, Surface
 
 NAME = "j20"
 Y_NOSE = 10.05
-Y_PITOT = 11.20
+Y_PITOT = Y_NOSE                  # the J-20s in service have no nose probe (the prototypes 2001 and 2002 had)
 Z_GROUND = -2.15
 
 # y | spine z | shoulder (x, z) | upper deck (x, z) | edge: chine -> LERX -> (wing) (x, z) | lower (x, z) | keel z
