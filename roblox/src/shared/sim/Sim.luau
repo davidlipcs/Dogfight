@@ -10,7 +10,8 @@ local STT = Weapons.STT
 
 local S = {}
 local STORE_DRAG_AREA = 0.031                       -- m^2 of drag area per missile with its launcher
-local ASSIST_IR_FOV, ASSIST_IR_CONE = 10, 30        -- player lock assist: seeker search cone / F-key cone (deg)
+local ASSIST_IR_FOV, ASSIST_IR_CONE = 10, 30        -- player lock assist: seeker search cone / F-key cone (deg;
+                                                    -- a spec can widen them: irAssistFov / irAssistCone)
 S.PHYS_DT, S.SENSOR_DT, S.AI_DT = 1 / 100, 1 / 30, 1 / 10
 local PHYS_DT, SENSOR_DT, AI_DT = S.PHYS_DT, S.SENSOR_DT, S.AI_DT
 
@@ -168,7 +169,7 @@ function Aircraft:sensorStep(dt, world)
 	local sp = self.selectedSpec
 	if sp and sp.guidance == IR then
 		if self.irSeeker.spec ~= sp then self.irSeeker = Weapons.newIRSeeker(sp, self.rnd) end
-		self.irSeeker.acqFov = self.lockAssist and ASSIST_IR_FOV or nil
+		self.irSeeker.acqFov = self.lockAssist and (self.spec.irAssistFov or ASSIST_IR_FOV) or nil
 		local slave = (r.mode == STT and r.trackPos) and norm(sub(r.trackPos, self.pos)) or nil
 		local res = self.irSeeker:update(dt, self.pos, self.forward, world:heatSources(), world.terrain, slave, self)
 		if res == "lost" then world:emit("message", { to = self, text = "SEEKER LOST", level = "warn" })
@@ -195,7 +196,7 @@ function Aircraft:toggleIrLock(world)
 	end
 	if self.lockAssist and world and not self.irSeeker.candidate then
 		-- nothing in the seeker: look for the hottest enemy within a wide cone around the nose
-		local s = self.irSeeker:bestInCone(self.pos, self.forward, world:heatSources(), ASSIST_IR_CONE * DEG, world.terrain, self)
+		local s = self.irSeeker:bestInCone(self.pos, self.forward, world:heatSources(), (self.spec.irAssistCone or ASSIST_IR_CONE) * DEG, world.terrain, self)
 		if s and not s.isFlare and s.team ~= self.team then self.irSeeker.candidate = s end
 	end
 	return self.irSeeker:lock()

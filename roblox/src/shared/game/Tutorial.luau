@@ -137,7 +137,9 @@ local function lessons(spec)
 		add_({ title = "A Raptor: lopakodás és belső fegyvertér", paras = {
 			"<b>Lopakodó:</b> az F-22 radarkeresztmetszete apró, ezért az ellenség radarja csak kb. 10–15 km-ről lát meg (téged akár 100 km-ről is). Az APG-77 radarod „csendes” (LPI).",
 			"<b>Belső fegyvertér:</b> 6 AIM-120 a hasban, 1–1 AIM-9 az oldalsó terekben. " .. k("Space") .. "-re előbb kinyílik az ajtó, a kar kitolja a rakétát, aztán minden visszacsukódik – kb. 0,7 s késéssel indul a rakéta. Amíg az ajtó nyitva van, a géped jól látszik a radaron.",
-			"<b>Tolóerő-vektorálás:</b> mindig be van kapcsolva (nem kell Tab), a gép max 8 G-t húz.",
+			"<b>Fordulás:</b> a tolóerő-vektorálás mindig be van kapcsolva (nem kell Tab), 40°-os állásszög, 10 G – gyorsabban húz fel, mint bármelyik másik gép, és a nagy szárny miatt fordulóban is megtartja a sebességét.",
+			"<b>Lockolás:</b> a radar szinte azonnal lockol, " .. k("T") .. "-vel 45°-os kúpban is megtalálja a célt, a hőkövető (" .. k("F") .. ") is szélesebben keres, és a lock nehezen szakad le (a chaff is alig zavarja).",
+			"<b>Kitérés a rakéták elől:</b> a rakéták nehezen követik a fordulóidat. Ha egy rakéta 2 mp-en belül van, húzz élesen (legalább ~6,5 G): nagy eséllyel elhúz melletted. Oldalra fordulva a radaros rakéták is hamarabb elvesztenek, és több, erősebb flare-ed és chaffod van.",
 		}, task = "Indíts egy rakétát (" .. k("Space") .. "), és nézd meg, ahogy kinyílik a fegyvertér.",
 			setup = function(t) t.flags.launched = false end,
 			check = function(t)

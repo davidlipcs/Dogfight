@@ -587,8 +587,10 @@ export class HUD {
   gEffects(ac, dt) {
     if (!ac || !ac.alive) { this.black = 0; this.red = 0; return; }
     const g = ac.fm.gLoad;
-    // G-suit: up to ~8 G the pilot keeps the picture; a held 9 G turn greys out slowly (~6 s)
-    this.black = clamp((this.black || 0) + (g > 8.2 ? (g - 8.2) * 0.12 : g < 7 ? -0.4 : 0) * dt, 0, 1);
+    // G-suit: up to ~8 G the pilot keeps the picture; a held 9 G turn greys out slowly (~6 s).  The F-22's pilot
+    // holds out longer (spec.gLocG)
+    const gl = ac.spec.gLocG ?? 8.2;
+    this.black = clamp((this.black || 0) + (g > gl ? (g - gl) * 0.12 : g < gl - 1.2 ? -0.4 : 0) * dt, 0, 1);
     this.red = clamp((this.red || 0) + (g < -1.8 ? (-g - 1.8) * 0.35 : -0.6) * dt, 0, 1);
     const gfx = this.g, w = this.w, h = this.h, R = Math.hypot(w, h) / 2;
     for (const [lvl, rgb] of [[this.black, '0,0,0'], [this.red, '150,0,0']]) {

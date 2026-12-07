@@ -223,14 +223,16 @@ Ellenséges változat: 7 G, 180°/s, 22° AoA, 2× AIM-9M + 4× AIM-120A.
 | Hajtómű | 2× F119-PW-100: 2× 116 / 2× 156 kN, fogyasztás 4,9 / 16,8 kg/s |
 | Üres tömeg / belső üzemanyag | 19 700 / 8 200 kg |
 | Szárnyfelület / fesztáv / hossz | 78,0 m² / 13,56 m / 18,92 m |
-| cL,α / cL,max / cD0 / k | 3,6 / 1,9 (TVC-vel 2,1) / 0,019 / 0,16; kis hullám-ellenállás |
-| Max G / AoA / orsózás | **8 G** (a játékban így kérték) / 35° (teljes kézi húzásnál 60°) / 260°/s |
+| cL,α / cL,max / cD0 / k | 3,6 / 1,9 (TVC-vel 2,7) / 0,019 / 0,085; kis hullám-ellenállás |
+| Max G / AoA / orsózás | **10 G**, 18 G/s felépülés (a többieké 10 G/s), elszürkülés 10,8 G-től / 40° (teljes kézi húzásnál 60°) / 330°/s; a vektorált tolóerő ×1,3 |
 | Tolóerő/tömeg | 1,28 |
 | Végsebesség tengerszinten / 11 km-en | M1,55 / M2,30; utánégető nélkül M1,09 / **M1,45** (supercruise) |
 | Emelkedés tengerszinten | ~370 m/s |
-| Radar | AN/APG-77 AESA: 120 km keresés, 100 km lock, 300°/s pásztázás, 0,3 s lock, LPI |
+| Radar | AN/APG-77 AESA: 120 km keresés, 100 km lock, 360°/s pásztázás, **0,12 s lock**, LPI; ACM-kúp ±12° (55° fel), T-billentyű kúpja 45° (a többieké 30°), notch 6 m/s, 2,5 s követési memória, a chaff 75%-kal kevésbé zavarja |
 | RCS szemből / oldalról / nyitott ajtónál | 0,0006 / 0,006 / 1,5 m² |
 | Hő | a kiáramlás hője 65% (hidegebb, takart fúvócső) |
+| Hőkövető-segéd | AIM-9 keresőkúp 20° (a többieké 10°), F-billentyű kúpja 45° (30°) |
+| Rakéta-elhárítás | az ellenséges rakéták fordulóképessége 35%-kal kisebb, amíg őt követik; éles forduló (≥ 65% G) a becsapódás előtti 2 s-ban: 70% eséllyel elhúz a rakéta (rakétánként egyszer); a radaros rakéták és radarok kétszer szélesebb notch-ablakban vesztik el; ALE-52: 48 flare (4,5-ös erősség, 4,5 s) és 48 chaff, 0,25 s-onként |
 | Gépágyú | M61A2, 480 lövés (a jobb szárnytőben) |
 | Fegyverzet | 1 és 8: AIM-9M (oldalsó terek) · 2–7: AIM-120A (hasi tér) – legfeljebb 8 rakéta, ellenállás nélkül |
 

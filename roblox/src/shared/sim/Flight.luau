@@ -202,7 +202,8 @@ function FM:step(dt, c, terrain)
 	-- FLCS pitch: G command with AoA limiter and onset limit
 	local stick = clamp(c.pitch, -1, 1)
 	local nz = stick >= 0 and 1 + stick * (s.gMax - 1) or 1 + stick * (1 - s.gMin)
-	self.nzCmd = self.nzCmd + clamp(nz - self.nzCmd, -G_ONSET * dt, G_ONSET * dt)
+	local onset = s.gOnset or G_ONSET                 -- the player's F-22 builds up G faster
+	self.nzCmd = self.nzCmd + clamp(nz - self.nzCmd, -onset * dt, onset * dt)
 	nz = self.nzCmd
 	local claEff = s.clAlpha * interp(CLA_MACH, mach)
 	-- AoA limit: normal, or in extreme mode 30 degrees (the mouse instructor) / 80 with full aft stick (Cobra)

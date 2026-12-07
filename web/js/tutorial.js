@@ -221,7 +221,13 @@ function lessons(spec) {
         <p><b>Belső fegyvertér:</b> 6 AIM-120 a hasban, 1–1 AIM-9 az oldalsó terekben. ${k('Space')}-re előbb kinyílik
         az ajtó, a kar kitolja a rakétát, az leold vagy lerepül a sínről, aztán minden visszacsukódik – kb. 0,7 s
         késéssel indul a rakéta. Amíg az ajtó nyitva van, a géped jól látszik a radaron (a HUD-on: FEGYVERTÉR NYITVA).</p>
-        <p><b>Tolóerő-vektorálás:</b> mindig be van kapcsolva (nem kell Tab), 35°-os állásszög, a gép max 8 G-t húz.</p>
+        <p><b>Fordulás:</b> a tolóerő-vektorálás mindig be van kapcsolva (nem kell Tab), 40°-os állásszög, 10 G – gyorsabban
+        húz fel, mint bármelyik másik gép, és a nagy szárny miatt fordulóban is megtartja a sebességét.</p>
+        <p><b>Lockolás:</b> a radar szinte azonnal lockol, ${k('T')}-vel 45°-os kúpban is megtalálja a célt, a hőkövető
+        (${k('F')}) is szélesebben keres, és a lock nehezen szakad le (a chaff is alig zavarja).</p>
+        <p><b>Kitérés a rakéták elől:</b> a rakéták nehezen követik a fordulóidat. Ha egy rakéta 2 mp-en belül van,
+        húzz élesen (legalább ~6,5 G): nagy eséllyel elhúz melletted. Oldalra fordulva (a rakétára merőlegesen)
+        a radaros rakéták is hamarabb elvesztenek, és több, erősebb flare-ed és chaffod van.</p>
         <p><b>Mikor:</b> lőj messziről, amíg nem látnak; rakéta után fordulj el, hogy ne maradj sokáig nyitott
         ajtóval a közelükben. Külső nézetben (${k('V')}) megnézheted, ahogy a rakéta kijön a hasból.</p>`,
       task: `Indíts egy rakétát (${k('Space')}), és nézd meg, ahogy kinyílik a fegyvertér.`,

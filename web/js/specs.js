@@ -72,11 +72,18 @@ export const APG79 = {
 };
 
 // The Raptor's AESA: longest range, fastest scan and lock, and low probability of intercept: an RWR only
-// notices it when it locks on (lpi), not while it searches
-export const APG77 = {
+// notices it when it locks on (lpi), not while it searches.  The enemies' F-22 has this one (and the F-35, Su-57 and
+// J-20 radars start from it).
+export const APG77_BASE = {
   name: 'AN/APG-77 AESA', searchRange: 120000, scanAz: 60, scanEl: 15, scanRate: 300, sttGimbal: 60,
   lockRange: 100000, acmRange: 20000, acmAz: 7, acmElLow: -8, acmElHigh: 45, lockTime: 0.3,
   notchSpeed: 15, trackMemory: 1.0, rwrSymbol: '22', lpi: true,
+};
+// The player's Raptor locks almost at once and hardly lets go: a wide ACM (dogfight) cone, a 45 degree T-key
+// cone (quickCone), a very narrow notch, a long track memory, and chaff fools it much less (eccm: 0..1)
+export const APG77 = {
+  ...APG77_BASE, scanRate: 360, sttGimbal: 70, acmRange: 26000, acmAz: 12, acmElLow: -12, acmElHigh: 55,
+  lockTime: 0.12, notchSpeed: 6, trackMemory: 2.5, quickCone: 45, eccm: 0.75,
 };
 
 export const APG82 = {
@@ -86,6 +93,8 @@ export const APG82 = {
 };
 
 export const ALE47 = { flares: 30, chaff: 30, flareIntensity: 3.0, flareLife: 4.0, chaffLife: 5.0, interval: 0.35 };
+// the player's F-22: more, hotter and longer burning flares, more chaff, dispensed faster
+export const F22_CM = { flares: 48, chaff: 48, flareIntensity: 4.5, flareLife: 4.5, chaffLife: 6.0, interval: 0.25 };
 
 // Station numbers follow the real aircraft (1 = left wingtip).  `pylons`: what each station can carry;
 // `prefer`: the order a weapon fills the stations in (the loadout editor in the menu uses it).
@@ -159,23 +168,32 @@ export const FA18E = {
 // F-22A: stealth (tiny radar cross section, colder exhaust), everything carried inside: 6 AIM-120 in the main
 // bay, one AIM-9 in each side bay.  Firing opens the doors and swings the missile out on its launcher first
 // (about 0.7 s), and while a door is open the jet is easy to see on radar.  2 x F119: supercruise, high thrust;
-// two dimensional thrust vectoring is always on.  The game caps it at 8 G.
+// two dimensional thrust vectoring is always on.
+// The game makes the player's Raptor the best dogfighter of all: 10 G with a fast G onset, a big low drag wing
+// (it keeps its energy in a turn), a snappy vectored nose, quick locks, and missiles find it hard to follow:
+//   gOnset       G per second the flight controls build up (the others: 10)
+//   gLocG        the G where the pilot's picture starts to grey out (the others: 8.2)
+//   irAssistFov / irAssistCone   the lock assist's AIM-9 search cone / F-key cone (deg; the others: 10 / 30)
+//   dodge        share of the turning power an enemy missile loses while it chases this jet
+//   breakDefeat  chance that a hard break (at least 65% of gMax) in the missile's last 2 s makes it overshoot
+//   notchScale   how much wider the beaming (Doppler notch) window of an enemy radar or radar missile is
 export const F22A = {
   id: 'f22', model: 'f22', name: 'F-22A Raptor', short: 'F-22A', callsign: 'Raptor',
   mfdLayout: 'fa18',            // the displays of the jet kit's cockpit (tools/blender/jk_blend.py)
   emptyMass: 19700, internalFuel: 8200, wingArea: 78.04, wingSpan: 13.56, length: 18.92,
   // 2 x F119-PW-100: ~116 kN military, ~156 kN with afterburner each; TSFC ~0.75 / ~1.9 lb/lbf/h
   engines: 2, thrustDry: 232000, thrustAb: 312000, fuelFlowDry: 4.9, fuelFlowAb: 16.8,
-  clAlpha: 3.6, clMax: 1.9, alphaStall: 40, alphaLimit: 35, cd0: 0.0190, kInduced: 0.16, pylonCd: 0,
+  clAlpha: 3.6, clMax: 1.9, alphaStall: 40, alphaLimit: 35, cd0: 0.0190, kInduced: 0.085, pylonCd: 0,
   waveDrag: [[0, 0], [0.86, 0], [0.94, 0.004], [1.0, 0.011], [1.06, 0.016], [1.15, 0.017], [1.4, 0.016], [1.8, 0.014], [2.2, 0.013]],
-  gMax: 8, gMin: -3, rollRate: 250, yawBeta: 8, airbrakeCd: 0.05, hp: 120,
+  gMax: 10, gMin: -3, rollRate: 300, yawBeta: 8, airbrakeCd: 0.05, hp: 120,
   rcsFront: 0.0006, rcsSide: 0.006, rcsBay: 1.5, irScale: 0.65,
+  gOnset: 18, gLocG: 10.8, irAssistFov: 20, irAssistCone: 45, dodge: 0.35, breakDefeat: 0.7, notchScale: 2,
   gearHeight: 1.98, tailStrike: 12, rotateIas: 66,
   hitboxes: [
     [[0, 0.2, -0.1], [1.6, 9.0, 0.8]], [[0, -1.5, 0.05], [6.8, 2.6, 0.3]],
     [[0, -7.4, -0.2], [4.4, 1.4, 0.3]], [[0, -6.3, 1.3], [2.2, 1.6, 1.2]],
   ],
-  gun: { ...M61A2, ammo: 480 }, gunPos: [1.20, 2.35, 0.55], radar: APG77, cm: ALE47,
+  gun: { ...M61A2, ammo: 480 }, gunPos: [1.20, 2.35, 0.55], radar: APG77, cm: F22_CM,
   // launch points: where the missile leaves its launcher (trapeze down, rail out); the missiles sit inside the
   // bays until then (render.js reads those places from the model)
   stations: {
@@ -196,8 +214,8 @@ export const F22A = {
   },
   tvcAlways: true,
   tvc: {
-    vector: 20, alphaNormal: 35, alphaPostStall: 60, rollRate: 260, pitchRate: 2.0, thrustScale: 1.0,
-    kScale: 1.0, clMax: 2.1, lowSpeedAuthority: 0.5,
+    vector: 20, alphaNormal: 40, alphaPostStall: 60, rollRate: 330, pitchRate: 3.0, thrustScale: 1.3,
+    kScale: 1.0, clMax: 2.7, lowSpeedAuthority: 0.8,
   },
 };
 
@@ -262,7 +280,7 @@ export const F35A = {
   gMax: 9, gMin: -3, rollRate: 220, hp: 110, rcsFront: 0.1, rcsSide: 1, gearHeight: 2.05, tailStrike: 12, rotateIas: 66,
   hitboxes: [[[0, 0, 0], [1.4, 7.8, 0.85]], [[0, -1.5, 0.1], [5.35, 2.4, 0.3]], [[0, -5.5, 1.0], [3.3, 1.4, 1.3]]],
   gun: { ...M61A1, name: 'GAU-22/A', rateRpm: 3300, ammo: 182, muzzle: 1040, damage: 15 }, gunPos: [-0.85, 0.6, 0.95],
-  radar: { ...APG77, name: 'AN/APG-81', rwrSymbol: 'LT' },
+  radar: { ...APG77_BASE, name: 'AN/APG-81', rwrSymbol: 'LT' },
   stations: { 1: [-0.8, 0.5, -0.6], 2: [0.8, 0.5, -0.6], 3: [-0.8, -1.5, -0.6], 4: [0.8, -1.5, -0.6], 5: [-1.6, 0.0, -0.4], 6: [1.6, 0.0, -0.4] },
   pylons: { 5: ['AIM-9M'], 6: ['AIM-9M'], 1: ['AIM-120A'], 2: ['AIM-120A'], 3: ['AIM-120A'], 4: ['AIM-120A'] },
   prefer: { 'AIM-120A': [1, 2, 3, 4], 'AIM-9M': [5, 6] },
@@ -336,7 +354,7 @@ export const SU57 = {
   ...SU35, id: 'su57', model: 'su57', name: 'Su-57 Felon', short: 'Su-57', callsign: 'Felon', internal: true,
   emptyMass: 18000, internalFuel: 10300, wingArea: 78.8, wingSpan: 14.1, length: 20.1,
   thrustDry: 176000, thrustAb: 294000, cd0: 0.0205, rcsFront: 0.25, rcsSide: 1.5, hp: 125, gearHeight: 2.93,
-  radar: { ...APG77, name: 'N036 Byelka', rwrSymbol: '57' },
+  radar: { ...APG77_BASE, name: 'N036 Byelka', rwrSymbol: '57' },
   hitboxes: [[[0, 0, 0], [1.6, 9.8, 0.9]], [[0, -3.0, 0.1], [7.0, 2.6, 0.3]], [[0, -8.5, 0.8], [5.3, 1.2, 1.6]]],
   stations: { 1: [-0.8, 1.0, -0.5], 2: [0.8, 1.0, -0.5], 3: [-0.8, -1.5, -0.5], 4: [0.8, -1.5, -0.5], 5: [-2.6, 1.8, -0.2], 6: [2.6, 1.8, -0.2] },
   pylons: { 5: ['AIM-9M'], 6: ['AIM-9M'], 1: ['AIM-120A'], 2: ['AIM-120A'], 3: ['AIM-120A'], 4: ['AIM-120A'] },
@@ -417,7 +435,7 @@ export const J20 = jet(F15EX, {
   engines: 2, thrustDry: 178000, thrustAb: 284000, fuelFlowDry: 3.6, fuelFlowAb: 15,
   clAlpha: 3.7, clMax: 1.8, alphaStall: 30, alphaLimit: 26, cd0: 0.020, kInduced: 0.12, waveDrag: WAVE,
   gMax: 9, rollRate: 230, hp: 120, rcsFront: 0.2, rcsSide: 1.5, gearHeight: 2.5, tailStrike: 13, rotateIas: 72,
-  gun: SU_GUN, gunPos: [1.0, 4.0, 0.0], radar: { ...APG77, name: 'KLJ-5', rwrSymbol: '20' },
+  gun: SU_GUN, gunPos: [1.0, 4.0, 0.0], radar: { ...APG77_BASE, name: 'KLJ-5', rwrSymbol: '20' },
   ...std([1.6, 1.5, -0.6], [1.0, 0.5, -0.6], [1.0, -1.5, -0.6], [0.5, -3.0, -0.6]),
 });
 
@@ -458,7 +476,9 @@ export const LINER = {
 export const BANDITS = {
   f16: { ...F16C, name: 'F-16C (ellenfél)', gMax: 7, rollRate: 190, alphaLimit: 20 },
   fa18: { ...FA18E, name: 'F/A-18E (ellenfél)', gMax: 6.3, rollRate: 150, alphaLimit: 28 },
-  f22: { ...F22A, name: 'F-22A (ellenfél)', gMax: 6.8, rollRate: 190, tvcAlways: false, tvc: undefined },
+  f22: { ...F22A, name: 'F-22A (ellenfél)', gMax: 6.8, rollRate: 190, tvcAlways: false, tvc: undefined, kInduced: 0.16,
+    radar: APG77_BASE, cm: ALE47, gOnset: undefined, gLocG: undefined, irAssistFov: undefined, irAssistCone: undefined,
+    dodge: undefined, breakDefeat: undefined, notchScale: undefined },
   f15: { ...F15EX, name: 'F-15EX (ellenfél)', gMax: 7, rollRate: 180, alphaLimit: 22 },
   su35: { ...SU35, name: 'Su-35 (ellenség)', gMax: 7.5, rollRate: 200, alphaLimit: 24, tvc: undefined },
   su57: { ...SU57, name: 'Su-57 (ellenség)', gMax: 7.2, rollRate: 200, alphaLimit: 24, tvc: undefined },

@@ -1603,7 +1603,7 @@ async function boot() {
     $('brand').textContent = spec.callsign;
     $('plane-hint').textContent = {
       fa18: '2 × F414 · 196 kN · nagy állásszög, lassabb energia',
-      f22: '2 × F119 · 312 kN · lopakodó, belső fegyvertér, APG-77, max 8 G',
+      f22: '2 × F119 · 312 kN · a legjobb légi harcos: 10 G, villámgyors lock, a rakéták nehezen követik',
       f15: '2 × F110 · 263 kN · 9 G, nagy tolóerő, akár 12 rakéta, APG-82',
       f15a: '2 × F100-229 · 258 kN · TVC (Tab), kacsaszárny, Cobra',
       f16: '1 × F110 · 132 kN · 9 G, jobb tolóerő/tömeg',

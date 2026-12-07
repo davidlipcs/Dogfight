@@ -204,7 +204,8 @@ function Radar:anglesTo(pos)
 	local l = toLocal(self.owner.quat, rel)
 	return atan2(l.x, l.y), atan2(l.z, math.sqrt(l.x * l.x + l.y * l.y)), len(rel)
 end
-function Radar:inNotch(t) return math.abs(radialSpeed(t.vel, self.owner.pos, t.pos)) < self.spec.notchSpeed end
+-- (a target with spec.notchScale - the player's F-22 - is lost in a wider beaming window)
+function Radar:inNotch(t) return math.abs(radialSpeed(t.vel, self.owner.pos, t.pos)) < self.spec.notchSpeed * ((t.spec and t.spec.notchScale) or 1) end
 function Radar:canDetect(t, world, maxRange)
 	if t == self.owner or not t.alive then return false end
 	local d = len(sub(t.pos, self.owner.pos))
@@ -234,8 +235,9 @@ function Radar:lockButton()
 	return "search"
 end
 -- lock assist: lock the enemy closest to `dir` (where the player looks); pressed again it moves on to the next one, or unlocks
+-- (the cone: 30 degrees, or the radar's own quickCone)
 function Radar:quickLock(world, dir, coneDeg)
-	coneDeg = coneDeg or 30
+	coneDeg = coneDeg or self.spec.quickCone or 30
 	if self.mode == OFF then self.mode = SEARCH end
 	local gim, own = self.spec.sttGimbal * DEG, self.owner
 	local cands = {}
@@ -385,7 +387,7 @@ function Radar:chaffDecoyed(t, world)
 	local los = sub(t.pos, self.owner.pos)
 	local d = len(los)
 	local vr = math.abs(radialSpeed(t.vel, self.owner.pos, t.pos))
-	local eff = 0.55 * (1 - smoothstep(self.spec.notchSpeed, 6 * self.spec.notchSpeed, vr))
+	local eff = 0.55 * (1 - smoothstep(self.spec.notchSpeed, 6 * self.spec.notchSpeed, vr)) * (1 - (self.spec.eccm or 0))
 	for _, ch in ipairs(world.chaff) do
 		if not (self.judged[ch.id] or ch.age < 0.3) then
 			local rel = sub(ch.pos, self.owner.pos)
@@ -541,6 +543,7 @@ function Missile:update(dt, world)
 	local acmd = V()
 	if not self.defeated then self:checkCobra(world) end
 	if not self.defeated then self:checkEvade(world) end
+	if not self.defeated then self:checkBreak(world) end
 	if self.age >= math.max(sp.guidanceDelay, sp.railTime) and not self.defeated then
 		local aimPos, aimVel = self:guidance(dt, world)
 		if aimPos then
@@ -553,7 +556,10 @@ function Missile:update(dt, world)
 	acmd:addScaled(vhat, -dot(acmd, vhat))
 	-- fins, plus thrust vectoring while the motor burns (spec.tvc: share of the thrust that can push sideways)
 	local tvc = (sp.tvc and self.thrust > 0) and self.thrust * sp.tvc / self.mass or 0
-	local aMax = math.min(sp.maxG * G, qbar * sp.refArea * sp.cnMax / self.mass + tvc)
+	-- a target with spec.dodge (the player's F-22) is hard to follow: the missile turns that much less hard
+	local tg = self.guidedTarget or self.intended
+	local dodge = (tg and tg.spec and tg.spec.dodge) or 0
+	local aMax = math.min(sp.maxG * G, qbar * sp.refArea * sp.cnMax / self.mass + tvc) * (1 - dodge)
 	local aLen = len(acmd)
 	if aLen > aMax then
 		acmd:scale(aMax / aLen)
@@ -627,6 +633,25 @@ function Missile:checkEvade(world)
 		if self.shooter then world:emit("message", { to = self.shooter, text = t.name .. ": KICSELEZTE A RAKÉTÁT!", level = "warn" }) end
 	end
 end
+-- A jet built for it (spec.breakDefeat: the player's F-22) that breaks hard - at least 65% of its G limit - in the missile's
+-- last 2 s makes it overshoot: once per missile, with that chance.  Earlier the missile simply follows the turn; a break
+-- started a moment late still counts, as the check waits for the G.
+function Missile:checkBreak(world)
+	local t = self.guidedTarget
+	if self.breakJudged or not t or not t.fm or not t.alive or not t.spec.breakDefeat then return end
+	local rel = sub(t.pos, self.pos)
+	local d = len(rel)
+	local closing = -dot(sub(t.vel, self.vel), norm(rel))
+	if d / math.max(closing, 1) > 2 or t.fm.gLoad < 0.65 * t.spec.gMax then return end
+	self.breakJudged = true
+	if self.rnd() < t.spec.breakDefeat then
+		self.defeated = true
+		self.status = "MISSED"
+		world:emit("message", { to = t, text = "KITÉRTÉL - A RAKÉTA ELHÚZOTT MELLETTED!", level = "good" })
+		world:emit("evaded", { target = t, missile = self })
+		if self.shooter then world:emit("message", { to = self.shooter, text = t.name .. ": KICSELEZTE A RAKÉTÁT!", level = "warn" }) end
+	end
+end
 function Missile:proNav(aimPos, aimVel)
 	local r = sub(aimPos, self.pos)
 	local d2 = math.max(dot(r, r), 1)
@@ -682,7 +707,7 @@ function Missile:seekerOk(t, world)
 	if angleBetween(self.dir, rel) > sp.gimbal * DEG then return false end
 	if t.isChaff then return d < sp.seekerRange and t.alive end
 	if not t.alive or d > radarRange(sp.seekerRange, rcs(t, self.pos)) then return false end
-	if math.abs(radialSpeed(t.vel, self.pos, t.pos)) < (sp.notch or 22) then return false end        -- beaming: Doppler notch
+	if math.abs(radialSpeed(t.vel, self.pos, t.pos)) < (sp.notch or 22) * (t.spec.notchScale or 1) then return false end   -- beaming: Doppler notch
 	return world.terrain:lineOfSight(self.pos, t.pos)
 end
 function Missile:activeSeeker(dt, world)

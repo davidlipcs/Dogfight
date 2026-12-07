@@ -145,7 +145,8 @@ export class Radar {
     const rel = sub(pos, this.owner.pos), l = toLocal(this.owner.quat, rel);
     return [Math.atan2(l.x, l.y), Math.atan2(l.z, Math.hypot(l.x, l.y)), len(rel)];
   }
-  inNotch(t) { return Math.abs(radialSpeed(t.vel, this.owner.pos, t.pos)) < this.spec.notchSpeed; }
+  // (a target with spec.notchScale - the player's F-22 - is lost in a wider beaming window)
+  inNotch(t) { return Math.abs(radialSpeed(t.vel, this.owner.pos, t.pos)) < this.spec.notchSpeed * ((t.spec && t.spec.notchScale) || 1); }
   canDetect(t, world, maxRange) {
     if (t === this.owner || !t.alive) return false;
     const d = len(sub(t.pos, this.owner.pos));
@@ -171,8 +172,9 @@ export class Radar {
     this.setSearch(); return 'search';
   }
   // lock assist: lock the enemy closest to `dir` (where the player looks); pressed again it moves on to the
-  // next one, or unlocks when there is no other
-  quickLock(world, dir, coneDeg = 30) {
+  // next one, or unlocks when there is no other.  The cone: 30 degrees, or the radar's own quickCone
+  quickLock(world, dir, coneDeg = null) {
+    coneDeg = coneDeg ?? this.spec.quickCone ?? 30;
     if (this.mode === OFF) this.mode = SEARCH;
     const gim = this.spec.sttGimbal * DEG, own = this.owner;
     const cands = [];
@@ -277,7 +279,7 @@ export class Radar {
     if (!world.chaff.length) return false;
     const los = sub(t.pos, this.owner.pos), d = len(los);
     const vr = Math.abs(radialSpeed(t.vel, this.owner.pos, t.pos));
-    const eff = 0.55 * (1 - smoothstep(this.spec.notchSpeed, 6 * this.spec.notchSpeed, vr));
+    const eff = 0.55 * (1 - smoothstep(this.spec.notchSpeed, 6 * this.spec.notchSpeed, vr)) * (1 - (this.spec.eccm || 0));
     for (const ch of world.chaff) {
       if (this.judged.has(ch.id) || ch.age < 0.3) continue;
       const rel = sub(ch.pos, this.owner.pos);
@@ -371,6 +373,7 @@ export class Missile {
     let acmd = V();
     if (!this.defeated) this.checkCobra(world);
     if (!this.defeated) this.checkEvade(world);
+    if (!this.defeated) this.checkBreak(world);
     if (this.age >= Math.max(sp.guidanceDelay, sp.railTime) && !this.defeated) {
       const aim = this.guidance(dt, world);
       if (aim) { acmd = this.proNav(aim[0], aim[1]); acmd.z += G; }
@@ -378,7 +381,9 @@ export class Missile {
     acmd.addScaledVector(vhat, -dot(acmd, vhat));
     // fins, plus thrust vectoring while the motor burns (spec.tvc: share of the thrust that can push sideways)
     const tvc = sp.tvc && this.thrust > 0 ? this.thrust * sp.tvc / this.mass : 0;
-    const aMax = Math.min(sp.maxG * G, qbar * sp.refArea * sp.cnMax / this.mass + tvc);
+    // a target with spec.dodge (the player's F-22) is hard to follow: the missile turns that much less hard
+    const tg = this.guidedTarget || this.intended, dodge = tg && tg.spec && tg.spec.dodge ? tg.spec.dodge : 0;
+    const aMax = Math.min(sp.maxG * G, qbar * sp.refArea * sp.cnMax / this.mass + tvc) * (1 - dodge);
     let aLen = len(acmd);
     if (aLen > aMax) { acmd.multiplyScalar(aMax / aLen); aLen = aMax; }
     const drag = qbar * sp.refArea * interp(sp.cd, mach) + aLen * this.mass * sp.inducedDrag;
@@ -439,6 +444,22 @@ export class Missile {
       if (this.shooter) world.emit('message', { to: this.shooter, text: `${t.name}: KICSELEZTE A RAKÉTÁT!`, level: 'warn' });
     }
   }
+  // A jet built for it (spec.breakDefeat: the player's F-22) that breaks hard - at least 65% of its G limit - in
+  // the missile's last 2 s makes it overshoot: once per missile, with that chance.  Earlier the missile simply
+  // follows the turn; a break started a moment late still counts, as the check waits for the G.
+  checkBreak(world) {
+    const t = this.guidedTarget;
+    if (this.breakJudged || !t || !t.fm || !t.alive || !t.spec.breakDefeat) return;
+    const rel = sub(t.pos, this.pos), d = len(rel), closing = -dot(sub(t.vel, this.vel), norm(rel));
+    if (d / Math.max(closing, 1) > 2 || t.fm.gLoad < 0.65 * t.spec.gMax) return;
+    this.breakJudged = true;
+    if (this.rnd() < t.spec.breakDefeat) {
+      this.defeated = true; this.status = 'MISSED';
+      world.emit('message', { to: t, text: 'KITÉRTÉL - A RAKÉTA ELHÚZOTT MELLETTED!', level: 'good' });
+      world.emit('evaded', { target: t, missile: this });
+      if (this.shooter) world.emit('message', { to: this.shooter, text: `${t.name}: KICSELEZTE A RAKÉTÁT!`, level: 'warn' });
+    }
+  }
   proNav(aimPos, aimVel) {
     const r = sub(aimPos, this.pos), d2 = Math.max(dot(r, r), 1), vRel = sub(aimVel, this.vel);
     const omega = mul(cross(r, vRel), 1 / d2), rHat = mul(r, 1 / Math.sqrt(d2));
@@ -480,7 +501,7 @@ export class Missile {
     if (angleBetween(this.dir, rel) > sp.gimbal * DEG) return false;
     if (t.isChaff) return d < sp.seekerRange && t.alive;
     if (!t.alive || d > radarRange(sp.seekerRange, rcs(t, this.pos))) return false;
-    if (Math.abs(radialSpeed(t.vel, this.pos, t.pos)) < (sp.notch ?? 22)) return false;        // beaming: Doppler notch
+    if (Math.abs(radialSpeed(t.vel, this.pos, t.pos)) < (sp.notch ?? 22) * (t.spec.notchScale || 1)) return false;   // beaming: Doppler notch
     return world.terrain.lineOfSight(this.pos, t.pos);
   }
   activeSeeker(dt, world) {

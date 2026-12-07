@@ -154,7 +154,8 @@ export class FlightModel {
     // FLCS pitch: G command with AoA limiter and onset limit
     const stick = clamp(c.pitch, -1, 1);
     let nz = stick >= 0 ? 1 + stick * (s.gMax - 1) : 1 + stick * (1 - s.gMin);
-    this.nzCmd += clamp(nz - this.nzCmd, -G_ONSET * dt, G_ONSET * dt);
+    const onset = s.gOnset ?? G_ONSET;                 // the player's F-22 builds up G faster
+    this.nzCmd += clamp(nz - this.nzCmd, -onset * dt, onset * dt);
     nz = this.nzCmd;
     const claEff = s.clAlpha * interp(CLA_MACH, mach);
     // AoA limit: normal, or in extreme mode 30 degrees (the mouse instructor) / 80 with full aft stick (Cobra)

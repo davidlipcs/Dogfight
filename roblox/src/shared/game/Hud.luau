@@ -732,8 +732,10 @@ end
 function Hud:gEffects(ac, dt)
 	if not ac or not ac.alive then self.black, self.red = 0, 0; return end
 	local g = ac.fm.gLoad
-	-- G-suit: up to ~8 G the pilot keeps the picture; a held 9 G turn greys out slowly (~6 s)
-	self.black = clamp(self.black + (g > 8.2 and (g - 8.2) * 0.12 or g < 7 and -0.4 or 0) * dt, 0, 1)
+	-- G-suit: up to ~8 G the pilot keeps the picture; a held 9 G turn greys out slowly (~6 s).  The F-22's pilot holds out
+	-- longer (spec.gLocG)
+	local gl = ac.spec.gLocG or 8.2
+	self.black = clamp(self.black + (g > gl and (g - gl) * 0.12 or g < gl - 1.2 and -0.4 or 0) * dt, 0, 1)
 	self.red = clamp(self.red + (g < -1.8 and (-g - 1.8) * 0.35 or -0.6) * dt, 0, 1)
 	if self.black > 0.01 then self.g:vignette({ 0, 0, 0 }, min(0.97, self.black * 1.4), 0.75 - self.black * 0.8, self.black > 0.6 and (self.black - 0.6) * 2.2 or 0) end
 	if self.red > 0.01 then self.g:vignette({ 150, 0, 0 }, min(0.97, self.red * 1.4), 0.75 - self.red * 0.8, self.red > 0.6 and (self.red - 0.6) * 2.2 or 0) end

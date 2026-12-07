@@ -169,7 +169,12 @@ festés fűrészfogas ajtóélekkel, 6 kijelzős üvegkabin. Menüben választha
 * **Jobb radar:** AN/APG-77 AESA – 120 km keresés, 100 km lock, gyorsabb pásztázás és lock, és „csendes” (LPI):
   az ellenfél RWR-je csak akkor jelez, ha lockolsz.
 * **2 × F119:** 312 kN, tolóerő/tömeg 1,28, utánégető nélkül is szuperszonikus (11 km-en M1,45), max M2,3;
-  a tolóerő-vektorálás mindig be van kapcsolva; a gép **legfeljebb 8 G-t** húz.
+  a tolóerő-vektorálás mindig be van kapcsolva.
+* **A legjobb légi harcos (a játékos gépe):** 10 G gyors G-felépüléssel, 40°-os állásszög, fordulóban alig
+  lassul (90°-os forduló ~3,8 s, a régi F-22-nek 5,2 s, egy F-16-nak ~6–7 s); a radar 0,12 s alatt lockol,
+  T-vel 45°-os kúpban, és alig veszíti el a célt; az ellenséges rakéták 35%-kal gyengébben fordulnak utána, egy
+  éles forduló (≥ 6,5 G) a becsapódás előtti 2 s-ban 70% eséllyel elhúzatja a rakétát; 48 flare és 48 chaff.
+  Az ellenség F-22-je a régi, gyengébb gép maradt.
 
 | | | |
 |---|---|---|

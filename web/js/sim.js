@@ -5,7 +5,8 @@ import { AIM9M, IR, ARH, MISSILES } from './specs.js';
 import { IRSeeker, Radar, RWR, Missile, Gun, Flare, Chaff, STT, updateBullets } from './weapons.js';
 
 const STORE_DRAG_AREA = 0.031;                     // m^2 of drag area per missile with its launcher
-const ASSIST_IR_FOV = 10, ASSIST_IR_CONE = 30;     // player lock assist: seeker search cone / F-key cone (deg)
+const ASSIST_IR_FOV = 10, ASSIST_IR_CONE = 30;     // player lock assist: seeker search cone / F-key cone (deg;
+                                                   // a spec can widen them: irAssistFov / irAssistCone)
 export const PHYS_DT = 1 / 100, SENSOR_DT = 1 / 30, AI_DT = 1 / 10;
 
 export class Aircraft {
@@ -105,7 +106,7 @@ export class Aircraft {
     const sp = this.selectedSpec;
     if (sp && sp.guidance === IR) {
       if (this.irSeeker.spec !== sp) this.irSeeker = new IRSeeker(sp, this.rnd);
-      this.irSeeker.acqFov = this.lockAssist ? ASSIST_IR_FOV : null;
+      this.irSeeker.acqFov = this.lockAssist ? this.spec.irAssistFov ?? ASSIST_IR_FOV : null;
       const slave = r.mode === STT && r.trackPos ? norm(sub(r.trackPos, this.pos)) : null;
       const res = this.irSeeker.update(dt, this.pos, this.forward, world.heatSources(), world.terrain, slave, this);
       if (res === 'lost') world.emit('message', { to: this, text: 'SEEKER LOST', level: 'warn' });
@@ -128,7 +129,7 @@ export class Aircraft {
     if (this.irSeeker.locked) { this.irSeeker.unlock(); this.irAutoHold = 3; return false; }
     if (this.lockAssist && world && !this.irSeeker.candidate) {
       // nothing in the seeker: look for the hottest enemy within a wide cone around the nose
-      const s = this.irSeeker.bestInCone(this.pos, this.forward, world.heatSources(), ASSIST_IR_CONE * DEG, world.terrain, this);
+      const s = this.irSeeker.bestInCone(this.pos, this.forward, world.heatSources(), (this.spec.irAssistCone ?? ASSIST_IR_CONE) * DEG, world.terrain, this);
       if (s && !s.isFlare && s.team !== this.team) this.irSeeker.candidate = s;
     }
     return this.irSeeker.lock();
