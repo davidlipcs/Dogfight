@@ -91,16 +91,76 @@ def _ray_hits(o, d, tri):
     return t[m][order], ((nrm[m] @ d) < 0)[order], pid[m][order]
 
 
-def root_skirt(ring, into, tri, margin=0.07, keep=0.6, reach=2.5):
+def _turn(v, hinge, deg):
+    """Points v turned by deg degrees about hinge (origin, axis) - a moving surface at one of its deflections."""
+    if hinge is None or not deg:
+        return v
+    o, a = np.asarray(hinge[0], float), np.asarray(hinge[1], float)
+    a = a / np.linalg.norm(a)
+    t = math.radians(deg)
+    r = v - o
+    return o + r * math.cos(t) + np.cross(a, r) * math.sin(t) + np.outer(r @ a, a) * (1.0 - math.cos(t))
+
+
+def _cuts(p0, p1, tri):
+    """For each segment p0[i] - p1[i]: does it pass through any of the triangles tri = (a, b, c)?"""
+    a, b, c = tri[:3]
+    e1, e2 = b - a, c - a
+    lo = np.minimum(np.minimum(a, b), c) - 1e-3
+    hi = np.maximum(np.maximum(a, b), c) + 1e-3
+    out = np.zeros(len(p0), bool)
+    for i, (s0, s1) in enumerate(zip(p0, p1)):
+        m = ~(((s0 < lo) & (s1 < lo)).any(axis=1) | ((s0 > hi) & (s1 > hi)).any(axis=1))
+        if not m.any():
+            continue
+        d = s1 - s0
+        A, E1, E2 = a[m], e1[m], e2[m]
+        h = np.cross(d, E2)
+        det = (E1 * h).sum(axis=1)
+        ok = np.abs(det) > 1e-14
+        inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+        s = s0 - A
+        u = (s * h).sum(axis=1) * inv
+        q = np.cross(s, E1)
+        v = (q * d).sum(axis=1) * inv
+        t = (E2 * q).sum(axis=1) * inv
+        out[i] = (ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)).any()
+    return out
+
+
+def _skirt_cuts(ring, bottom, block, block_edges):
+    """Which points of a skirt (root ring -> bottom ring, closed) take part in a quad that cuts the nozzles."""
+    n = len(ring)
+    nxt = (np.arange(n) + 1) % n
+    bad = _cuts(ring, bottom, block)                                     # the sides
+    for p0, p1 in ((bottom, bottom[nxt]), (ring, bottom[nxt])):           # the bottom edge, the diagonals
+        hit = _cuts(p0, p1, block)
+        bad |= hit
+        bad[nxt[hit]] = True
+    # the nozzle's own edges through the skirt's triangles
+    q0, q1 = block_edges
+    for tri in ((ring, ring[nxt], bottom[nxt]), (ring, bottom[nxt], bottom)):
+        for j in range(n):
+            t = (tri[0][j:j + 1], tri[1][j:j + 1], tri[2][j:j + 1])
+            if _cuts(q0, q1, t).any():
+                bad[j] = bad[nxt[j]] = True
+    return bad
+
+
+def root_skirt(ring, into, tri, margin=0.07, keep=0.6, reach=2.5, block=None, hinge=None, swing=()):
     """The root of a tail surface carried on into the body, so that no gap shows between them: each point of the
     root section goes along ``into`` (down the fin's own plane, inwards for a tailplane, up for a ventral fin)
     until it is ``margin`` inside the skin - never further than ``keep`` of the way through that piece of the body,
     so it cannot come out of the other side.  Where nothing of the body is under the root (a fin overhanging the
-    tail) it stays as it is.  Returns the skirt (sides and a bottom cap) as a Piece, or None when the root already
+    tail) it stays as it is.  ``block``: the nozzles (triangles and edges, see blocker()) - the skirt stops short of
+    them, also with the surface turned to each of the ``swing`` deflections about its ``hinge``, so that no root
+    reaches into a nozzle.  Returns the skirt (sides and a bottom cap) as a Piece, or None when the root already
     sits in the body."""
     ring = np.asarray(ring, float)
     into = np.asarray(into, float) / np.linalg.norm(into)
-    depth = np.full(len(ring), 0.02)
+    n = len(ring)
+    depth = np.full(n, 0.02)
+    floor = np.full(n, 0.02)                             # how short a point may get: just under the skin
     need = False
     for i, p in enumerate(ring):
         t, enter, piece = _ray_hits(p, into, tri)
@@ -112,14 +172,50 @@ def root_skirt(ring, into, tri, margin=0.07, keep=0.6, reach=2.5):
         out = [tt for tt, e, k in zip(t[1:], enter[1:], piece[1:]) if k == piece[0] and not e]
         thick = (out[0] - t[0]) if out else 0.3
         depth[i] = min(t[0] + margin, t[0] + keep * thick)
+        floor[i] = min(depth[i], t[0] + 0.01)
+        if block is not None:                            # a nozzle on the way: stop just before it
+            tn = _ray_hits(p, into, block[:5])[0]
+            if len(tn) and tn[0] < depth[i] + 0.02:
+                depth[i] = floor[i] = max(0.02, min(depth[i], tn[0] - 0.02))
         need = need or t[0] > 0.01
     if not need:
         return None
-    n = len(ring)
+    if block is not None:
+        # the quads between a deep point (in the body) and a short one (beside a nozzle) may still cut a nozzle:
+        # pull such points back, first to just under the skin, then right out to the root
+        for it in range(12):
+            bad = np.zeros(n, bool)
+            for deg in (0.0,) + tuple(swing):
+                r = _turn(ring, hinge, deg)
+                b = _turn(ring + into[None, :] * depth[:, None], hinge, deg)
+                bad |= _skirt_cuts(r, b, block, block[5])
+            if not bad.any():
+                break
+            lo = floor if it < 6 else np.full(n, 0.02)
+            depth[bad] = lo[bad] + (depth[bad] - lo[bad]) * 0.4
+            if it == 11:
+                depth[bad] = 0.02
+        if np.all(depth <= 0.0201):
+            return None
     bottom = ring + into[None, :] * depth[:, None]
     verts = np.vstack([bottom, ring])
     faces = jk.grid_faces(2, n) + [tuple(range(n))[::-1]]
     return Piece(verts, faces)
+
+
+def blocker(pieces):
+    """The nozzles as root_skirt() wants them: body_triangles() and their edges (segment ends)."""
+    a, b, c, nrm, pid = body_triangles(pieces)
+    e = []
+    for p in pieces:
+        s = set()
+        for f in p.faces:
+            for i in range(len(f)):
+                u, w = f[i], f[(i + 1) % len(f)]
+                s.add((min(u, w), max(u, w)))
+        s = np.array(sorted(s))
+        e.append((p.verts[s[:, 0]], p.verts[s[:, 1]]))
+    return a, b, c, nrm, pid, (np.vstack([x[0] for x in e]), np.vstack([x[1] for x in e]))
 
 
 def _root_ring(srf, verts, span_a, span_b, step):
@@ -128,14 +224,14 @@ def _root_ring(srf, verts, span_a, span_b, step):
     return np.asarray(verts, float)[: len(verts) // n_st]
 
 
-def with_skirt(piece, into, tri, reach=2.5):
+def with_skirt(piece, into, tri, reach=2.5, block=None, swing=()):
     """``piece`` with its root carried into the body (see root_skirt), hinge and material kept.  ``reach``: the
     furthest the body may be (a tailplane's root behind the end of the body would otherwise reach right across
-    the nozzles to the far side)."""
+    the nozzles to the far side).  ``block``, ``swing``: keep out of the nozzles, also at these deflections."""
     ring = getattr(piece, "root_ring", None)
     if ring is None or tri is None:
         return piece
-    sk = root_skirt(ring, into, tri, reach=reach)
+    sk = root_skirt(ring, into, tri, reach=reach, block=block, hinge=piece.hinge, swing=swing)
     return piece if sk is None else piece + sk
 
 
@@ -482,6 +578,11 @@ def airframe(shape):
     if bm is not None:
         body += [bm, bm.mirrored()]
     tri = body_triangles(body) if getattr(S, "ROOT_SKIRTS", True) else None
+    # ... but never into a nozzle (the skirts stop short of them, the tailplanes and rudders at every deflection
+    # the game gives them too)
+    nz, nd, nk = nozzle() if getattr(S, "NOZZLE", None) else (None, None, None)
+    twin = nz is not None and abs(S.NOZZLE["x"]) > 1e-6
+    block = None if nz is None or tri is None else blocker([nz, nz.mirrored()] if twin else [nz])
     w = wing()
     out["wing_R"] = w["fixed"]
     out["wing_L"] = w["fixed"].mirrored()
@@ -490,12 +591,12 @@ def airframe(shape):
             out[k + "_R"] = w[k]
             out[k + "_L"] = w[k].mirrored()
     if getattr(S, "STAB", None) is not None or getattr(S, "CANARD", None) is not None:
-        st = with_skirt(stab(), (-1.0, 0.0, 0.0), tri, reach=0.9)
+        st = with_skirt(stab(), (-1.0, 0.0, 0.0), tri, reach=0.9, block=block, swing=(-22.0, -11.0, 11.0, 22.0))
         out["stab_R"], out["stab_L"] = st, st.mirrored()
     f = fin()
     up = np.array([math.sin(math.radians(S.FIN_CANT)), 0.0, math.cos(math.radians(S.FIN_CANT))])
-    f["fixed"] = with_skirt(f["fixed"], -up, tri, reach=1.4)
-    f["rudder"] = with_skirt(f["rudder"], -up, tri, reach=1.4)
+    f["fixed"] = with_skirt(f["fixed"], -up, tri, reach=1.4, block=block)
+    f["rudder"] = with_skirt(f["rudder"], -up, tri, reach=1.4, block=block, swing=(-45.0, -25.0, 25.0, 45.0))
     if abs(S.FIN_X) < 1e-6:                                # one fin on the centre line
         out["fin"], out["rudder"] = f["fixed"], f["rudder"]
     else:
@@ -508,7 +609,6 @@ def airframe(shape):
     else:
         out["nacelle_R"], out["nacelle_L"] = nac["skin"], nac["skin"].mirrored()
         out["duct_R"], out["duct_L"] = nac["duct"], nac["duct"].mirrored()
-    nz, nd, nk = nozzle() if getattr(S, "NOZZLE", None) else (None, None, None)
     if nz is None:
         pass
     elif abs(S.NOZZLE["x"]) < 1e-6:                        # one engine
@@ -522,7 +622,7 @@ def airframe(shape):
     if getattr(S, "VENTRAL", None):
         V = S.VENTRAL
         down = np.array([math.sin(math.radians(V["cant"])), 0.0, -math.cos(math.radians(V["cant"]))])
-        vt = with_skirt(ventral(), -down, tri, reach=0.8)
+        vt = with_skirt(ventral(), -down, tri, reach=0.8, block=block)
         out["ventral_R"], out["ventral_L"] = vt, vt.mirrored()
     if getattr(S, "TIP_POD", None):
         tp = tip_pod()

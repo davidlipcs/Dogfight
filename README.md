@@ -78,6 +78,7 @@ rakétát és ágyút használnak, notcholnak, flare-t és chaffot szórnak.
 - **Utánégető gépenként:** saját méret és szín, teljes utánégetőnél lökéshullám-gyémántok; nem fehéredik ki az égen.
 - **Domború panelvonalak**, a szürke festés nem fakul ki a napfényben, sötétebb F-35, aranyos kabinüveg (F-16, F-22, F-35, J-20, Szu-57).
 - **A farok a törzshöz nő:** a függőleges és vízszintes vezérsíkok töve minden gépen a törzsbe ér, nem lebeg mellette (eddig pl. az F-22, F-35, Szu-57 vezérsíkjai a törzs fölött lógtak).
+- **Semmi nem lóg a hajtóműbe:** a vezérsíkok töve a fúvócső előtt megáll, kitérítve sem ér bele (eddig pl. az F-22, F-16, F/A-18E, Szu-57, Szu-35 és T-38 vezérsíkja belelógott).
 - **Valódi méretek:** F/A-18E 18,3 m, J-20 20,4 m, Typhoon fesztáv 10,95 m, T-38 magasság 3,92 m. Lezárt beömlők és fúvócsövek (nem lehet átlátni), szirmos fúvócsövek, MiG-31 hátsó kabin navigátorral, T-6 farokkód javítva.
 
 ## A csapatod felszáll
