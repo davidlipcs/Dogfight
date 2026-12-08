@@ -77,6 +77,7 @@ rakétát és ágyút használnak, notcholnak, flare-t és chaffot szórnak.
 - **Második pilóta** a kétüléseseken (F-15EX, F-15 ACTIVE, MiG-31, T-38, T-45, T-6), minden gépben ül pilóta.
 - **Utánégető gépenként:** saját méret és szín, teljes utánégetőnél lökéshullám-gyémántok; nem fehéredik ki az égen.
 - **Domború panelvonalak**, a szürke festés nem fakul ki a napfényben, sötétebb F-35, aranyos kabinüveg (F-16, F-22, F-35, J-20, Szu-57).
+- **A farok a törzshöz nő:** a függőleges és vízszintes vezérsíkok töve minden gépen a törzsbe ér, nem lebeg mellette (eddig pl. az F-22, F-35, Szu-57 vezérsíkjai a törzs fölött lógtak).
 - **Valódi méretek:** F/A-18E 18,3 m, J-20 20,4 m, Typhoon fesztáv 10,95 m, T-38 magasság 3,92 m. Lezárt beömlők és fúvócsövek (nem lehet átlátni), szirmos fúvócsövek, MiG-31 hátsó kabin navigátorral, T-6 farokkód javítva.
 
 ## A csapatod felszáll

@@ -53,6 +53,92 @@ def merge(pieces):
     return out
 
 
+# ------------------------------------------------------------------ roots that reach the body
+def body_triangles(pieces):
+    """The triangles of the body pieces (fuselage, nacelles, booms) for root_skirt(): corners, outward normals
+    (each piece turned by the sign of its volume, whatever the order of its faces) and the piece of each."""
+    a, b, c, pid = [], [], [], []
+    for k, p in enumerate(pieces):
+        v = p.verts
+        for f in p.faces:
+            for i in range(1, len(f) - 1):
+                a.append(v[f[0]]); b.append(v[f[i]]); c.append(v[f[i + 1]]); pid.append(k)
+    a, b, c, pid = np.array(a), np.array(b), np.array(c), np.array(pid)
+    n = np.cross(b - a, c - a)
+    vol = (a * np.cross(b, c)).sum(axis=1)
+    for k in range(len(pieces)):
+        m = pid == k
+        if vol[m].sum() < 0:
+            n[m] *= -1.0
+    return a, b, c, n, pid
+
+
+def _ray_hits(o, d, tri):
+    """Every crossing of the ray o + t d (t > 0) with the body, sorted: (t, entering?, piece)."""
+    a, b, c, nrm, pid = tri
+    e1, e2 = b - a, c - a
+    h = np.cross(d, e2)
+    det = (e1 * h).sum(axis=1)
+    ok = np.abs(det) > 1e-12
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    s = o - a
+    u = (s * h).sum(axis=1) * inv
+    q = np.cross(s, e1)
+    v = (q * d).sum(axis=1) * inv
+    t = (e2 * q).sum(axis=1) * inv
+    m = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-6)
+    order = np.argsort(t[m])
+    return t[m][order], ((nrm[m] @ d) < 0)[order], pid[m][order]
+
+
+def root_skirt(ring, into, tri, margin=0.07, keep=0.6, reach=2.5):
+    """The root of a tail surface carried on into the body, so that no gap shows between them: each point of the
+    root section goes along ``into`` (down the fin's own plane, inwards for a tailplane, up for a ventral fin)
+    until it is ``margin`` inside the skin - never further than ``keep`` of the way through that piece of the body,
+    so it cannot come out of the other side.  Where nothing of the body is under the root (a fin overhanging the
+    tail) it stays as it is.  Returns the skirt (sides and a bottom cap) as a Piece, or None when the root already
+    sits in the body."""
+    ring = np.asarray(ring, float)
+    into = np.asarray(into, float) / np.linalg.norm(into)
+    depth = np.full(len(ring), 0.02)
+    need = False
+    for i, p in enumerate(ring):
+        t, enter, piece = _ray_hits(p, into, tri)
+        if not len(t) or t[0] > reach:
+            continue
+        if not enter[0]:                                 # the first skin it meets is from inside: in already
+            depth[i] = 0.03
+            continue
+        out = [tt for tt, e, k in zip(t[1:], enter[1:], piece[1:]) if k == piece[0] and not e]
+        thick = (out[0] - t[0]) if out else 0.3
+        depth[i] = min(t[0] + margin, t[0] + keep * thick)
+        need = need or t[0] > 0.01
+    if not need:
+        return None
+    n = len(ring)
+    bottom = ring + into[None, :] * depth[:, None]
+    verts = np.vstack([bottom, ring])
+    faces = jk.grid_faces(2, n) + [tuple(range(n))[::-1]]
+    return Piece(verts, faces)
+
+
+def _root_ring(srf, verts, span_a, span_b, step):
+    """The first (root) section of a patch made by srf.patch(span_a, span_b, ..., step=step)."""
+    n_st = len(srf.spans(span_a, span_b, step))
+    return np.asarray(verts, float)[: len(verts) // n_st]
+
+
+def with_skirt(piece, into, tri, reach=2.5):
+    """``piece`` with its root carried into the body (see root_skirt), hinge and material kept.  ``reach``: the
+    furthest the body may be (a tailplane's root behind the end of the body would otherwise reach right across
+    the nozzles to the far side)."""
+    ring = getattr(piece, "root_ring", None)
+    if ring is None or tri is None:
+        return piece
+    sk = root_skirt(ring, into, tri, reach=reach)
+    return piece if sk is None else piece + sk
+
+
 def fan(ring, tip, reverse=False):
     ring = np.asarray(ring, float)
     n = len(ring)
@@ -132,15 +218,19 @@ def _surface_parts(srf, cuts, span_a, span_b, step=0.22):
     ends = sorted(set([span_a, span_b] + [c[1] for c in cuts] + [c[2] for c in cuts]))
     ends = [e for e in ends if span_a - 1e-9 <= e <= span_b + 1e-9]
     fixed = []
+    root = None
     for a, b in zip(ends, ends[1:]):
         mid = 0.5 * (a + b)
         front = band(le_cuts, mid, lambda k: k + 0.004) or (lambda sp: 0.0)
         back = band(te_cuts, mid, lambda k: 1.0 - k - 0.004) or (lambda sp: 1.0)
         v, f = srf.patch(a, b, front, back, step=step)
+        if root is None:
+            root = _root_ring(srf, v, a, b, step)
         fixed.append(Piece(v, f))
     tip_ring = srf.tip_cap(span_b)
     fixed.append(Piece(tip_ring, [tuple(range(len(tip_ring)))]))
     pieces["fixed"] = merge(fixed)
+    pieces["fixed"].root_ring = root
     for cut in cuts:
         name, s0, s1, edge, c0, c1 = cut
         if edge == "te":
@@ -155,6 +245,8 @@ def _surface_parts(srf, cuts, span_a, span_b, step=0.22):
         p1 = 0.5 * (srf.point(s1, hs(s1), 1.0) + srf.point(s1, hs(s1), -1.0))
         axis = p1 - p0 if edge == "te" else p0 - p1         # + = trailing edge down / leading edge down
         pieces[name] = Piece(v, f, hinge=(p0, axis))
+        if s0 <= span_a + 1e-6:                          # a moving part from the root (a rudder): its root too
+            pieces[name].root_ring = _root_ring(srf, v, s0, s1, step)
     return pieces
 
 
@@ -173,6 +265,7 @@ def stab():
     canard = getattr(S, "CANARD", None) is not None
     srf = S.CANARD if canard else S.STAB
     v, f = srf.patch(srf.span0, srf.span1, 0.0, 1.0, step=0.2)
+    root = _root_ring(srf, v, srf.span0, srf.span1, 0.2)
     ring = srf.tip_cap(srf.span1)
     p = Piece(v, f) + Piece(ring, [tuple(range(len(ring)))])
     if canard:
@@ -181,7 +274,9 @@ def stab():
     else:
         pivot = np.array([srf.span0, S.STAB_PIVOT, getattr(S, "STAB_Z", -0.12)])
         axis = np.array([1.0, 0.0, 0.0])
-    return Piece(p.verts, p.faces, hinge=(pivot, axis))
+    out = Piece(p.verts, p.faces, hinge=(pivot, axis))
+    out.root_ring = root
+    return out
 
 
 def fin():
@@ -203,7 +298,9 @@ def ventral():
     srf = jk.Surface(v["sections"], frame=frame, airfoil=jk.biconvex_t, nc=10)
     pv, pf = srf.patch(srf.span0, srf.span1, 0.0, 1.0, step=0.2)
     ring = srf.tip_cap(srf.span1)
-    return Piece(pv, pf) + Piece(ring, [tuple(range(len(ring)))])
+    out = Piece(pv, pf) + Piece(ring, [tuple(range(len(ring)))])
+    out.root_ring = _root_ring(srf, pv, srf.span0, srf.span1, 0.2)
+    return out
 
 
 def tip_pod():
@@ -375,6 +472,16 @@ def airframe(shape):
     global S
     S = shape
     out = {"fuselage": fuselage(), "canopy": canopy()}
+    # the body the tail surfaces stand on (their roots are carried into it: no gap shows under a fin or beside a
+    # tailplane, see root_skirt)
+    nac = nacelle() if getattr(S, "NACELLE", None) else None
+    bm = boom() if getattr(S, "BOOM", None) else None
+    body = [out["fuselage"]]
+    if nac is not None:
+        body += [nac["skin"]] if getattr(S, "NACELLE_CENTRE", False) else [nac["skin"], nac["skin"].mirrored()]
+    if bm is not None:
+        body += [bm, bm.mirrored()]
+    tri = body_triangles(body) if getattr(S, "ROOT_SKIRTS", True) else None
     w = wing()
     out["wing_R"] = w["fixed"]
     out["wing_L"] = w["fixed"].mirrored()
@@ -383,15 +490,17 @@ def airframe(shape):
             out[k + "_R"] = w[k]
             out[k + "_L"] = w[k].mirrored()
     if getattr(S, "STAB", None) is not None or getattr(S, "CANARD", None) is not None:
-        st = stab()
+        st = with_skirt(stab(), (-1.0, 0.0, 0.0), tri, reach=0.9)
         out["stab_R"], out["stab_L"] = st, st.mirrored()
     f = fin()
+    up = np.array([math.sin(math.radians(S.FIN_CANT)), 0.0, math.cos(math.radians(S.FIN_CANT))])
+    f["fixed"] = with_skirt(f["fixed"], -up, tri, reach=1.4)
+    f["rudder"] = with_skirt(f["rudder"], -up, tri, reach=1.4)
     if abs(S.FIN_X) < 1e-6:                                # one fin on the centre line
         out["fin"], out["rudder"] = f["fixed"], f["rudder"]
     else:
         out["fin_R"], out["fin_L"] = f["fixed"], f["fixed"].mirrored()
         out["rudder_R"], out["rudder_L"] = f["rudder"], f["rudder"].mirrored(same_sense=True)
-    nac = nacelle() if getattr(S, "NACELLE", None) else None
     if nac is None:
         pass                                               # (a propeller aircraft: no intakes)
     elif getattr(S, "NACELLE_CENTRE", False):
@@ -408,11 +517,12 @@ def airframe(shape):
         out["nozzle_R"], out["nozzle_L"] = nz, nz.mirrored()
         out["nozzle_in_R"], out["nozzle_in_L"] = nd, nd.mirrored()
         out["nozzle_core_R"], out["nozzle_core_L"] = nk, nk.mirrored()
-    if getattr(S, "BOOM", None):
-        bm = boom()
+    if bm is not None:
         out["boom_R"], out["boom_L"] = bm, bm.mirrored()
     if getattr(S, "VENTRAL", None):
-        vt = ventral()
+        V = S.VENTRAL
+        down = np.array([math.sin(math.radians(V["cant"])), 0.0, -math.cos(math.radians(V["cant"]))])
+        vt = with_skirt(ventral(), -down, tri, reach=0.8)
         out["ventral_R"], out["ventral_L"] = vt, vt.mirrored()
     if getattr(S, "TIP_POD", None):
         tp = tip_pod()
