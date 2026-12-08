@@ -320,6 +320,27 @@
   .cr-chip span { display: inline-block; border: 1px solid var(--panel-edge); border-radius: 4px; padding: 6px 12px; cursor: pointer; font-size: 14px; color: var(--muted); }
   .cr-chip span small { color: inherit; opacity: .75; }
   .cr-chip input:checked + span { border-color: var(--caution); color: #fff; background: rgba(255,200,64,.12); }
+  /* the quick start screen (friends mode): two big buttons, the jet, four keys, the easy controls switch */
+  #quick .card { width: min(620px, 100%); gap: 18px; }
+  #quick h1 { font-size: clamp(42px, 9vw, 68px); }
+  .qlead { font-size: 16px; color: var(--text); }
+  .qbig { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .qbig { grid-template-columns: 1fr; } }
+  button.qhuge { font-size: 22px; padding: 20px 14px; line-height: 1.1; }
+  button.qhuge small { display: block; margin-top: 6px; font: 500 12px var(--body); letter-spacing: 0; text-transform: none; opacity: .85; }
+  button.qfriends { border-color: var(--hud); color: var(--hud); background: rgba(107,255,133,.08); }
+  .qchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .qchips button { font-size: 13px; padding: 7px 11px; }
+  .qchips button.on { background: var(--panel-edge); border-color: var(--caution); color: var(--caution); }
+  .qkeys { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .qkeys div { border: 1px solid var(--panel-edge); border-radius: 5px; padding: 8px 10px; display: grid; gap: 3px; }
+  .qkeys kbd { font: 600 13px var(--mono); color: var(--caution); }
+  .qkeys span { font-size: 13px; color: var(--muted); }
+  .qassist { display: flex; gap: 8px; align-items: baseline; font-size: 15px; cursor: pointer; }
+  .qassist input, .qfoot input { accent-color: var(--hud); }
+  .qfoot { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--muted); }
+  #nd-startwrap { display: grid; gap: 8px; }
+  #nd-startwrap .buttons button { flex: 1 1 200px; }
 </style>
 <style>[hidden]{display:none!important} body{margin:0}</style>
 </head>
@@ -344,7 +365,7 @@
     <div class="eyebrow">Plus kiadás · F-16C · F/A-18E · F-15EX · F-22A · AIM-9M · AIM-120A</div>
     <h1>Dogfight <span id="brand">Viper</span></h1>
     <p>Külső nézetben a gép orra arra áll, ahová az egérrel célzol; kabinnézetben (V) az egér a botkormány, a kijelzőkön radar, térkép, fegyverzet és hajtómű adatok. Az ellenség a térkép túloldalán, a harci zónában vár, a bázis körül nem támad. Arkád módban a rakéták maguktól újratöltődnek, realisztikusban csak a bázison leszállva.</p>
-    <div class="buttons"><button type="button" class="shopbtn" id="open-hangar">🛒 Hangár / Shop</button><span class="hint" id="menu-credits" style="align-self:center"></span></div>
+    <div class="buttons"><button type="button" class="small" id="to-quick">◀ Egyszerű kezdés</button><button type="button" class="shopbtn" id="open-hangar">🛒 Hangár / Shop</button><span class="hint" id="menu-credits" style="align-self:center"></span></div>
     <div class="tut-cta">
       <button id="open-career" style="border-color:var(--caution);color:var(--caution)">🎖 Karrier</button>
       <span>Toborzóiroda → centrifuga → rádióórák → hátsó ülés → T-6 → T-38 / T-45 → vadászgép → szárnyak → légtérrendészet → 3. világháború. Mentés automatikus.</span>
@@ -419,6 +440,11 @@
           <input type="radio" name="diff" id="d-ace" value="ace"><label for="d-ace">Ász</label>
         </div>
         <span class="hint" id="diff-hint"></span>
+      </div>
+      <div class="row">
+        <span class="label">Segítség</span>
+        <label class="qassist"><input type="checkbox" id="assist"> Könnyű irányítás</label>
+        <span class="hint">kezdőknek: a gép nem csapódik a földbe, a gázt és a lockot magától intézi, lelövés után magától újraéledsz</span>
       </div>
       <div class="row">
         <span class="label">Kísérő</span>
@@ -578,6 +604,27 @@
     <div class="hint" id="mp-attr"></div>
   </div>
 </div>
+<div id="quick" class="screen dim" hidden>
+  <div class="card">
+    <div class="eyebrow">Légiharc a böngészőben · ingyen · telepítés nélkül</div>
+    <h1>Dogfight <span>Plus</span></h1>
+    <p class="qlead">Két perc alatt beletanulsz: arra fordul a gép, amerre az egérrel nézel, és kattintással lősz. Hívd a haverokat, és repüljetek együtt vagy egymás ellen!</p>
+    <div class="qbig">
+      <button type="button" class="primary qhuge" id="q-play">▶ Azonnal harc<small>pár másodperc, és jönnek az ellenfelek</small></button>
+      <button type="button" class="qhuge qfriends" id="q-friends">👥 Haverokkal<small>szoba nyitása, link küldése, közös csata</small></button>
+    </div>
+    <div class="row"><span class="label">A géped</span><div id="q-planes" class="qchips"></div></div>
+    <div class="qkeys" id="q-keys">
+      <div><kbd>Egér</kbd><span>arra fordul a gép</span></div>
+      <div><kbd>Bal klikk</kbd><span>gépágyú</span></div>
+      <div><kbd>Szóköz</kbd><span>rakéta (ha zöld a jel)</span></div>
+      <div><kbd>X</kbd><span>flare, ha rakéta jön rád</span></div>
+    </div>
+    <label class="qassist"><input type="checkbox" id="q-assist"> Könnyű irányítás <span class="hint">– nem csapódsz a földbe, a gáz és a célzás magától megy</span></label>
+    <div class="qfoot"><button type="button" class="small" id="q-menu">⚙ Teljes menü</button><span>karrier, mind a 17 gép, hangár, versenyek, világtérkép</span>
+      <label><input type="checkbox" id="q-skip"> legközelebb rögtön a teljes menü</label></div>
+  </div>
+</div>
 <div id="netdlg" class="screen dim" hidden>
   <div class="card">
     <div class="eyebrow">Barátokkal · online · max 8 pilóta</div>
@@ -589,6 +636,10 @@
       <input id="nd-link" readonly>
       <div class="buttons"><button type="button" class="primary" id="nd-share">📋 Meghívó másolása</button></div>
       <div id="nd-members"></div>
+      <div id="nd-startwrap" hidden>
+        <div class="hint">Ha bent vannak a haverok, indítsd (mindenki egyszerre kerül a levegőbe):</div>
+        <div class="buttons"><button type="button" class="primary" id="nd-coop">▶ Együtt az ellenség ellen</button><button type="button" id="nd-pvp">⚔ Egymás ellen (két csapat)</button></div>
+      </div>
     </div>
     <div id="nd-joinwrap" hidden>
       <input id="nd-room" maxlength="300" placeholder="pl. K7QXM" autocomplete="off" spellcheck="false">

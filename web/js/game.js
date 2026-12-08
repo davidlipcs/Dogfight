@@ -534,6 +534,10 @@ class Game {
     } else if (free) {
       // free flight (together with a friend): over the base, heading north
       pos = V(field.x, field.y + 2500, 0); pos.z = Math.max(1800, this.terrain.height(pos.x, pos.y) + 900); speed = 230;
+    } else if (air && this.opts.quick && sc === 'waves') {
+      // quick play (friends mode): inside the combat zone, heading north - the enemies come a few km ahead
+      pos = V(ZONE.x + this.rnd.uniform(-2500, 2500), ZONE.y - ZONE.r * 0.5, 4200);
+      pos.z = Math.max(pos.z, this.terrain.height(pos.x, pos.y) + 1500); speed = 250;
     } else if (air) {
       // between the base and the combat zone, heading for the zone
       const k = 0.45;
@@ -574,6 +578,14 @@ class Game {
     if (this.wingman && this.wingman.alive) this.wingman.pilot.lead = ac;
     else if (air && this.wantWingman()) this.spawnWingman();
     if (this.scenario === 'survival' && this.state.wave === 0) this.state.waveTimer = air ? 12 : FIRST_WAVE_DELAY;
+    if (this.opts.quick && this.scenario === 'waves' && this.state.wave === 0 && !this.state.waveActive) this.state.waveTimer = Math.min(this.state.waveTimer, 4);
+    this.autoRespawn = 0; this.assistState = null;
+    if (this.opts.quick && !this.firstTips) {               // the four keys once, for a friend who never played
+      this.firstTips = true;
+      const t = this.touchOn() ? 'Bal kar: kormány  ·  ÁGYÚ  ·  RAKÉTA (ha zöld a jel)  ·  FLARE, ha rakéta jön'
+        : 'Egér: arra fordul a gép  ·  Bal klikk: ágyú  ·  Szóköz: rakéta (ha zöld a jel)  ·  X: flare, ha rakéta jön';
+      this.hud.message(t, 'good', 9, 'tips');
+    }
   }
   wantWingman() { return !!this.opts.wingman && !this.opts.tutorial && this.scenario !== 'duel' && this.scenario !== 'race' && this.scenario !== 'canyon' && this.scenario !== 'tube' && this.scenario !== 'free' && this.scenario !== 'pvp' && !this.opts.benchmark && !this.net.active; }
   // ---------------------------------------------------------------- playing together (net.js, session.js)
@@ -652,12 +664,15 @@ class Game {
   // n enemies in a line across the combat zone (back: metres further away, for reinforcements)
   spawnEnemies(n, back) {
     const st = this.state, p = this.player, r = this.rnd;
-    const from = norm(V(ZONE.x - p.pos.x, ZONE.y - p.pos.y, 0), V(0, 1, 0));
-    const center = add(V(ZONE.x, ZONE.y, 0), mul(from, ZONE.r * 0.35 + back));
+    const quick = this.opts.quick && p && p.alive;
+    const from = quick ? norm(V(p.forward.x, p.forward.y, 0), V(0, 1, 0)) : norm(V(ZONE.x - p.pos.x, ZONE.y - p.pos.y, 0), V(0, 1, 0));
+    const center = quick ? add(V(p.pos.x, p.pos.y, 0), mul(from, 6500 + back * 0.3)) : add(V(ZONE.x, ZONE.y, 0), mul(from, ZONE.r * 0.35 + back));
+    if (quick) { center.x = clamp(center.x, -36000, 36000); center.y = clamp(center.y, -36000, 36000); }
     const side = V(from.y, -from.x, 0), area = { ...this.nav.zone, safe: this.nav.base };
     for (let i = 0; i < n; i++) {
-      const pos = add(center, mul(side, (i - (n - 1) / 2) * 3500 + r.uniform(-800, 800)));
-      pos.z = Math.max(r.uniform(3000, 7500), this.terrain.height(pos.x, pos.y) + 1500);
+      const pos = add(center, mul(side, (i - (n - 1) / 2) * (quick ? 1600 : 3500) + r.uniform(-800, 800)));
+      if (quick) pos.z = clamp(p.pos.z + r.uniform(-600, 600), this.terrain.height(pos.x, pos.y) + 1200, 8000);
+      if (!quick) pos.z = Math.max(r.uniform(3000, 7500), this.terrain.height(pos.x, pos.y) + 1500);
       const heading = Math.atan2(-from.x, -from.y) / DEG + r.uniform(-20, 20);
       const type = this.enemyType(r);
       const spec = BANDITS[type];
@@ -831,6 +846,7 @@ class Game {
     p.trigger = inp.mouse[0] || (pad && pad.held(PAD.RB)) || (tc && tc.hold.gun);
     p.cmHold = inp.key('x') || (pad && pad.held(PAD.LB)) || (tc && tc.hold.flare);
     if (!pad || !pad.held(PAD.L3)) cam.setFreeLook(inp.key('c') || inp.mouse[2]);
+    if (this.opts.assist) this.assistStep(dt);
     if (pad) {
       if (pad.pressed(PAD.A)) this.onKey('Space');
       if (pad.pressed(PAD.X)) this.onKey('t');
@@ -841,6 +857,46 @@ class Game {
       if (pad.pressed(PAD.RIGHT)) this.cam.zoom = (this.cam.zoom + 1) % 3;
       if (pad.pressed(PAD.R3)) this.onKey('m');
     }
+  }
+
+  // Easy controls (friends mode, "Könnyű irányítás"): keeps a beginner in the fight.  The jet pulls up before the
+  // ground (looking 6 s ahead along the flight path), the throttle stays at full power (afterburner when slow, the
+  // keys take over for 8 s whenever used), the tank never runs dry, the radar locks the enemy nearest to the aim
+  // and the missile that fits the range is picked (the heat seeker inside 3.5 km, the radar missile beyond).
+  assistStep(dt) {
+    const p = this.player, c = p.controls, tr = this.terrain;
+    if (!p.alive || p.onGround || p.ejected || this.tutorial) return;
+    const a = this.assistState || (this.assistState = { lockT: 0, pull: false });
+    const v = p.vel;
+    let danger = p.pos.z - tr.height(p.pos.x, p.pos.y) < 110 && v.z < 0;
+    for (let t = 0.5; t <= 6 && !danger; t += 0.5) {
+      const x = p.pos.x + v.x * t, y = p.pos.y + v.y * t, z = p.pos.z + v.z * t;
+      if (z - tr.height(x, y) < 60 + 12 * t) danger = true;
+    }
+    if (danger) {
+      const f = p.forward, h = norm(V(f.x, f.y, 0), norm(V(v.x, v.y, 0), V(0, 1, 0)));
+      const aim = norm(V(h.x, h.y, 0.6));
+      this.pilot.aim = aim; this.pilot.pitch = null; this.pilot.roll = null; this.pilot.yaw = null;
+      this.cam.aim = qlook(aim);
+      if (!a.pull) this.hud.message('FEL! – a gép kihúzott a föld elől', 'warn', 1.8, 'assist');
+      a.pull = true;
+    } else a.pull = false;
+    const inp = this.input;
+    if (performance.now() - (this.thrPress || 0) > 8000 && !inp.key('shift') && !inp.key('z') && !inp.key('control')) {
+      c.throttle = p.fm.ias < 150 && !p.spec.noAB ? MAX_AB : 1;
+    }
+    if (p.fm.fuel < p.spec.internalFuel * 0.3) p.fm.fuel = p.spec.internalFuel;
+    a.lockT -= dt;
+    if (a.lockT > 0) return;
+    a.lockT = 0.4;
+    const r = p.radar;
+    if (r && !r.locked && !r.pending) r.quickLock(this.world, this.pilot.aim, 40);
+    const t = r && (r.locked || r.pending);
+    if (!t) return;
+    const d = len(sub(t.pos, p.pos)), keys = p.weaponKeys().filter((k) => p.missileCount(k) > 0);
+    const ir = keys.find((k) => p.missileSpec(k).guidance === IR), rad = keys.find((k) => p.missileSpec(k).guidance !== IR);
+    const want = d < 3500 ? ir || rad : d > 4200 ? rad || ir : null;
+    if (want && p.selected !== want) p.select(want);
   }
 
   // Mouse joystick for the cockpit.  The stick stays exactly where you put it - nothing pulls it back to the
@@ -998,6 +1054,10 @@ class Game {
       for (const { missile } of this.player.rwr.incoming) this.threats.add(missile);
       if (this.tutorial) this.tutorial.update(dt);
       this.gameFlow(dt);
+      if (this.autoRespawn > 0 && !st.paused) {
+        this.autoRespawn -= dt;
+        if (this.autoRespawn <= 0 && this.player && (!this.player.alive || this.player.ejected)) this.respawn();
+      }
     } else this.input.takeDelta();
     for (const [kind, d] of this.world.drainEvents()) {
       this.view.handleEvent(kind, d);
@@ -1059,6 +1119,11 @@ class Game {
       st.subBanner = this.tutorial ? 'Pár másodperc, és újra a levegőben vagy – a lecke elölről indul'
         : `${again}  ·  Esc: menü (főmenü, új játék)`;
       if (scen === 'duel' && !this.tutorial) { st.duelLosses++; st.duelStreak = 0; st.subBanner = `Párbaj elvesztve  ·  ${again} (új kör)`; }
+      else if (this.opts.assist && !this.tutorial && scen !== 'survival') {     // easy controls: back up by itself
+        this.autoRespawn = 3.5;
+        st.subBanner = 'Pár másodperc, és újra a levegőben vagy  ·  Esc: menü';
+      }
+      this.multi = 0;
       if (scen === 'survival') {
         const rec = st.score > (this.career.data.bestScore || 0);
         this.career.best('bestScore', st.score); this.career.best('bestSurvival', st.wave); this.career.save();
@@ -1074,6 +1139,13 @@ class Game {
       const pts = killPoints(d.weapon, this.opts.difficulty, st.streak);
       this.addScore(pts);
       this.hud.popup(`+${pts} ${weaponLabel(d.weapon)}${st.streak > 1 ? ` ×${st.streak}` : ''}`);
+      // the big splash in the middle: kills within 10 s of each other count up (double, triple, unstoppable)
+      const now = performance.now() / 1000;
+      this.multi = now - (this.lastKillT ?? -99) < 10 ? (this.multi || 0) + 1 : 1;
+      this.lastKillT = now;
+      const big = this.multi >= 4 ? 'MEGÁLLÍTHATATLAN!' : this.multi === 3 ? 'TRIPLA LELÖVÉS!' : this.multi === 2 ? 'DUPLA LELÖVÉS!'
+        : st.streak === 5 ? 'ÁSZ VAGY!' : 'LELŐVE!';
+      this.hud.splash(big, `${d.victim.spec.short || d.victim.name} · ${weaponLabel(d.weapon)}${st.streak > 1 ? ` · ${st.streak} sorozat` : ''}`, this.multi);
       const c = this.career.data;
       c.kills++;
       if (d.weapon === 'crash') c.crashKills++; else if (d.weapon === 'AIM-9M') c.irKills++; else if (d.weapon === 'AIM-120A') c.arhKills++; else c.gunKills++;
@@ -1572,6 +1644,7 @@ async function boot() {
   for (const name of ['plane', 'mode', 'diff', 'scen', 'wing']) if (menuSaved[name] !== undefined) setPick(name, menuSaved[name]);
   if (!document.querySelector('input[name=plane]:checked')) $('p-f16').checked = true;
   if (menuSaved.enemies) $('enemies').value = menuSaved.enemies;
+  $('assist').checked = menuSaved.assist ?? !menuSaved.plane;
   // the place (world map): saved with the menu, built when a match starts there
   let place = menuSaved.place || PLACES[0];
   const showPlace = () => { $('place-name').textContent = place.name; };
@@ -1584,6 +1657,8 @@ async function boot() {
     for (const name of ['plane', 'mode', 'diff', 'scen', 'wing']) m[name] = pick(name);
     m.foes = foes();
     m.enemies = $('enemies').value;
+    m.assist = $('assist').checked;
+    m.full = menuSaved.full;
     menuSaved = m;
     try { localStorage.setItem(MENU_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ }
   };
@@ -1591,7 +1666,7 @@ async function boot() {
     survival: 'egy életed van, a hullámok gyorsan jönnek - meddig bírod?' };
   const DIFF_HINT = { easy: 'pont ×0,6', normal: 'pont ×1', hard: 'pont ×1,5', ace: 'teljes erejű ellenfél · pont ×2' };
   const showHints = () => { $('scen-hint').textContent = SCEN_HINT[pick('scen')]; $('diff-hint').textContent = DIFF_HINT[pick('diff')]; };
-  for (const el of document.querySelectorAll('input[name=scen], input[name=diff], input[name=foe], input[name=wing], #enemies')) {
+  for (const el of document.querySelectorAll('input[name=scen], input[name=diff], input[name=foe], input[name=wing], #enemies, #assist')) {
     el.addEventListener('change', () => { showHints(); foeHint(); saveMenu(); });
   }
   foeHint();
@@ -1659,7 +1734,7 @@ async function boot() {
     return n || (window.dogfightCareerMode && window.dogfightCareerMode.s && window.dogfightCareerMode.s.callsign) || 'Pilóta';
   };
   const me = () => ({ n: netName(), a: document.querySelector('input[name=plane]:checked').value });
-  const start = (airStart, tutorial = false, benchmark = false) => {
+  const start = (airStart, tutorial = false, benchmark = false, over = null) => {
     const difficulty = document.querySelector('input[name=diff]:checked').value;
     const enemies = Number($('enemies').value);
     const mode = document.querySelector('input[name=mode]:checked').value;
@@ -1669,14 +1744,16 @@ async function boot() {
     const scenario = tutorial ? 'waves' : pick('scen'), wingman = tutorial ? 0 : Number(pick('wing'));
     const opts = benchmark
       ? { airStart: true, difficulty: 'normal', enemies: 4, mode: 'arcade', aircraft, enemyTypes: ['f16', 'fa18', 'su35', 'typhoon'], loadout, tutorial: false, scenario: 'waves', wingman: 0, benchmark: true }
-      : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, loadout, tutorial, scenario, wingman };
+      : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, loadout, tutorial, scenario, wingman,
+        assist: !tutorial && $('assist').checked };
+    if (over && !benchmark && !tutorial) Object.assign(opts, over);
     // the canyon run needs a canyon: the Grand Canyon, unless a world place is chosen
     if (opts.scenario === 'canyon' && placeKey(place) === 'island') { place = PLACES.find((q) => q.id === 'grandcanyon') || place; showPlace(); }
     saveMenu();
-    if (!tutorial && !benchmark && room.open && NET_SCENS.has(scenario)) {
+    if (!tutorial && !benchmark && room.open && NET_SCENS.has(opts.scenario)) {
       room.introduce(me());                                    // the jet may have changed in the menu
       // the whole room flies the same match (a friend who joins later comes straight into it)
-      if (!fromPeer) room.send({ t: 'start', scen: scenario, place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon } });
+      if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon } });
     }
     if (!tutorial && !benchmark) { career.data.matches++; career.save(); }
     $('menu').hidden = true;
@@ -1788,6 +1865,7 @@ async function boot() {
   const dlgShow = () => {
     const open = room.open;
     $('nd-codewrap').hidden = !open;
+    if (!open) $('nd-startwrap').hidden = true;
     $('nd-joinwrap').hidden = open || dlgMode !== 'join';
     $('nd-leave').hidden = !open;
     $('nd-old').hidden = room.role === 'guest' || room.status === 'connecting' || dlgMode === 'join';
@@ -1799,6 +1877,7 @@ async function boot() {
       $('nd-help').textContent = room.role === 'host'
         ? 'Küldd el a kódot vagy a meghívót a barátaidnak (Messenger, Discord…). Aki beírja, belép – akár meccs közben is. Amit a Küldetésnél indítasz, azt az egész szoba együtt repüli.'
         : 'Bent vagy a szobában. Amit bárki elindít (Hullámok = közös harc, Csapatharc, versenyek, közös repülés), azt mindenki együtt repüli.';
+      $('nd-startwrap').hidden = false;
       const list = [...room.members.values()].sort((a, b) => a.sl - b.sl);
       $('nd-members').innerHTML = list.map((m) => `<span class="mem${m.id === room.myId ? ' me' : ''}">${m.id === 'p0' ? '👑 ' : ''}${esc(m.n)}${m.id === room.myId ? ' (te)' : ''} · ${esc(planeName(m.a))} · ${m.tm ? 'B' : 'A'} csapat</span>`).join('')
         + `<span class="hint">${list.length}/${MAX_PLAYERS} pilóta · a Csapatharcban az A és a B csapat harcol egymással</span>`;
@@ -1821,10 +1900,10 @@ async function boot() {
     if (!m || !NET_SCENS.has(m.scen)) return;
     const pl = m.place && typeof m.place === 'object' && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon)
       ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon } : null;
-    nd.open(false);
+    nd.open(false); $('quick').hidden = true;
     setPick('scen', m.scen); place = pl || PLACES[0]; showPlace(); showHints();
     fromPeer = true;
-    try { start(true); } finally { fromPeer = false; }
+    try { start(true, false, false, m.quick ? { quick: true, airStart: true, carrierStart: false } : null); } finally { fromPeer = false; }
   });
   $('nd-name').addEventListener('change', () => {
     const v = $('nd-name').value.trim().slice(0, 16);
@@ -1905,10 +1984,52 @@ async function boot() {
     $('menu').classList.add('lobby');
     $('continue').hidden = true; $('current').hidden = true;
     $('start-ground').classList.add('primary');
-    $('menu').hidden = false;
     if (game) { game.inMenu = true; game.pause(); game.showOverlay(null); }
+    if (homeQuick) { showQuick(); return; }
+    $('quick').hidden = true;
+    $('menu').hidden = false;
     $('start-ground').focus();
   };
+  // ---- the quick start screen (friends mode): two big buttons over the air base, four keys, the jet; the full
+  // menu is one click away (and can be the first screen again: "legközelebb rögtön a teljes menü")
+  let homeQuick = !menuSaved.full;
+  const QUICK_PLANES = ['f16', 'f22', 'f35', 'su57', 'mig29', 'gripen', 'rafale', 'typhoon'];
+  const qPlanes = () => {
+    const cur = pick('plane'), list = QUICK_PLANES.filter((k) => ALL[k]);
+    if (!list.includes(cur)) list.push(cur);
+    $('q-planes').innerHTML = list.map((k) => `<button type="button" data-k="${k}" class="${k === cur ? 'on' : ''}">${ALL[k].short}</button>`).join('');
+  };
+  $('q-planes').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    const el = document.querySelector(`input[name=plane][value="${b.dataset.k}"]`);
+    if (el) { el.checked = true; el.dispatchEvent(new Event('change')); }
+    qPlanes();
+  });
+  if (matchMedia('(pointer: coarse)').matches) {
+    $('q-keys').innerHTML = '<div><kbd>Bal kar</kbd><span>arra fordul a gép</span></div><div><kbd>ÁGYÚ</kbd><span>tartsd nyomva</span></div>'
+      + '<div><kbd>RAKÉTA</kbd><span>ha zöld a jel</span></div><div><kbd>FLARE</kbd><span>ha rakéta jön rád</span></div>';
+  }
+  const showQuick = () => {
+    qPlanes();
+    $('q-assist').checked = $('assist').checked;
+    $('q-skip').checked = !!menuSaved.full;
+    $('menu').hidden = true; $('quick').hidden = false;
+    setTimeout(() => $('q-play').focus(), 30);
+  };
+  $('q-assist').addEventListener('change', () => { $('assist').checked = $('q-assist').checked; saveMenu(); });
+  $('q-skip').addEventListener('change', () => { menuSaved.full = $('q-skip').checked; saveMenu(); });
+  $('q-menu').addEventListener('click', () => { homeQuick = false; $('quick').hidden = true; showLobbyMenu(); });
+  $('to-quick').addEventListener('click', () => { homeQuick = true; showQuick(); });
+  // straight into a fight: in the air, the enemies a few kilometres ahead within seconds, easy pilots, arcade reloads
+  const QUICK = { scenario: 'waves', difficulty: 'easy', mode: 'arcade', enemies: 2, wingman: 0, airStart: true, carrierStart: false, quick: true,
+    enemyTypes: ['su35', 'mig29', 'su57', 'j20', 'f16', 'typhoon'] };
+  $('q-play').addEventListener('click', () => { $('quick').hidden = true; start(true, false, false, QUICK); });
+  $('q-friends').addEventListener('click', () => { $('net-host').click(); });
+  // the room window's own start buttons: everybody in the room goes up together (the first screen of a friend
+  // who came by the invite link has them too)
+  $('nd-coop').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { ...QUICK, enemies: 2 + Math.min(4, room.members.size) }); });
+  $('nd-pvp').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { scenario: 'pvp', airStart: true, carrierStart: false, mode: 'arcade', quick: true }); });
   const goLobby = async () => {
     let game = window.game;
     const opts = lobbyOpts();
@@ -1946,6 +2067,10 @@ async function boot() {
   const menuPad = new Pad();
   const menuPoll = () => {
     requestAnimationFrame(menuPoll);
+    if (!$('quick').hidden && $('netdlg').hidden && menuPad.poll()) {      // the quick screen: A = fight now, X = friends
+      if (menuPad.pressed(PAD.A)) $('q-play').click(); else if (menuPad.pressed(PAD.X)) $('q-friends').click();
+      return;
+    }
     if ($('menu').hidden || !menuPad.poll()) return;
     if (menuPad.pressed(PAD.A)) { if (window.game) window.game.resume(); else start(false); }
     else if (menuPad.pressed(PAD.X)) start(true);

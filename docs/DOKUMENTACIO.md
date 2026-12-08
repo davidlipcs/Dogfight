@@ -84,6 +84,18 @@ felszállás, X = indulás a levegőben, B = új meccs a kifutóról. (Böngész
 
 ## 4. Főmenü és játékmenet
 
+### Kezdőképernyő és haveri mód (`web/index.html` `#quick`, `web/js/game.js`)
+
+Azoknak, akik még sosem repültek ilyet: a játék egy egyszerű kezdőképernyővel indul (a bázis képe előtt), nem a hosszú főmenüvel.
+
+- **▶ Azonnal harc**: a levegőben, a harci zónában indul (`opts.quick`), könnyű ellenfelekkel (Szu-35, MiG-29, Szu-57, J-20, F-16, Typhoon vegyesen), arkád újratöltéssel; az első hullám 4 másodperc múlva jön, 6,5 km-re előtted, egymás mellett (nem a zóna túlsó végén). A későbbi hullámok is a játékos előtt jelennek meg.
+- **👥 Haverokkal**: szobát nyit (ugyanaz, mint a főmenü Barátokkal sora), a meghívót egy gombbal ki lehet másolni. A szobaablakban két indítógomb van: **▶ Együtt az ellenség ellen** (közös hullámok, a szoba létszámával több ellenfél) és **⚔ Egymás ellen** (csapatharc). Aki a meghívó linkkel jön, egyből a szobában van, és ugyanezeket a gombokat látja. Az indítás `quick` jelzője a szobán át a többiekhez is eljut, így mindenki a zónában, egymás közelében indul.
+- **A géped**: 8 gyakori gép egy kattintással (F-16C, F-22A, F-35A, Szu-57, MiG-29, Gripen, Rafale, Typhoon); a többi a teljes menüben.
+- **Négy gomb**: egér, bal klikk, szóköz, X (érintőképernyőn a kar és a képernyő gombjai). Az első harc elején ugyanez 9 másodpercig a HUD-on is látszik.
+- **Könnyű irányítás** (`opts.assist`, a teljes menüben „Segítség” sor; új játékosnál alapból be, akinek már van mentett menüje, annál ki): `Game.assistStep` minden képkockában 6 másodpercre előre nézi a repülési pályát, és ha a gép a földbe menne (vagy 110 m alatt süllyed), felfelé fordítja a célzókört és kihúz („FEL!”); teljes gázt tart (lassan utánégetőt), 8 másodpercre átadja, ha a játékos a gázt nyomja; az üzemanyag nem fogy el; 0,4 másodpercenként a célzókörhöz legközelebbi ellenséget lockolja (40°-on belül), és a távolsághoz illő rakétát választja (3,5 km-en belül a hőkövetőt, 4,2 km-en túl a radarost); lelövés után 3,5 másodperc múlva magától újraéledsz.
+- **Lelövés**: nagy felirat a kép felső közepén (LELŐVE!, 10 másodpercen belüli újabb lelövésnél DUPLA / TRIPLA LELÖVÉS!, utána MEGÁLLÍTHATATLAN!, ötös sorozatnál ÁSZ VAGY!), alatta a lelőtt gép, a fegyver és a sorozat (`HUD.splash`).
+- **⚙ Teljes menü**: a régi főmenü (karrier, mind a 17 gép, hangár, versenyek, világtérkép); onnan a **◀ Egyszerű kezdés** gomb visz vissza. „Legközelebb rögtön a teljes menü” bepipálva a játék a teljes menüvel indul (`menuSaved.full`). Esc → Főmenü abba a képernyőbe tér vissza, amelyiket utoljára használtad.
+
 ### Főmenü (böngésző)
 
 | Beállítás | Lehetőségek |
@@ -655,6 +667,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 32 | Írd le minden gép gyengéjét kinézetben, majd javítsd ki mindet, egyiket a másik után | 12 javítás mind a 17 gépen: átlátszó beömlők és fúvócsövek lezárva; T-6A farokkód hibája; MiG-31 hátsó kabin navigátorral és lapos farokrész; szirmos fúvócsövek (F-35 fűrészfogas, F-15 ACTIVE vektorált); nemzetenként saját rakéták (10 új modell, pl. MiG-29: R-73 / R-27R, Gripen: AIM-9M / AIM-120 a magyar gépeken); saját kabin gépenként (`COCKPIT_STYLES`) és saját kijelzőoldalak (`LAYOUTS`); domború panelvonalak (normáltérkép); a szürkék nem fakulnak ki; második pilóta a kétüléseseken; gépenkénti utánégető-láng gyémántokkal; méretek: F/A-18E 18,30 m, J-20 20,4 m, Typhoon fesztáv 10,95 m, T-38 magasság, kabinüveg-árnyalatok, sötétebb F-35 | – |
 | 33 | A gépek hátsó része a levegőben lóg: nincs jól hozzákötve | a vezérsíkok töve sok gépen a törzs fölött lebegett (F-22 függőleges vezérsík 0,7 m-rel, vízszintes 0,2–1,6 m-re a törzstől, F-35 és Szu-57 hasonlóan, a többinél kisebb rések a farok felé); `jk_mesh.root_skirt` minden gépen a törzsbe nyújtja a függőleges és vízszintes vezérsíkok, oldalkormányok és hasúszók tövét; mind a 17 gép újraépítve, közelről ellenőrizve | – |
 | 34 | Az F-22-n és még pár gépen a szárny belelóg a hajtóműbe | az előző javítás (33) a vezérsíkok tövét a törzsbe nyújtotta, de a toldás néhol a fúvócsövön is átment: az F-22 első változatán a vízszintes vezérsík töve keresztben a fúvócsövek fölött, az F-16, F/A-18E, Szu-57 és T-38 vízszintes, az F-16 és F/A-18E függőleges vezérsíkjáé a fúvócső elejébe, a Szu-35-é teljes kitérésnél; `root_skirt` most a fúvócső előtt megáll, és a mozgó felületeket minden kitérésnél is ellenőrzi; mind a 17 gép újraépítve, egyik felület sem vág bele a fúvócsőbe (nyugalomban és kitérítve sem), a farok továbbra is a törzshöz ér | – |
+| 35 | Csináld meg úgy, hogy a haverjaim, akik nem biztos, hogy szeretnék ezt a játékot, is nagyon szeressék | új kezdőképernyő két nagy gombbal (Azonnal harc, Haverokkal), 8 gép egy kattintással, négy gomb leírása; könnyű irányítás (földvédelem, automatikus gáz, lock és rakétaválasztás, nem fogy az üzemanyag, magától újraéledés); gyors harc a zónában, az ellenfelek 4 másodperc múlva 6,5 km-re; a szobaablakban indítógombok (együtt / egymás ellen); nagy lelövés-felirat sorozattal. Tesztelve: kezdőként 25 másodpercig a föld felé tartott orral is 183 m felett maradt (könnyű irányítás nélkül becsapódott), automatikus lock és AIM-9 választás 3 km-en, két böngészővel a meghívó link és a közös indítás (helyi szobaszerverrel) | – |
 
 ---
 

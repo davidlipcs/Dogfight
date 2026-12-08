@@ -17,6 +17,8 @@ export class HUD {
   // score popup under the centre ("+150 ÁGYÚ"), rises and fades
   popup(text, color = GREEN) { this.popups.push({ text, color, t: 1.8 }); this.popups = this.popups.slice(-4); }
   showMedal(a) { this.medal = { a, t: 4.5 }; }
+  // a kill: big text in the upper middle that pops in and fades (n: how many in a row, the colour warms up)
+  splash(text, sub, n = 1) { this.big = { text, sub, n, t: 0 }; }
   message(text, level = 'info', duration = 2.5, key = null) {
     key = key || text;
     const m = this.messages.find((x) => x.key === key);
@@ -159,11 +161,35 @@ export class HUD {
       this.g.globalAlpha = 1;
       y += 30 * u;
     }
+    // top-centre stack: camera label (70) → kill splash → medal banner, each pushed below the one above
+    const label = camCtl && camCtl.followLabel;
+    let stackTop = label ? 88 * u : 40 * u;
+    if (this.big) {
+      const b = this.big, g = this.g;
+      b.t += this.dt || 1 / 60;
+      if (b.t > 2.4) this.big = null;
+      else {
+        const pop = 1 + 0.7 * Math.max(0, 1 - b.t / 0.16), fade = Math.min(1, (2.4 - b.t) / 0.5);
+        const col = b.n >= 3 ? '#ff6a3d' : b.n === 2 ? AMBER : GREEN;
+        g.save();
+        g.globalAlpha = fade;
+        const by = stackTop + 24 * u;      // the top band: clear of the warnings (220 over the middle) and the messages
+        stackTop = by + 50 * u;
+        g.translate(this.w / 2, by);
+        g.scale(pop, pop);
+        g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = 10 * u;
+        this.text(b.text, 0, 0, col, 40 * u + 8, 'center', 'Oswald, Impact, sans-serif');
+        g.restore();
+        g.save(); g.globalAlpha = fade; g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = 6 * u;
+        if (b.sub) this.text(b.sub, this.w / 2, by + 34 * u, WHITE, 13 * u + 3, 'center');
+        g.restore();
+      }
+    }
     if (this.medal) {
       const m = this.medal; m.t -= this.dt || 1 / 60;
       if (m.t <= 0) this.medal = null;
       else {
-        const k = Math.min(1, m.t / 0.6), g = this.g, bw = 360 * u, bh = 64 * u, x = this.w / 2 - bw / 2, top = 120 * u;
+        const k = Math.min(1, m.t / 0.6), g = this.g, bw = 360 * u, bh = 64 * u, x = this.w / 2 - bw / 2, top = Math.max(120 * u, stackTop);
         g.globalAlpha = k;
         g.fillStyle = 'rgba(20,27,34,0.88)'; g.fillRect(x, top, bw, bh);
         g.strokeStyle = AMBER; g.lineWidth = 2; g.strokeRect(x, top, bw, bh);
@@ -174,7 +200,7 @@ export class HUD {
       }
     }
     if (game.meatball) this.meatballBox(game.meatball);
-    if (camCtl && camCtl.followLabel) this.text(camCtl.followLabel, this.w / 2, 70 * u, CYAN, 15 * u + 3, 'center', 'Oswald, Impact, sans-serif');
+    if (label) this.text(label, this.w / 2, 70 * u, CYAN, 15 * u + 3, 'center', 'Oswald, Impact, sans-serif');
   }
 
   flightSymbols(ac, cam, camCtl) {

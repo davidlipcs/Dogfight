@@ -14,6 +14,14 @@
 > A kódja a [`web/`](web/) mappában van (Three.js), ugyanaz a repülésmodell, radar, rakéták és AI,
 > JavaScriptre átírva; a gépet és a terepet a `tools/export_web_assets.py` exportálja a Python változatból.
 
+## Haveri mód – ha még sosem repültél ilyet
+
+- **Egyszerű kezdőképernyő:** két nagy gomb. **▶ Azonnal harc**: pár másodperc, és a levegőben vagy, az ellenfelek 6–7 km-re előtted jönnek. **👥 Haverokkal**: szobát nyitsz, a meghívót egy gombbal kimásolod, és Messengeren elküldöd. Aki rákattint, egyből bent van. Utána egy gomb: **együtt az ellenség ellen** vagy **egymás ellen**.
+- **Négy gomb elég:** egér = arra fordul a gép, bal klikk = ágyú, szóköz = rakéta, X = flare. Telefonon a képernyő gombjai.
+- **Könnyű irányítás** (kezdőknek, kikapcsolható): a gép nem csapódik a földbe (magától kihúz), a gázt és a célpont lockolását magától intézi, a távolsághoz illő rakétát választja, nem fogy el az üzemanyag, és lelövés után pár másodperc múlva magától újra a levegőben vagy.
+- **Látványos lelövés:** nagy LELŐVE! felirat, gyors egymásutánban DUPLA, TRIPLA LELÖVÉS!, MEGÁLLÍTHATATLAN!
+- A régi, részletes menü a **⚙ Teljes menü** gombbal érhető el (karrier, 17 gép, hangár, versenyek, világtérkép).
+
 | Fegyver | Típus | Mit tud |
 |---|---|---|
 | **M61A1 / M61A2 Vulcan** 20 mm | gépágyú | 6000 lövés/perc, 511 (F-16) / 412 (Hornet) lőszer, nyomjelzők, előretartás-jelző radar lockkal |
