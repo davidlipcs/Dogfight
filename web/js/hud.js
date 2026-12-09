@@ -12,7 +12,7 @@ export class HUD {
   constructor(canvas) {
     this.canvas = canvas; this.g = canvas.getContext('2d');
     this.messages = []; this.killfeed = []; this.markers = true; this.hitmarker = 0; this.time = 0; this.dlz = null; this.dlzTimer = 0;
-    this.popups = []; this.damage = 0; this.medal = null;
+    this.popups = []; this.damage = 0; this.flash = 0; this.medal = null;
   }
   // score popup under the centre ("+150 ÁGYÚ"), rises and fades
   popup(text, color = GREEN) { this.popups.push({ text, color, t: 1.8 }); this.popups = this.popups.slice(-4); }
@@ -81,6 +81,7 @@ export class HUD {
     this.popups = this.popups.filter((m) => m.t > 0);
     this.gEffects(player, dt);
     this.damageFlash(dt);
+    this.blastFlash(dt);
     if (game.walking) {                                   // on foot: no flight symbols, just the messages
       let my = this.h / 2 - 130 * this.u;
       for (const m of this.messages) { this.text(m.text, this.w / 2, my, m.color, 16 * this.u + 3, 'center'); my += 22 * this.u + 4; }
@@ -137,6 +138,16 @@ export class HUD {
     grd.addColorStop(0, 'rgba(255,30,20,0)'); grd.addColorStop(1, `rgba(255,30,20,${this.damage * 0.75})`);
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
     this.damage = Math.max(0, this.damage - dt * 1.4);
+  }
+  // a blast in view: a short warm glare over the screen, brightest in the middle
+  blast(k) { this.flash = Math.max(this.flash, k); }
+  blastFlash(dt) {
+    if (this.flash <= 0.01) { this.flash = 0; return; }
+    const g = this.g, w = this.w, h = this.h, R = Math.hypot(w, h) / 2;
+    const grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, R);
+    grd.addColorStop(0, `rgba(255,236,200,${this.flash})`); grd.addColorStop(1, `rgba(255,190,120,${this.flash * 0.35})`);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = grd; g.fillRect(0, 0, w, h); g.restore();
+    this.flash = Math.max(0, this.flash - dt * 2.6);
   }
   // added layer: score, game mode line, popups, medal banner, camera label
   extras(game, camCtl) {

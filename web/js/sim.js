@@ -244,7 +244,7 @@ export class Aircraft {
       this.kill(world, recent, 'crash');
     }
     this.crashed = true; this.fm.vel = V();
-    world.emit('explosion', { pos: copy(this.pos), size: 2.5, ground: true });
+    world.emit('explosion', { pos: copy(this.pos), size: 2.5, ground: true, kind: 'crash' });
   }
 }
 
@@ -301,7 +301,7 @@ export class World {
       this.emit('hit', { target: ac, pos: copy(ac.pos), shooter: m.shooter, missile: m });
       ac.takeDamage(dmg, m.shooter, sp.name, this);
     }
-    this.emit('explosion', { pos: copy(pos), size: (selfDestruct ? 0.8 : (sp.damage >= 150 ? 1.6 : 1.2)) * (k > 1 ? 1.5 : 1), ground });
+    this.emit('explosion', { pos: copy(pos), size: (selfDestruct ? 0.8 : (sp.damage >= 150 ? 1.6 : 1.2)) * (k > 1 ? 1.5 : 1), ground, kind: 'warhead' });
     this.emit('missile_end', { missile: m });
   }
 }

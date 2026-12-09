@@ -469,6 +469,12 @@ Az F-16 képernyői a régi modell négy képernyő-négyszögére kerülnek (0�
   kétüléseseken (F-15EX, F-15 ACTIVE, MiG-31, T-38, T-45, T-6) a hátsó ülésen is; 900 m-en túl nem rajzolódik.
 * A reptéren 2 F-16 és 2 Super Hornet parkol.
 * 102 × 102 km-es sziget LOD-terepen, légibázis, felhők, tenger, füst, robbanás, flare, nyomjelzők.
+* **Effektek** (`web/js/fx.js`, `web/js/wreck.js`):
+  * **Részecskék:** kamera felé forduló négyszögek egy kódból rajzolt textúra-atlasszal: gomolygó füst, lángok, izzás, csillag-villanás, foszlány. Három réteg van: a füst normál keveréssel és köddel; a tűzgömb lángjai szintén normál keveréssel (így sűrűn sem égnek ki fehérre, sárga-narancs maradnak); a villanás és az izzás összeadó keveréssel. A tűz és a villanás eltűnik, mielőtt kitöltené a képet, a füst pedig elvékonyodik, ha a kamera benne van. **Nincs teljes képernyős villanás és nincs lökéshullám-gyűrű.**
+  * **Csíkok:** a nyomjelzők vastag, fényes csíkok (mindig legalább 2 képpont szélesek), a robbanás izzó szilánkjai repülnek, esnek és kihűlnek, a rakéta hajtóművének lángcsíkja és füstje folyamatos.
+  * **Robbanás:** fény a környéken, tűzgömb (fehér-sárga → narancs → sötétvörös), amiből sötét füstfelhő lesz, megmaradó füst, izzó szilánkok, égő darabok füstcsíkkal, földön por és égő roncs, tengeren vízoszlop.
+  * **Lelövés:** a gép 7–9 nagy darabra esik szét a saját modelljéből: orr a kabinnal, két szárny, két vízszintes vezérsík, függőleges vezérsík(ok), hajtóműrész, és a törzs zuhan tovább. Minden darab a saját pályáján pörög és ég, folyamatos füstcsíkot húz, a szárnyakban az üzemanyag külön felrobban, a földön a darabok becsapódnak. Mellette sok apró égő szilánk. A pilóta mindig katapultál (kétüléseseken mindkettő, a hátsó egy kicsit később), ejtőernyővel ér földet (a személyszállítóban nincs katapultülés). Mind a 18 géptípuson ellenőrizve.
+  * **Gépágyú-találat:** kis villanás, füstpamacs, a gépről kis lemezdarabok szakadnak le és lebegnek el, és fémes csattanás hallatszik.
 * Minden shader az első képkockán lefordul (nincs akadás).
 * Hangok kódból generálva (WebAudio): hajtómű, utánégető, ágyú, growl, lock-hang, RWR, MAWS, robbanás.
 
@@ -574,6 +580,8 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/sim.js` | `Aircraft` (fegyverzet, kiszolgálás, szenzorok), `World` (fix lépésköz, események) |
 | `js/ai.js` | instruktor, játékos pilóta, AI pilóta harci zónával |
 | `js/render.js` | modellek (`Models.typeInfo`: gépenkénti pontok és effektek), kormányfelületek, terep, reptér, effektek, kabin-menet |
+| `js/fx.js` | effektmotor: textúra-atlasz, részecskék (`Billboards`), fénycsíkok (`Streaks`), szilánkok (`Debris`), fényvillanások; a robbanás, a találat és a becsapódás receptje |
+| `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
 | `js/mfd.js` | élő kabinkijelzők |
 | `js/hud.js` | HUD, radar, RWR, G-hatások, zóna- és bázisjelölők |
@@ -668,6 +676,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 33 | A gépek hátsó része a levegőben lóg: nincs jól hozzákötve | a vezérsíkok töve sok gépen a törzs fölött lebegett (F-22 függőleges vezérsík 0,7 m-rel, vízszintes 0,2–1,6 m-re a törzstől, F-35 és Szu-57 hasonlóan, a többinél kisebb rések a farok felé); `jk_mesh.root_skirt` minden gépen a törzsbe nyújtja a függőleges és vízszintes vezérsíkok, oldalkormányok és hasúszók tövét; mind a 17 gép újraépítve, közelről ellenőrizve | – |
 | 34 | Az F-22-n és még pár gépen a szárny belelóg a hajtóműbe | az előző javítás (33) a vezérsíkok tövét a törzsbe nyújtotta, de a toldás néhol a fúvócsövön is átment: az F-22 első változatán a vízszintes vezérsík töve keresztben a fúvócsövek fölött, az F-16, F/A-18E, Szu-57 és T-38 vízszintes, az F-16 és F/A-18E függőleges vezérsíkjáé a fúvócső elejébe, a Szu-35-é teljes kitérésnél; `root_skirt` most a fúvócső előtt megáll, és a mozgó felületeket minden kitérésnél is ellenőrzi; mind a 17 gép újraépítve, egyik felület sem vág bele a fúvócsőbe (nyugalomban és kitérítve sem), a farok továbbra is a törzshöz ér | – |
 | 35 | Csináld meg úgy, hogy a haverjaim, akik nem biztos, hogy szeretnék ezt a játékot, is nagyon szeressék | új kezdőképernyő két nagy gombbal (Azonnal harc, Haverokkal), 8 gép egy kattintással, négy gomb leírása; könnyű irányítás (földvédelem, automatikus gáz, lock és rakétaválasztás, nem fogy az üzemanyag, magától újraéledés); gyors harc a zónában, az ellenfelek 4 másodperc múlva 6,5 km-re; a szobaablakban indítógombok (együtt / egymás ellen); nagy lelövés-felirat sorozattal. Tesztelve: kezdőként 25 másodpercig a föld felé tartott orral is 183 m felett maradt (könnyű irányítás nélkül becsapódott), automatikus lock és AIM-9 választás 3 km-en, két böngészővel a meghívó link és a közös indítás (helyi szobaszerverrel) | – |
+| 36 | Látványosabb lövések és robbanások, profibb játék; nagyobb robbanás, a gép darabjai essenek szét; lökéshullám nélkül, a képernyő ne villanjon, ne legyen vakító szín | új effektmotor (`fx.js`): füst, láng és villanás textúra-atlasszal, vastag fényes nyomjelzők, izzó szilánkok, rakétaláng; a lelőtt gép 7–9 nagy darabra esik szét a saját modelljéből (`wreck.js`) égő szilánkokkal, a pilóta mindig katapultál; gépágyú-találatnál lemezdarabok szakadnak le és fémes csattanás szól; a robbanás hangja távolság szerint; nincs lökéshullám-gyűrű, nincs képernyővillanás, a tűzgömb sűrűn sem ég ki fehérre, a kamera közelében a tűz és a füst elhalványul. Tesztelve lépésenként (0,1 s) rögzített képkockákkal: 200 m-ről és a katapultált pilóta mellől egyetlen képkocka sem fehéredik ki, a nyomjelzők látszanak, a találatok számolódnak, mind a 18 géptípus hiba nélkül esik szét | – |
 
 ---
 

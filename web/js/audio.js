@@ -38,6 +38,9 @@ export class Sounds {
       rwr_new: buffer(c, 0.35, (t) => ((t * 10) % 1 < 0.5 ? 0.4 * Math.sin(2 * Math.PI * 1200 * t) : 0)),
       launch: buffer(c, 1.6, (t) => { lp2 += (noise() - lp2) * 0.25; return lp2 * 2.2 * Math.exp(-t * 1.6) * Math.min(1, t * 30); }),
       hit: buffer(c, 0.25, (t) => noise() * Math.exp(-t * 18)),
+      // a round striking metal: a sharp click and a short, unharmonic ring
+      clank: buffer(c, 0.3, (t) => 0.55 * noise() * Math.exp(-t * 140) +
+        0.32 * (Math.sin(2 * Math.PI * 1870 * t) + 0.7 * Math.sin(2 * Math.PI * 2960 * t) + 0.45 * Math.sin(2 * Math.PI * 4410 * t + 1)) * Math.exp(-t * 26)),
       explosion: buffer(c, 2.5, (t) => { lp += (noise() - lp) * 0.05; return lp * 6 * Math.exp(-t * 1.5) * Math.min(1, t * 80); }),
       // added: wind and buffet, other jets flying by, missiles whooshing past, the sonic boom, chimes
       wind: buffer(c, 2, () => { lp2 += (noise() - lp2) * 0.12; return lp2 * 2.4; }),
@@ -79,8 +82,17 @@ export class Sounds {
     else if (kind === 'explosion') {
       const dist = len(sub(d.pos, player.pos));
       if (dist < 12000) this.play('explosion', Math.max(0.15, 1 - dist / 12000), 0.8 + 0.3 * Math.random());
-    } else if (kind === 'hit' && (d.target === player || d.shooter === player)) this.play('hit', 0.7);
-    else if (kind === 'kill' && d.killer === player && d.victim !== player) this.play('splash', 0.6);
+    } else if (kind === 'kill' && d.weapon !== 'crash' && d.victim && !d.victim.crashed) {    // a jet blown apart
+      const dist = len(sub(d.victim.pos, player.pos));
+      if (dist < 12000) this.play('explosion', Math.max(0.2, 1 - dist / 12000), 0.7 + 0.2 * Math.random());
+      if (d.killer === player && d.victim !== player) this.play('splash', 0.6);
+    } else if (kind === 'hit' && (d.target === player || d.shooter === player)) {
+      this.play('hit', d.missile ? 0.7 : 0.45);
+      // gun rounds on metal: a clank (not more often than ~25 times a second)
+      const now = performance.now();
+      if (!d.missile && now - (this.clankT || 0) > 40) { this.clankT = now; this.play('clank', d.target === player ? 0.6 : 0.5, (d.target === player ? 0.75 : 0.95) + 0.2 * Math.random()); }
+    }
+    else if (kind === 'kill' && d.killer === player && d.victim !== player) this.play('splash', 0.6);         // (a crash: no blast in the air)
     else if (kind === 'medal') this.play('medal', 0.7);
   }
   update(player, paused, world = null, listener = null) {

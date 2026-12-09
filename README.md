@@ -20,6 +20,7 @@
 - **Négy gomb elég:** egér = arra fordul a gép, bal klikk = ágyú, szóköz = rakéta, X = flare. Telefonon a képernyő gombjai.
 - **Könnyű irányítás** (kezdőknek, kikapcsolható): a gép nem csapódik a földbe (magától kihúz), a gázt és a célpont lockolását magától intézi, a távolsághoz illő rakétát választja, nem fogy el az üzemanyag, és lelövés után pár másodperc múlva magától újra a levegőben vagy.
 - **Látványos lelövés:** nagy LELŐVE! felirat, gyors egymásutánban DUPLA, TRIPLA LELÖVÉS!, MEGÁLLÍTHATATLAN!
+- **Robbanások és találatok:** a lelőtt gép nagy darabokra esik szét (orr a kabinnal, szárnyak, vezérsíkok, hajtómű), a darabok égve, füstcsíkot húzva zuhannak, a pilóta ejtőernyővel katapultál. A nyomjelzők vastag, fényes csíkok, a gépágyú-találatnál lemezdarabok szakadnak le és fémes csattanás szól. Nincs vakító villanás.
 - A régi, részletes menü a **⚙ Teljes menü** gombbal érhető el (karrier, 17 gép, hangár, versenyek, világtérkép).
 
 | Fegyver | Típus | Mit tud |

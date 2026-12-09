@@ -110,7 +110,7 @@ export class NetSession {
     if (m.cr === 1 && !g.crashed) {
       g.crashed = true; g.alive = false; g.burning = true; g.fm.vel.set(0, 0, 0);
       g.deathTime = g.deathTime ?? this.world.time;
-      this.world.emit('explosion', { pos: copy(g.pos), size: 2.5, ground: true });
+      this.world.emit('explosion', { pos: copy(g.pos), size: 2.5, ground: true, kind: 'crash' });
     }
   }
   ghostDies(g, killer, weapon) {

@@ -22,7 +22,7 @@ import { Race, fmtTime } from './race.js';
 import { CanyonRun, LIMIT as CANYON_LIMIT } from './canyon.js';
 import { TubeRun } from './tube.js';
 import { pilotSvg, visorEffect } from './skinart.js';
-import { buildPilot } from './pilotmodel.js';
+import { Parachute } from './wreck.js';
 import { room, Link, MAX_PLAYERS, cleanCode, isLinkCode } from './net.js';
 import { NetSession, NET_SCENS, NET_SIDE } from './session.js';
 import { Carrier, DECK_Z } from './carrier.js';
@@ -65,55 +65,6 @@ function holdLevel(ac, terrain) {
 const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------ camera
-// the ejection seat and the parachute: a short rocket ride up, the drogue, then the canopy opens and the pilot
-// comes down at ~6 m/s, drifting with the wind; on the ground the canopy collapses
-class Parachute {
-  constructor(scene, pos, vel, up, outfit = null) {
-    this.scene = scene; this.pos = pos.clone(); this.vel = vel.clone().addScaledVector(up, 45); this.t = 0; this.landed = false;
-    const g = this.group = new THREE.Group();
-    const canopyMat = new THREE.MeshStandardMaterial({ color: outfit ? outfit.accent : 0xd8742c, roughness: 0.8, side: THREE.DoubleSide });
-    const white = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.8, side: THREE.DoubleSide });
-    const canopy = this.canopy = new THREE.Group();
-    for (let k = 0; k < 12; k++) {                     // gores in two colours
-      const gore = new THREE.Mesh(new THREE.SphereGeometry(4.2, 4, 8, k * Math.PI / 6, Math.PI / 6, 0, Math.PI / 2.4), k % 2 ? canopyMat : white);
-      canopy.add(gore);
-    }
-    canopy.rotation.x = Math.PI / 2; canopy.position.z = 7.5;
-    const lines = new THREE.BufferGeometry(), lp = [];
-    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; lp.push(0, 0, 0.9, Math.cos(a) * 3.3, Math.sin(a) * 3.3, 7.5 + 0.6); }
-    lines.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
-    canopy.userData.lines = new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: 0x333333 }));
-    const pilot = buildPilot(outfit, { full: true });       // the pilot hangs under the canopy (pilotmodel.js)
-    pilot.position.z = 1.25; pilot.scale.setScalar(1.05);
-    g.add(pilot, canopy, canopy.userData.lines);
-    canopy.visible = false; canopy.userData.lines.visible = false;
-    g.position.copy(this.pos);
-    scene.add(g);
-  }
-  update(dt, terrain) {
-    if (!dt) return;
-    this.t += dt;
-    const ground = terrain.height(this.pos.x, this.pos.y);
-    if (this.landed) return;
-    const open = this.t > 2.2;
-    if (open && !this.canopy.visible) { this.canopy.visible = true; this.canopy.userData.lines.visible = true; this.canopy.scale.set(0.2, 0.2, 0.2); }
-    if (this.canopy.visible && this.canopy.scale.x < 1) { const s = Math.min(1, this.canopy.scale.x + dt * 1.2); this.canopy.scale.set(s, s, s); }
-    const k = open ? 0.9 : 0.12;                       // drag
-    this.vel.x += (2.5 - this.vel.x) * Math.min(1, k * dt);          // drift with a light wind
-    this.vel.y += (1.5 - this.vel.y) * Math.min(1, k * dt);
-    this.vel.z += -9.81 * dt;
-    if (open) this.vel.z += (-6 - this.vel.z) * Math.min(1, 1.6 * dt);
-    else this.vel.z -= this.vel.z * Math.min(1, 0.12 * dt);
-    this.pos.addScaledVector(this.vel, dt);
-    if (this.pos.z <= Math.max(ground, 0) + 0.2) {
-      this.pos.z = Math.max(ground, 0) + 0.2; this.landed = true; this.vel.set(0, 0, 0);
-      this.canopy.rotation.x = 0.2; this.canopy.position.set(4, 0, 0.5); this.canopy.scale.set(1, 1, 0.15); this.canopy.userData.lines.visible = false;
-    }
-    this.group.position.copy(this.pos);
-  }
-  dispose() { this.scene.remove(this.group); }
-}
-
 class FlightCamera {
   constructor(camera, terrain) {
     this.camera = camera; this.terrain = terrain; this.eye = V(0, 2.4, 1.1);
@@ -437,7 +388,9 @@ class Game {
     for (const vis of v.visuals.values()) v.scene.remove(vis.root);
     for (const mv of v.missileVis.values()) v.scene.remove(mv.mesh);
     v.visuals.clear(); v.missileVis.clear();
-    v.smoke.list = []; v.fire.list = [];
+    v.fx.clear(); v.wrecks.clear();
+    for (const c of v.chutes) c.dispose();
+    v.chutes = [];
     this.world = new World(this.terrain, Math.floor(Math.random() * 1e9));
     this.rnd = this.world.rnd; v.world = this.world;
     this.state = Game.freshState();
@@ -1173,15 +1126,17 @@ class Game {
   extraEvent(kind, d) {
     const p = this.player, st = this.state;
     if (!p) return;
-    if (kind === 'hit' && d.target === p) { this.pad.rumble(0.9, 0.6, 260); if (d.missile) this.hitBy.add(d.missile); }
+    if (kind === 'hit' && d.target === p) {
+      this.pad.rumble(0.9, 0.6, 260); if (d.missile) this.hitBy.add(d.missile);
+      this.cam.kick = Math.max(this.cam.kick || 0, d.missile ? 0.9 : 0.22);
+    }
     else if (kind === 'launch' && d.shooter === p) {
       this.pad.rumble(0.25, 0.5, 160);
       if (!this.tutorial) this.career.data.missilesFired++;
       this.voice.say('fox', d.missile.spec.guidance === IR ? 'Fox two.' : 'Fox three.', 1.2);
-    } else if (kind === 'explosion') {
-      const dd = len(sub(d.pos, p.pos));
-      if (dd < 2500) { const k = 1 - dd / 2500; this.pad.rumble(0.8 * k, 0.5 * k, 320); this.cam.kick = Math.max(this.cam.kick || 0, k * k); }
-    } else if (kind === 'missile_end') {
+    } else if (kind === 'explosion') this.blastFeel(d.pos, d.size || 1);
+    else if (kind === 'kill' && d.victim && d.weapon !== 'crash' && !d.victim.crashed) this.blastFeel(d.victim.pos, 2.6);
+    else if (kind === 'missile_end') {
       const m = d.missile;
       if (this.threats.has(m) && !this.hitBy.has(m) && p.alive && !this.tutorial) {
         this.addScore(50); this.hud.popup('+50 KICSELEZVE', 'rgba(115,217,255,0.95)');
@@ -1189,6 +1144,11 @@ class Game {
       }
       this.threats.delete(m); this.hitBy.delete(m);
     } else if (kind === 'cobra' && d.target === p && !this.tutorial) this.medal('cobra');
+  }
+  // a blast near the player shakes the camera and the pad (the screen itself does not flash)
+  blastFeel(pos, size) {
+    const p = this.player, dd = len(sub(pos, p.pos)), reach = 900 + 900 * size;
+    if (dd < reach) { const k = 1 - dd / reach; this.pad.rumble(0.8 * k, 0.5 * k, 320); this.cam.kick = Math.max(this.cam.kick || 0, k * k); }
   }
   // carrier: arresting wires on touchdown, bolters, the catapult; the deck counts as paved for rearming
   carrierStep(dt) {
@@ -1269,7 +1229,7 @@ class Game {
     else if (ev === 'ring') { this.addScore(20); this.hud.popup(`${this.scenario === 'canyon' ? 'KAPU' : 'GYŰRŰ'} ${r.next}/${r.rings.length}`, 'rgba(255,200,64,0.95)'); this.sounds.play('splash', 0.4); }
     else if (ev === 'miss' && this.scenario !== 'tube') this.hud.message('MELLÉ! Fordulj vissza a gyűrűhöz', 'warn', 2, 'race');
     else if (ev === 'target') {
-      this.world.emit('explosion', { pos: r.targetPos, size: 3, ground: true });
+      this.world.emit('explosion', { pos: r.targetPos, size: 3, ground: true, kind: 'strike' });
       this.addScore(150); this.hud.popup('CÉLPONT MEGSEMMISÍTVE', 'rgba(255,90,60,0.95)'); this.sounds.play('medal', 0.5);
       this.hud.message('CÉLPONT TALÁLVA – most húzd fel meredeken a gerincen át!', 'good', 5, 'race');
     } else if (ev === 'radar') this.hud.message('RADARKONTAKT! +5 s – repülj alacsonyabban (350 m alatt)', 'warn', 3, 'race');
