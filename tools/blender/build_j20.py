@@ -28,7 +28,7 @@ import j20_shape as S  # noqa: E402
 
 for mod in (L, jk, jk_paint, jk_mesh, B, S, M, j20_paint):
     importlib.reload(mod)
-from aircraft_lib import C_BLACK, C_DARK, Part, box, build_object, prism, tube  # noqa: E402
+from aircraft_lib import C_BLACK, C_DARK, Part, box, build_object, empty, prism, tube  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, "models", "j20")
@@ -44,8 +44,48 @@ def details():
     build_object("details", [grey, dark])
 
 
+# the weapon bays: the big one on the belly between the intake trunks (two doors hinged at its outer edges, four
+# PL-15s on ejectors, staggered), and one under each trunk for a PL-10 that slides out on its rail
+MAIN_BAY = (0.62, -2.45, 1.70)                     # half width, y0, y1
+MAIN_ROOF = -0.42
+MAIN_STATIONS = {1: (-0.44, -0.75), 2: (0.44, -0.75), 3: (-0.17, -0.62), 4: (0.17, -0.62)}     # station: (x, z)
+SIDE_BAY = (1.02, 1.56, -0.90, 2.10)               # x0, x1, y0, y1 (right side)
+SIDE_ROOF = -0.48
+SIDE_SLIDE = (0.20, -0.50)                         # out, down
+
+
+def trunk_bottom(x, y):
+    """The underside of the intake trunk (its rounded box section) at (x, y)."""
+    xi, xo, zt, zb, n = (float(c(y)) for c in S.NACELLE)
+    cx, hw, cz, hh = 0.5 * (xi + xo), 0.5 * (xo - xi), 0.5 * (zt + zb), 0.5 * (zt - zb)
+    u = min(1.0, abs(abs(x) - cx) / hw)
+    return cz - hh * (1.0 - u ** n) ** (1.0 / n)
+
+
 def stores():
-    B.wing_stores(S, ((8, 5.40), (7, 4.30)), fus=(0.55, -2.50, float(S.KEEL(-2.50))), depth=0.26)
+    hw, y0, y1 = MAIN_BAY
+    x0, x1, sy0, sy1 = SIDE_BAY
+    build_object("bay_wells", [B.skin_well(S, -hw, hw, y0, y1, MAIN_ROOF),
+                               B.skin_well(S, x0, x1, sy0, sy1, SIDE_ROOF, zfn=trunk_bottom),
+                               B.skin_well(S, -x1, -x0, sy0, sy1, SIDE_ROOF, zfn=trunk_bottom)])
+    for s, sfx in ((1.0, "R"), (-1.0, "L")):
+        B.skin_door("bay_main_" + sfx, S, 0.0, s * (hw + 0.03), y0 - 0.03, y1 + 0.03, s * (hw + 0.03), 95.0, "main")
+        B.skin_door("bay_side_" + sfx, S, s * (x0 - 0.03), s * (x1 + 0.03), sy0 - 0.03, sy1 + 0.03, s * (x1 + 0.03), 100.0,
+                    "side_" + sfx, zfn=trunk_bottom)
+    yc = 0.5 * (y0 + y1)
+    for stn, (x, z) in MAIN_STATIONS.items():
+        B.ejector_rack("rack_%d" % stn, (x, yc, z), z - (B.belly_z(S, x, yc) - 0.24))
+        empty("store_%d" % stn, (x, yc, z))
+    # PL-10 rails in the trunk bays: they slide down and out (F-22 style)
+    for stn, s in ((6, 1.0), (5, -1.0)):
+        x, yc, z = s * 0.5 * (x0 + x1), 0.5 * (sy0 + sy1), SIDE_ROOF - 0.22
+        part = Part("metal", None, color=(0.42, 0.43, 0.45))
+        box(part, (x, yc, z + 0.085), (0.025, 0.95, 0.018))
+        for dy in (-0.55, 0.55):
+            box(part, (x, yc + dy, z + 0.20), (0.02, 0.03, 0.10))
+        o = build_object("rack_%d" % stn, [part], frame=(np.array([x, yc, z + 0.085]), np.array([1.0, 0.0, 0.0])))
+        o["slide_x"], o["slide_y"], o["slide_z"] = float(s * SIDE_SLIDE[0]), 0.0, float(SIDE_SLIDE[1])
+        empty("store_%d" % stn, (x, yc, z))
 
 
 def gear():

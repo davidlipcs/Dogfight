@@ -47,11 +47,25 @@ def details():
     build_object("details", [metal, grey, dark])
 
 
+# the weapon bays: one each side of the keel between the intake ducts, 3.8 m long; each has a narrow inboard door
+# (hinged at the keel) and a wide outboard one (hinged at the outer edge); three missiles a side on ejector racks
+# that push them straight down: an AIM-9 inboard, two AIM-120s (the "Sidekick" layout)
+BAY = (0.14, 0.70, -1.20, 2.60)                   # x0, x1, y0, y1 (right side)
+BAY_ROOF = -0.30
+BAY_STATIONS = {6: (0.27, 0.85, -0.46), 4: (0.45, 0.70, -0.57), 2: (0.62, 0.70, -0.46)}   # right side; left = n - 1
+
+
 def stores():
-    B.wing_stores(S, ((8, 4.40), (7, 3.40)), fus=None, depth=0.24)
-    for stn, p in ((5, (0.45, -0.80, -0.70)), (6, (0.80, -0.80, -0.65))):     # the weapon bays (internal)
-        empty("store_%d" % stn, p)
-        empty("store_%d" % (9 - stn), (-p[0], p[1], p[2]))
+    x0, x1, y0, y1 = BAY
+    build_object("bay_wells", [B.skin_well(S, x0, x1, y0, y1, BAY_ROOF), B.skin_well(S, -x1, -x0, y0, y1, BAY_ROOF)])
+    xm = 0.40
+    for s, sfx in ((1.0, "R"), (-1.0, "L")):
+        B.skin_door("bay_in_" + sfx, S, s * x0 - s * 0.01, s * xm, y0 - 0.03, y1 + 0.03, s * x0 - s * 0.01, 110.0, sfx)
+        B.skin_door("bay_out_" + sfx, S, s * xm, s * x1 + s * 0.03, y0 - 0.03, y1 + 0.03, s * x1 + s * 0.03, 100.0, sfx)
+    for stn, (x, yc, z) in BAY_STATIONS.items():
+        for s, n in ((1.0, stn), (-1.0, stn - 1)):
+            B.ejector_rack("rack_%d" % n, (s * x, yc, z), z + 1.08)       # (down until clear of the belly)
+            empty("store_%d" % n, (s * x, yc, z))
 
 
 def gear():

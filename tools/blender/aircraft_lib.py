@@ -450,16 +450,22 @@ def build_object(name, parts, frame=None, parent=None):
     CTX["collection"].objects.link(obj)
     obj.parent = parent or CTX["root"]
     obj["part"] = 1
+    m = Matrix.Identity(4)
     if frame is not None:
         origin, axis = np.asarray(frame[0], float), unit(frame[1])
         ref = np.array([0.0, 1.0, 0.0]) if abs(axis[1]) < 0.9 else np.array([0.0, 0.0, 1.0])
         yv = unit(ref - axis * ref.dot(axis))
         zv = np.cross(axis, yv)
-        m = Matrix.Identity(4)
         for r in range(3):
             m[r][0], m[r][1], m[r][2], m[r][3] = axis[r], yv[r], zv[r], origin[r]
         me.transform(m.inverted())
-        obj.matrix_local = m
+    # under another part (a wheel on its leg): the frame is given in the model's space, so take the parents'
+    # frames off it
+    chain, a = Matrix.Identity(4), obj.parent
+    while a is not None and a != CTX["root"]:
+        chain = a.matrix_parent_inverse @ a.matrix_basis @ chain     # (matrix_local waits for a depsgraph update)
+        a = a.parent
+    obj.matrix_local = chain.inverted() @ m
     return obj
 
 

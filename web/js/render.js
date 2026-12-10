@@ -124,6 +124,32 @@ function addGroundDetail(mat, tex) {
 // assets/f16.glb, fa18.glb).  The Super Hornet's cockpit is part of its model (with the four displays as
 // screen_* objects); the F-16 pilot's own view still uses the older model built from code (assets/f16.json)
 // with its detailed instrument panel.
+// how each canopy opens (real jets): the hinge (rear: it tilts up; front: F-35, Gripen; right: it swings over to
+// the right side - Rafale, T-45, T-6), how far (degrees), and where its fixed windscreen ends (model y, m; none:
+// the windscreen is part of the canopy and goes up with it)
+const CANOPY = {
+  f16: ['rear', 35], f22: ['rear', 38], f35: ['front', 35], gripen: ['front', 45],
+  f15: ['rear', 40, 5.98], f15a: ['rear', 40, 5.98], fa18: ['rear', 35, 4.68], mig29: ['rear', 40, 5.28],
+  mig31: ['rear', 35, 6.68], su35: ['rear', 40, 4.23], su57: ['rear', 35, 6.88], j20: ['rear', 35, 6.08],
+  typhoon: ['rear', 35, 5.03], t38: ['rear', 32, 3.53], rafale: ['right', 70, 4.33], t45: ['right', 80, 3.18],
+  t6: ['right', 80, 2.08],
+};
+// a geometry's triangles in two (sharing its vertices): those for which keep(centre z) holds, and the rest
+function splitTriangles(geo, keep) {
+  const pos = geo.attributes.position.array, idx = geo.index ? geo.index.array : [...Array(pos.length / 3).keys()];
+  const a = [], b = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    const z = (pos[idx[t] * 3 + 2] + pos[idx[t + 1] * 3 + 2] + pos[idx[t + 2] * 3 + 2]) / 3;
+    (keep(z) ? a : b).push(idx[t], idx[t + 1], idx[t + 2]);
+  }
+  const make = (list) => {
+    const g = new THREE.BufferGeometry();
+    for (const [k, v] of Object.entries(geo.attributes)) g.setAttribute(k, v);
+    g.setIndex(list); g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  };
+  return [make(a), make(b)];
+}
 const MOVING = ['lef_L', 'lef_R', 'flap_L', 'flap_R', 'ail_L', 'ail_R', 'stab_L', 'stab_R', 'rudder', 'rudder_L', 'rudder_R',
   'sb_up_L', 'sb_up_R', 'sb_lo_L', 'sb_lo_R', 'vec_L', 'vec_R', 'sb_dorsal', 'canard_L', 'canard_R'];
 const ROT = new THREE.Quaternion(), V3 = new THREE.Vector3();
@@ -296,9 +322,18 @@ export class Models {
   }
   instance(key, parts, gear, bays, skin = null) {
     const mats = this.skinMats(key, skin);
+    const roll = { wheels: [], oleos: [], T: 0 };
     const build = (n) => {
       const o = new THREE.Object3D();
       o.name = n.name; o.position.fromArray(n.position); o.quaternion.fromArray(n.quaternion); o.scale.fromArray(n.scale);
+      // wheels spin about their local X (the axle); shock absorbers slide along theirs (up the leg) and the
+      // nose one also turns about it to steer
+      if (n.extras.wheel_r !== undefined) roll.wheels.push({ o, rest: o.quaternion.clone(), r: n.extras.wheel_r });
+      if (n.extras.travel !== undefined) {
+        roll.oleos.push({ o, rest: o.quaternion.clone(), restPos: o.position.clone(), travel: n.extras.travel,
+          dir: new THREE.Vector3(1, 0, 0).applyQuaternion(o.quaternion), nose: /^gear_nose/.test(n.name) });
+        if (!/^gear_nose/.test(n.name)) roll.T = Math.max(roll.T, n.extras.travel);
+      }
       const fold = n.extras.retract ?? n.extras.door;
       if (gear && fold !== undefined) gear.push({ o, rest: o.quaternion.clone(), angle: fold * DEG, door: n.extras.door !== undefined });
       if (bays && n.extras.bay !== undefined) bays.doors.push({ o, rest: o.quaternion.clone(), angle: n.extras.bay * DEG, group: n.extras.group });
@@ -326,6 +361,7 @@ export class Models {
     let propNode = null;
     const model = build(this.glb[key].root);
     if (propNode) { model.userData.prop = propNode; propNode.userData.glb = true; }
+    if (roll.wheels.length) model.userData.roll = roll;
     model.rotation.x = Math.PI / 2;                     // glTF: +Y up, -Z forward; the game: +Z up, +Y forward
     return model;
   }
@@ -369,6 +405,8 @@ export class Models {
     }
     const root = new THREE.Group(), parts = {}, gear = [], bays = { doors: [], racks: {}, stores: {} };
     const model = this.instance(key, parts, gear, bays, skin);
+    // the bay doors are drawn open: shut them (a parked jet, the hangar; setBays opens them for a launch)
+    for (const d of bays.doors) d.o.quaternion.copy(d.rest).multiply(ROT.setFromAxisAngle(X_AXIS, d.angle));
     root.userData.bays = bays;
     model.position.z = this.types[key].modelZ;
     root.userData.model = model;
@@ -376,7 +414,60 @@ export class Models {
     root.userData.parts = parts;
     root.userData.gear = gear;
     root.userData.gearPos = 1;
+    this.setupCanopy(root, key);
     return root;
+  }
+  // the canopy on a hinge: its moving part (and the frame's) under a pivot at the hinge line; the windscreen and its
+  // arch stay where they are
+  setupCanopy(root, key) {
+    const cfg = CANOPY[key], model = root.userData.model;
+    if (!cfg || !model) return;
+    const [hinge, deg, wsEnd] = cfg, cache = this.canopyGeo || (this.canopyGeo = new Map());
+    const moving = [], box = new THREE.Box3();
+    for (const node of model.children) {
+      if (node.name !== 'canopy' && node.name !== 'canopy_frame') continue;
+      const surf = node.children[0];
+      if (!surf) continue;
+      for (const mesh of [...surf.children]) {
+        if (!mesh.isMesh) continue;
+        let pair = cache.get(mesh.geometry);
+        // (glTF frame: z backwards - the windscreen is ahead of -wsEnd)
+        if (!pair) { pair = wsEnd ? splitTriangles(mesh.geometry, (z) => z < -wsEnd) : [null, mesh.geometry]; cache.set(mesh.geometry, pair); }
+        if (pair[0]) {
+          const fixed = mesh.clone(); fixed.geometry = pair[0]; surf.add(fixed);
+          mesh.geometry = pair[1];
+        }
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        box.union(mesh.geometry.boundingBox);
+        moving.push(mesh);
+      }
+    }
+    if (!moving.length || box.isEmpty()) return;
+    const pivot = new THREE.Object3D();
+    pivot.name = 'canopy_hinge';
+    if (hinge === 'rear') pivot.position.set(0, box.min.y - 0.02, box.max.z);
+    else if (hinge === 'front') pivot.position.set(0, box.min.y - 0.02, box.min.z);
+    else pivot.position.set(box.max.x, box.min.y, 0.5 * (box.min.z + box.max.z));
+    model.add(pivot);
+    for (const mesh of moving) { pivot.add(mesh); mesh.position.copy(pivot.position).negate(); }
+    root.userData.canopy = { pivot, axis: hinge === 'right' ? new THREE.Vector3(0, 0, 1) : X_AXIS,
+      angle: (hinge === 'rear' ? 1 : -1) * deg * DEG, open: -1, still: 0 };
+  }
+  // parked (on the ground, stopped, throttle back) the canopy opens; when the pilot opens the throttle it closes
+  // again, slowly
+  setCanopy(root, ac, dt) {
+    const c = root.userData.canopy;
+    if (!c) return;
+    const parked = ac.alive && ac.onGround && ac.fm.vel.length() < 1 && (ac.controls.throttle || 0) <= 0.05;
+    c.still = parked ? c.still + dt : 0;
+    const want = parked && (c.still > 1.5 || c.open < 0) ? 1 : 0;
+    if (c.open < 0) c.open = want;                                   // (a jet that starts parked starts open)
+    const was = c.open;
+    c.open = want > c.open ? Math.min(1, c.open + dt / 5) : Math.max(0, c.open - dt / 3);
+    if (c.open === was && c.applied) return;
+    c.applied = true;
+    const e = c.open * c.open * (3 - 2 * c.open);
+    c.pivot.quaternion.setFromAxisAngle(c.axis, c.angle * e);
   }
   // gearPos 1 = down and locked, 0 = up: the doors open first, the legs swing into their wells, and on the
   // way up the doors close behind them
@@ -389,6 +480,56 @@ export class Models {
       g.o.quaternion.copy(g.rest).multiply(FOLD.setFromAxisAngle(X_AXIS, g.angle * (1 - (g.door ? doors : eased))));
       if (!g.door) g.o.visible = gearPos > 0.001;
     }
+  }
+  // The model is drawn standing on its wheels (the shock absorbers half in). In the air the legs hang at full
+  // stretch; coming down the wheels touch first and the struts take the jet's sink rate, overshoot and settle;
+  // rolling, the wheels turn with the ground and runway joints jiggle the springs; the nose wheel steers.
+  // Returns how far the body sits below the flight model's height (m) - the caller lowers the jet by that.
+  setWheels(root, ac, dt, terrain) {
+    const model = root.userData.model, roll = model && model.userData.roll;
+    if (!roll || dt <= 0) return 0;
+    const fm = ac.fm, T = roll.T || 0.15, CS = 0.5;                // CS: the part of the stroke taken standing
+    const s = root.userData.susp || (root.userData.susp = { k: CS, v: 0, ground: true, spin: 0, dist: 0, steer: 0 });
+    const u = fm.vel.x * fm.forward.x + fm.vel.y * fm.forward.y + fm.vel.z * fm.forward.z;
+    const w = 11;                                                  // ~1.75 Hz on the springs
+    // (stiff springs: small steps, or a slow frame would throw them)
+    const n = Math.min(40, Math.ceil(dt / 0.004)), h = dt / n;
+    if (ac.onGround) {
+      if (!s.ground) {
+        // touchdown: the body keeps sinking onto the springs (at the carrier the deck is not in the terrain: the
+        // wheels were still hanging, so they snap to standing)
+        if (s.k < CS - 0.2) s.k = CS;
+        // the oleos soak most of it up: the body keeps going down at a third of the sink rate, 0.75 m/s at most
+        s.v = Math.min(0.3 * Math.max(s.v * T, fm.sinkRate || 0), 0.75) / T;
+      }
+      s.ground = true;
+      if (Math.abs(u) > 2) s.v += (Math.random() - 0.5) * 9 * Math.min(1, Math.abs(u) / 45) * Math.min(dt, 0.05);
+      for (let i = 0; i < n; i++) {
+        s.v += (-w * w * (s.k - CS) - 2 * 0.3 * w * s.v) * h; s.k += s.v * h;
+        if (s.k > 1) { s.k = 1; s.v = Math.min(s.v, -0.3 * s.v); }          // bottomed out
+      }
+      s.spin = u;
+      const gs = Math.max(Math.abs(u), 0.1);
+      const want = fm.groundPitch < 2 * DEG ? -clamp(ac.controls.yaw || 0, -1, 1) * 0.55 * Math.min(1, 9 / gs) : 0;
+      s.steer += (want - s.steer) * Math.min(1, dt * 6);
+    } else {
+      s.ground = false;
+      for (let i = 0; i < n; i++) { s.v += (-w * w * s.k - 2 * 0.8 * w * s.v) * h; s.k += s.v * h; }   // the legs stretch out
+      // near the ground the hanging wheels touch before the flight model does: the struts give way
+      const hh = ac.pos.z - terrain.height(ac.pos.x, ac.pos.y) - fm.gearHeight, touch = CS - hh / T;
+      if (s.k < touch && touch < 1.2) { s.k = touch; s.v = Math.max(s.v, -fm.vel.z / T); }
+      s.spin *= Math.exp(-dt * 0.6);                               // (the brakes stop them in the wells)
+      s.steer *= Math.max(0, 1 - dt * 4);
+    }
+    s.k = clamp(s.k, 0, 1);
+    s.dist += s.spin * dt;
+    const d = (s.k - CS) * T;                                      // compression beyond standing (m)
+    for (const o of roll.oleos) {
+      o.o.position.copy(o.restPos).addScaledVector(o.dir, clamp(d, -CS * o.travel, (1 - CS) * o.travel));
+      if (o.nose) o.o.quaternion.copy(o.rest).multiply(ROT.setFromAxisAngle(X_AXIS, s.steer));
+    }
+    for (const wh of roll.wheels) wh.o.quaternion.copy(wh.rest).multiply(ROT.setFromAxisAngle(X_AXIS, (-s.dist / wh.r) % (2 * Math.PI)));
+    return s.ground ? d : 0;
   }
   missile(key) { const g = new THREE.Group(); g.add(this.instance(missileModel(key))); return g; }
   // a missile for the glTF frame of a model (inside a weapons bay): no axis swap
@@ -1136,6 +1277,9 @@ export class SceneView {
         if (mi) mi.visible = st.loaded;
       }
       this.models.setGear(v.outside, ac.fm.gearPos);
+      const sag = ac.alive ? this.models.setWheels(v.outside, ac, dt, this.terrain) : 0;
+      this.models.setCanopy(v.outside, ac, dt);
+      if (!inside) v.root.position.z -= sag;                          // (in the cockpit the eye rides with the jet)
       if (v.type.spec.bays) this.models.setBays(v.outside, ac);
       const e = ac.engineSetting;
       v.flames.forEach((flame, k) => {

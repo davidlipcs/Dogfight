@@ -194,6 +194,9 @@ STAB = Surface([
 ], airfoil=jk.biconvex_t, nc=14)
 STAB_PIVOT = -7.00
 
+# the weapon bays' cut-outs (build_su57.BAYS, a little inside them: the skin goes in whole faces)
+HOLES = [(0.0, 0.37, -1.77, 1.87, 0.05), (0.0, 0.37, -5.92, -2.28, 0.05)]
+
 # ------------------------------------------------------------------ landing gear
 GEAR_NOSE = dict(y=3.42, x=0.0, r=0.33, w=0.18, twin=True)
 GEAR_MAIN = dict(y=-2.60, x=2.20, r=0.52, w=0.32)        # the legs come down outboard of the intakes (track 4.8 m)

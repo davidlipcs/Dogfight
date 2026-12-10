@@ -90,5 +90,8 @@ STAB_Z = 0.35
 STAB = jk.Surface([(1.40, -3.85, -7.95, STAB_Z, 0.040), (3.50, -5.98, -7.15, STAB_Z, 0.032)], airfoil=jk.biconvex_t, nc=14)
 STAB_PIVOT = -6.40
 
+# the weapon bays' cut-outs (build_f35.BAY, a little inside it: the skin goes in whole faces): (x0, x1, y0, y1, z_max)
+HOLES = [(0.22, 0.62, -1.12, 2.52, -0.50)]
+
 GEAR_NOSE = dict(y=4.50, x=0.0, r=0.25, w=0.16, twin=False)
 GEAR_MAIN = dict(y=-1.60, x=1.32, r=0.38, w=0.26)

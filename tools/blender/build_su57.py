@@ -28,7 +28,7 @@ import su57_shape as S  # noqa: E402
 
 for mod in (L, jk, jk_paint, jk_mesh, B, S, M, su57_paint):
     importlib.reload(mod)
-from aircraft_lib import C_BLACK, C_DARK, C_STEEL, Part, build_object, prism, tube  # noqa: E402
+from aircraft_lib import C_BLACK, C_DARK, C_STEEL, Part, build_object, empty, prism, tube  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, "models", "su57")
@@ -47,8 +47,27 @@ def details():
     build_object("details", [metal, grey, dark, ball])
 
 
+# the weapon bays: two in tandem in the tunnel between the engine nacelles, each with two doors hinged at its outer
+# edges; three missiles a bay on ejector racks (an R-77 each side, an R-73 in the middle, a little higher)
+BAYS = {"front": (-1.85, 1.95), "rear": (-6.00, -2.20)}           # y0, y1
+BAY_X, BAY_ROOF = 0.45, 0.12
+BAY_STATIONS = {"front": {1: (-0.29, -0.14), 2: (0.29, -0.14), 5: (0.0, -0.06)},
+                "rear": {3: (-0.29, -0.14), 4: (0.29, -0.14), 6: (0.0, -0.06)}}     # station: (x, z)
+
+
 def stores():
-    B.wing_stores(S, ((8, 6.00), (7, 4.90), (6, 3.70)), fus=(0.55, -1.20, float(S.KEEL(-1.20))))
+    wells = []
+    for group, (y0, y1) in BAYS.items():
+        wells.append(B.skin_well(S, -BAY_X, BAY_X, y0, y1, BAY_ROOF))
+        for s, sfx in ((1.0, "R"), (-1.0, "L")):
+            B.skin_door("bay_%s_%s" % (group, sfx), S, 0.0, s * (BAY_X + 0.03), y0 - 0.03, y1 + 0.03,
+                        s * (BAY_X + 0.03), 95.0, group)
+        yc = 0.5 * (y0 + y1)
+        for stn, (x, z) in BAY_STATIONS[group].items():
+            drop = z - (B.belly_z(S, x, yc) - 0.24)                # down until clear of the belly
+            B.ejector_rack("rack_%d" % stn, (x, yc, z), drop, post=0.45)
+            empty("store_%d" % stn, (x, yc, z))
+    build_object("bay_wells", wells)
 
 
 def gear():

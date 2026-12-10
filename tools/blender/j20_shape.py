@@ -163,6 +163,10 @@ FIN = [
 RUDDER = (0.15, 1.65, 1.10, 0.75)
 VENTRAL = dict(x=1.70, z=-0.55, cant=28.0, sections=[(0.0, -8.10, -10.30, 0.0, 0.045), (0.85, -9.50, -10.40, 0.0, 0.040)])
 
+# the weapon bays' cut-outs (build_j20, a little inside them: the skin goes in whole faces): the belly bay, and the
+# ones under the intake trunks (only the trunks' undersides: z below -0.80)
+HOLES = [(0.0, 0.52, -2.37, 1.62, -0.60), (1.10, 1.48, -0.82, 2.02, -0.80)]
+
 # ------------------------------------------------------------------ landing gear
 GEAR_NOSE = dict(y=5.40, x=0.0, r=0.30, w=0.18, twin=False)
 GEAR_MAIN = dict(y=-2.80, x=1.45, r=0.45, w=0.30)

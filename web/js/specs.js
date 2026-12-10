@@ -274,7 +274,7 @@ export const F15A = {
 // Numbers: USAF fact sheet, Lockheed Martin.
 export const F35A = {
   ...F15EX, id: 'f35', model: 'f35', name: 'F-35A Lightning II', short: 'F-35A', callsign: 'Lightning', nation: 'us', internal: true,
-  mfdLayout: 'fa18', bays: undefined, tvc: undefined,
+  mfdLayout: 'fa18', tvc: undefined,
   emptyMass: 13290, internalFuel: 8278, wingArea: 42.7, wingSpan: 10.7, length: 15.67,
   engines: 1, thrustDry: 125000, thrustAb: 191000, fuelFlowDry: 2.5, fuelFlowAb: 10.5,
   clAlpha: 3.6, clMax: 1.7, alphaStall: 32, alphaLimit: 28, cd0: 0.021, kInduced: 0.12, pylonCd: 0,
@@ -282,11 +282,18 @@ export const F35A = {
   hitboxes: [[[0, 0, 0], [1.4, 7.8, 0.85]], [[0, -1.5, 0.1], [5.35, 2.4, 0.3]], [[0, -5.5, 1.0], [3.3, 1.4, 1.3]]],
   gun: { ...M61A1, name: 'GAU-22/A', rateRpm: 3300, ammo: 182, muzzle: 1040, damage: 15 }, gunPos: [-0.85, 0.6, 0.95],
   radar: { ...APG77_BASE, name: 'AN/APG-81', rwrSymbol: 'LT' },
-  stations: { 1: [-0.8, 0.5, -0.6], 2: [0.8, 0.5, -0.6], 3: [-0.8, -1.5, -0.6], 4: [0.8, -1.5, -0.6], 5: [-1.6, 0.0, -0.4], 6: [1.6, 0.0, -0.4] },
+  // the two bays either side of the keel (assets/f35.glb: rack_N, store_N): the ejectors push the missiles straight
+  // down until they are clear of the belly - these are the points where they are let go
+  stations: { 1: [-0.62, 0.70, -1.33], 2: [0.62, 0.70, -1.33], 3: [-0.45, 0.70, -1.33], 4: [0.45, 0.70, -1.33], 5: [-0.27, 0.85, -1.33], 6: [0.27, 0.85, -1.33] },
   pylons: { 5: ['AIM-9M'], 6: ['AIM-9M'], 1: ['AIM-120A'], 2: ['AIM-120A'], 3: ['AIM-120A'], 4: ['AIM-120A'] },
   prefer: { 'AIM-120A': [1, 2, 3, 4], 'AIM-9M': [5, 6] },
   loadouts: { default: { 5: 'AIM-9M', 6: 'AIM-9M', 1: 'AIM-120A', 2: 'AIM-120A', 3: 'AIM-120A', 4: 'AIM-120A' } },
   firingOrder: [5, 6, 1, 2, 3, 4],
+  bays: { 1: 'L', 3: 'L', 5: 'L', 2: 'R', 4: 'R', 6: 'R' },
+  launch: {
+    'AIM-120A': { open: 0.35, out: [0.35, 0.50], release: 0.52, back: [0.70, 0.90], close: [0.95, 1.35], eject: 9 },
+    'AIM-9M': { open: 0.35, out: [0.35, 0.50], release: 0.52, back: [0.70, 0.90], close: [0.95, 1.35], eject: 7 },
+  },
 };
 
 // ---------------------------------------------------------------- built in code (proc.js)
@@ -357,11 +364,18 @@ export const SU57 = {
   thrustDry: 176000, thrustAb: 294000, cd0: 0.0205, rcsFront: 0.25, rcsSide: 1.5, hp: 125, gearHeight: 2.93,
   radar: { ...APG77_BASE, name: 'N036 Byelka', rwrSymbol: '57' },
   hitboxes: [[[0, 0, 0], [1.6, 9.8, 0.9]], [[0, -3.0, 0.1], [7.0, 2.6, 0.3]], [[0, -8.5, 0.8], [5.3, 1.2, 1.6]]],
-  stations: { 1: [-0.8, 1.0, -0.5], 2: [0.8, 1.0, -0.5], 3: [-0.8, -1.5, -0.5], 4: [0.8, -1.5, -0.5], 5: [-2.6, 1.8, -0.2], 6: [2.6, 1.8, -0.2] },
+  // the two bays in tandem between the nacelles (assets/su57.glb): an R-77 each side, an R-73 in the middle; the
+  // points where the ejectors let them go
+  stations: { 1: [-0.29, 0.05, -1.88], 2: [0.29, 0.05, -1.88], 3: [-0.29, -4.1, -1.87], 4: [0.29, -4.1, -1.87], 5: [0, 0.05, -1.96], 6: [0, -4.1, -1.92] },
   pylons: { 5: ['AIM-9M'], 6: ['AIM-9M'], 1: ['AIM-120A'], 2: ['AIM-120A'], 3: ['AIM-120A'], 4: ['AIM-120A'] },
   prefer: { 'AIM-120A': [1, 2, 3, 4], 'AIM-9M': [5, 6] },
   loadouts: { default: { 5: 'AIM-9M', 6: 'AIM-9M', 1: 'AIM-120A', 2: 'AIM-120A', 3: 'AIM-120A', 4: 'AIM-120A' } },
   firingOrder: [5, 6, 1, 2, 3, 4],
+  bays: { 1: 'front', 2: 'front', 5: 'front', 3: 'rear', 4: 'rear', 6: 'rear' },
+  launch: {
+    'AIM-120A': { open: 0.35, out: [0.35, 0.50], release: 0.52, back: [0.70, 0.90], close: [0.95, 1.35], eject: 9 },
+    'AIM-9M': { open: 0.35, out: [0.35, 0.50], release: 0.52, back: [0.70, 0.90], close: [0.95, 1.35], eject: 7 },
+  },
 };
 // More jets built in code: two MiGs, the European canard deltas and the Chinese J-20.  Numbers from the makers'
 // and air forces' published data (empty mass, internal fuel, wing area, engines dry / with afterburner, G limit).
@@ -437,7 +451,18 @@ export const J20 = jet(F15EX, {
   clAlpha: 3.7, clMax: 1.8, alphaStall: 30, alphaLimit: 26, cd0: 0.020, kInduced: 0.12, waveDrag: WAVE,
   gMax: 9, rollRate: 230, hp: 120, rcsFront: 0.2, rcsSide: 1.5, gearHeight: 2.5, tailStrike: 13, rotateIas: 72,
   gun: SU_GUN, gunPos: [1.0, 4.0, 0.0], radar: { ...APG77_BASE, name: 'KLJ-5', rwrSymbol: '20' },
-  ...std([1.6, 1.5, -0.6], [1.0, 0.5, -0.6], [1.0, -1.5, -0.6], [0.5, -3.0, -0.6]),
+  // the belly bay (four PL-15s on ejectors) and one under each intake trunk (a PL-10 on a rail that slides out):
+  // assets/j20.glb; the points where the missiles are let go
+  stations: { 1: [-0.44, -0.36, -1.71], 2: [0.44, -0.36, -1.71], 3: [-0.17, -0.36, -1.70], 4: [0.17, -0.36, -1.70], 5: [-1.49, 0.57, -1.55], 6: [1.49, 0.57, -1.55] },
+  pylons: { 5: ['AIM-9M'], 6: ['AIM-9M'], 1: ['AIM-120A'], 2: ['AIM-120A'], 3: ['AIM-120A'], 4: ['AIM-120A'] },
+  prefer: { 'AIM-120A': [3, 4, 1, 2], 'AIM-9M': [5, 6] },
+  loadouts: { default: { 5: 'AIM-9M', 6: 'AIM-9M', 1: 'AIM-120A', 2: 'AIM-120A', 3: 'AIM-120A', 4: 'AIM-120A' } },
+  firingOrder: [5, 6, 3, 4, 1, 2],
+  bays: { 1: 'main', 2: 'main', 3: 'main', 4: 'main', 5: 'side_L', 6: 'side_R' },
+  launch: {
+    'AIM-120A': { open: 0.35, out: [0.35, 0.50], release: 0.52, back: [0.70, 0.90], close: [0.95, 1.35], eject: 9 },
+    'AIM-9M': { open: 0.25, out: [0.25, 0.55], release: 0.75, back: [0.85, 1.15], close: [1.15, 1.40], eject: 2 },
+  },
 });
 
 // the missiles under their own names (the game's AIM-9M / AIM-120A stations: IR and active radar)

@@ -22,6 +22,7 @@ from mathutils import Vector
 
 import aircraft_lib as L
 import jk_paint as P
+import jk_weather as W
 from aircraft_lib import (C_BLACK, C_DARK, C_GREY, C_LIGHT, C_STEEL, C_WHITE, Part, box, build_object, empty,
                           prism, rotate_about, tube, unit, wheel)
 
@@ -157,6 +158,46 @@ COCKPIT_STYLES = {
 }
 
 
+def ejection_seat(seat, cushion, strap, handle, sy, fz, tilt):
+    """An ejection seat: the bucket with its side rails, the back and the head box (the parachute) tilted back, the
+    pads, the harness and the yellow-black firing handles."""
+    nb = tilt @ np.array([0.0, 1.0, 0.0])                    # the back's forward normal
+    back = np.array([0.0, sy - 0.02, fz + 0.70])
+    head = np.array([0.0, sy - 0.14, fz + 1.13])
+    box(seat, (0, sy + 0.18, fz + 0.30), (0.24, 0.24, 0.06))                       # pan
+    box(seat, back, (0.25, 0.06, 0.40), rot=tilt)                                   # back
+    box(seat, head, (0.17, 0.09, 0.15), rot=tilt)                                   # head box
+    for s in (-1, 1):
+        box(seat, (s * 0.235, sy + 0.14, fz + 0.44), (0.018, 0.22, 0.09))          # the bucket's sides
+        box(seat, back + s * np.array([0.245, 0.0, 0.0]) + 0.05 * nb, (0.012, 0.02, 0.36), rot=tilt)   # the rails
+    box(cushion, (0, sy + 0.18, fz + 0.385), (0.20, 0.21, 0.028))                  # seat pad
+    box(cushion, back + 0.075 * nb + np.array([0, 0, -0.03]), (0.19, 0.018, 0.30), rot=tilt)   # back pad
+    box(cushion, head + 0.105 * nb, (0.11, 0.016, 0.08), rot=tilt)                 # head rest
+    for s in (-1, 1):                                                                # the shoulder straps
+        box(strap, back + 0.098 * nb + np.array([s * 0.075, 0, 0.05]), (0.021, 0.006, 0.26), rot=tilt)
+    box(strap, (0, sy + 0.32, fz + 0.44), (0.17, 0.018, 0.016))                    # lap belt and its buckle
+    box(handle, (0, sy + 0.33, fz + 0.45), (0.035, 0.022, 0.026))
+    box(handle, (0, sy + 0.40, fz + 0.36), (0.06, 0.02, 0.025))                    # the firing handle at the front
+    box(strap, (0, sy + 0.40, fz + 0.36), (0.02, 0.021, 0.026))                    # (its black stripe)
+    for s in (-1, 1):
+        box(handle, (s * 0.255, sy + 0.30, fz + 0.50), (0.012, 0.045, 0.018))      # the side handles
+
+
+def consoles(part, w, sy, sz, rear=()):
+    """Switch panels on the side consoles: plates with rows of knobs, beside every seat."""
+    knob = lambda c: box(part, c, (0.008, 0.008, 0.011))
+    for yy in (sy,) + tuple(rear):
+        for s in (-1, 1):
+            xc = s * (w - 0.12)
+            if yy != sy:                                     # the back seat's consoles themselves
+                box(part, (xc, yy + 0.25, sz - 0.12), (0.09, 0.35, 0.02))
+            for k in range(4):
+                y = yy + 0.03 + k * 0.15
+                box(part, (xc, y, sz - 0.098), (0.075, 0.062, 0.004))
+                for j in range(3):
+                    knob((xc + (j - 1) * 0.045, y + 0.025 * (1 if k % 2 else -1), sz - 0.085))
+
+
 def cockpit(c):
     """A fighter cockpit under the canopy.  c: seat_y (seat back foot), floor_z, sill_z, panel_y, panel_z, deck_y (the
     glare shield runs forward to it, under the windscreen), width (half), russian (colour), style (COCKPIT_STYLES),
@@ -175,15 +216,17 @@ def cockpit(c):
     box(room, (0, y0, 0.5 * (fz + sz + 0.1)), (w, 0.02, 0.5 * (sz + 0.1 - fz)))
     # the rim: ledges from the tub's walls out under the canopy's sills, the deck behind the seat, so nothing of the
     # fuselage's inside shows round the tub (front to back of the opening)
+    # (one smooth strip a side following the sill's curve: with the canopy open on the ground it shows)
     if c.get("sill_x_fn"):
-        ys = np.arange(c["can1_y"] + 0.02, c["ws0_y"] - 0.02, 0.10)
-        for ya, yb in zip(ys[:-1], ys[1:]):
-            ym = 0.5 * (ya + yb)
-            xo, zs = float(c["sill_x_fn"](ym)) + 0.03, float(c["sill_z_fn"](ym)) - 0.05
-            xi = w - 0.06 if y0 < ym < y1 else 0.0
-            if xo > xi + 0.01:
-                for s in (-1, 1):
-                    box(room, (s * 0.5 * (xi + xo), ym, zs), (0.5 * (xo - xi), 0.055, 0.01))
+        ys = np.linspace(c["can1_y"] + 0.02, c["ws0_y"] - 0.02, max(4, int((c["ws0_y"] - c["can1_y"]) / 0.04)))
+        xo = np.array([float(c["sill_x_fn"](y)) + 0.03 for y in ys])
+        zs = np.array([float(c["sill_z_fn"](y)) - 0.05 for y in ys])
+        xi = np.where((ys > y0) & (ys < y1), w - 0.06, 0.0)
+        xi = np.minimum(xi, xo - 0.01)
+        for s in (-1, 1):
+            rings = [[(s * a, y, z - 0.01), (s * a, y, z + 0.01), (s * b, y, z + 0.01), (s * b, y, z - 0.01)]
+                     for a, b, y, z in zip(xi, xo, ys, zs)]
+            room.grid(rings if s > 0 else [r[::-1] for r in rings], close=True)       # (faces out on both sides)
     # instrument panel, glare shield and the deck under the windscreen in front of it
     pz, py = c["panel_z"], c["panel_y"]
     panel = Part("matte", None, color=(0.13, 0.14, 0.15))
@@ -196,13 +239,11 @@ def cockpit(c):
     # ejection seat (K-36 like: big head box, yellow-black handle)
     sy = c["seat_y"]
     seat = Part("matte", None, color=(0.20, 0.21, 0.22))
-    box(seat, (0, sy + 0.18, fz + 0.30), (0.24, 0.24, 0.06))                       # pan
-    tilt = np.array([[1, 0, 0], [0, math.cos(0.30), -math.sin(0.30)], [0, math.sin(0.30), math.cos(0.30)]])
-    box(seat, (0, sy - 0.02, fz + 0.70), (0.25, 0.06, 0.40), rot=tilt)             # back
-    box(seat, (0, sy - 0.14, fz + 1.13), (0.17, 0.09, 0.15), rot=tilt)             # head box
-    box(Part("matte", None), (0, sy + 0.05, fz + 0.42), (0.20, 0.03, 0.03))
+    cushion = Part("matte", None, color=(0.27, 0.28, 0.22))                          # olive drab pads
+    strap = Part("matte", None, color=(0.33, 0.34, 0.26))
     handle = Part("matte", None, color=(0.85, 0.70, 0.10))
-    box(handle, (0, sy + 0.40, fz + 0.36), (0.06, 0.02, 0.025))
+    tilt = np.array([[1, 0, 0], [0, math.cos(0.30), -math.sin(0.30)], [0, math.sin(0.30), math.cos(0.30)]])
+    ejection_seat(seat, cushion, strap, handle, sy, fz, tilt)
     stick = Part("matte", None, color=C_BLACK)
     if st["stick"] == "side":                            # the side stick on the right console, an arm rest behind it
         xs = w - 0.12
@@ -214,15 +255,14 @@ def cockpit(c):
         box(stick, (0, sy + 0.63, fz + 0.55), (0.025, 0.03, 0.05))
     box(stick, (-(w - 0.12), sy + 0.36, sz - 0.04), (0.025, 0.04, 0.06))           # the throttle on the left console
     for sy2 in c.get("rear_seats", ()):                  # the back seats of a two seater: seat, its panel, its stick
-        box(seat, (0, sy2 + 0.18, fz + 0.36), (0.24, 0.24, 0.06))
-        box(seat, (0, sy2 - 0.02, fz + 0.76), (0.25, 0.06, 0.40), rot=tilt)
-        box(seat, (0, sy2 - 0.14, fz + 1.19), (0.17, 0.09, 0.15), rot=tilt)
+        ejection_seat(seat, cushion, strap, handle, sy2, fz + 0.06, tilt)
         box(panel, (0, sy2 + 0.95, fz + 0.62), (w - 0.06, 0.03, 0.17))
         if not st.get("rear"):
             box(dark, (0, sy2 + 0.95, fz + 0.62), (0.18, 0.035, 0.12))
         tube(stick, [(0, sy2 + 0.55, fz + 0.05), (0, sy2 + 0.62, fz + 0.50)], [0.02, 0.016], 8, C_BLACK)
         box(stick, (-(w - 0.12), sy2 + 0.36, sz - 0.02), (0.025, 0.04, 0.06))
-    parts = [room, dark, panel, seat, handle, stick]
+    consoles(panel, w, c["seat_y"], sz, c.get("rear_seats", ()))
+    parts = [room, dark, panel, seat, cushion, strap, handle, stick]
     # keep it all under the glass
     for p in parts:
         for i, v in enumerate(p.verts):
@@ -233,10 +273,20 @@ def cockpit(c):
     build_object("cockpit", parts)
     # the screens (the game draws its pages on them)
     screens = st["screens"](w) if callable(st["screens"]) else st["screens"]
+    bezel = Part("matte", None, color=(0.075, 0.08, 0.085))
+    keys = Part("matte", None, color=(0.40, 0.41, 0.40))
     for name, x, z, hw, hh in screens:
         sp = Part("screen", None)
         box(sp, (x, py - 0.034, pz + z), (hw, 0.004, hh))
         build_object(name, [sp])
+        box(bezel, (x, py - 0.0335, pz + z), (hw + 0.016, 0.0030, hh + 0.016))   # the frame round it, behind its face
+        n = max(2, min(5, int(2 * hw / 0.028)))
+        for k in range(n):                                                    # the option select buttons
+            bx = x - hw + (k + 0.5) * 2 * hw / n
+            for bz in (z - hh - 0.008, z + hh + 0.008):
+                box(keys, (bx, py - 0.0375, pz + bz), (0.006, 0.0015, 0.004))
+    if bezel.verts:
+        build_object("panel_bezels", [bezel, keys])
     for name, x, z, hw, hh in st.get("rear", ()):        # the back seater's (MiG-31: the navigator's radar scope)
         sp = Part("screen", None)
         box(sp, (x, c["rear_seats"][0] + 0.95 - 0.034, fz + 0.62 + z), (hw, 0.004, hh))
@@ -254,31 +304,52 @@ def cockpit(c):
 
 # ------------------------------------------------------------------ landing gear
 def gear_leg(name, hinge, axle, r, w, twin, retract_axis, retract_deg, ground_z, x_side=0.0, tandem=0.0):
-    """A leg from its hinge (in the bay) to the axle; wheels; retracts about ``retract_axis`` by ``retract_deg``."""
+    """A leg from its hinge (in the bay) to the axle; wheels; retracts about ``retract_axis`` by ``retract_deg``.
+
+    Three parts, one inside the other, so the game can move them: the leg (the painted outer cylinder, which
+    folds), ``<name>_oleo`` (the chromed piston with the axle: it slides along the leg as the shock absorber
+    works, and on the nose leg it also turns about it to steer) and ``<name>_wheel`` (the wheels: they spin
+    about the axle; MiG-31 tandem wheels: ``_wheel`` and ``_wheel2``)."""
     hinge, axle = np.asarray(hinge, float), np.asarray(axle, float)
+    along = unit(hinge - axle)
+    length = float(np.linalg.norm(hinge - axle))
     strut = Part("metal", None, color=C_STEEL)
     paint = Part("matte", None, color=(0.55, 0.58, 0.60))
     tube(paint, [hinge, hinge + 0.55 * (axle - hinge)], 0.075, 12, (0.55, 0.58, 0.60))
     tube(strut, [hinge + 0.50 * (axle - hinge), axle + np.array([0, 0, 0.12])], 0.05, 12, C_STEEL)
-    tire, hub = Part("matte", None), Part("matte", None)
+    wheels = []                                          # (centre, tire, hub)
     if twin:
+        tire, hub = Part("matte", None), Part("matte", None)
         for s in (-1, 1):
             wheel(tire, hub, axle + np.array([s * (0.5 * w + 0.04), 0, 0]), r, w)
+        wheels.append((axle, tire, hub))
         tube(strut, [axle - np.array([0.5 * w + 0.06, 0, 0]), axle + np.array([0.5 * w + 0.06, 0, 0])], 0.035, 8, C_STEEL)
     elif tandem:
         # two wheels one behind the other, staggered either side of the leg (MiG-25 / MiG-31)
         side = 1.0 if x_side >= 0 else -1.0
         for k, dy in ((1, tandem), (-1, -tandem)):
             c = axle + np.array([k * side * (0.5 * w + 0.05), dy, 0.0])
+            tire, hub = Part("matte", None), Part("matte", None)
             wheel(tire, hub, c, r, w)
+            wheels.append((c, tire, hub))
             tube(strut, [axle + np.array([0, dy, 0]), c + np.array([k * side * (0.5 * w + 0.03), 0, 0])], 0.04, 8, C_STEEL)
         tube(strut, [axle + np.array([0, tandem, 0]), axle - np.array([0, tandem, 0])], 0.05, 8, C_STEEL)
     else:
         side = 1.0 if x_side >= 0 else -1.0
-        wheel(tire, hub, axle + np.array([side * (0.5 * w + 0.05), 0, 0]), r, w)
+        c = axle + np.array([side * (0.5 * w + 0.05), 0, 0])
+        tire, hub = Part("matte", None), Part("matte", None)
+        wheel(tire, hub, c, r, w)
+        wheels.append((c, tire, hub))
         tube(strut, [axle, axle + np.array([side * (w + 0.08), 0, 0])], 0.04, 8, C_STEEL)
-    o = build_object(name, [paint, strut, tire, hub], frame=(hinge, unit(retract_axis)))
+    o = build_object(name, [paint], frame=(hinge, unit(retract_axis)))
     o["retract"] = float(retract_deg)
+    oleo = build_object(name + "_oleo", [strut], frame=(axle, along), parent=o)
+    # how far the piston can slide in: the top of it must stay inside the outer cylinder
+    oleo["travel"] = float(min(0.22, 0.12 * length))
+    for k, (c, tire, hub) in enumerate(wheels):
+        wh = build_object(name + "_wheel" + ("" if k == 0 else str(k + 1)), [tire, hub], frame=(c, (1.0, 0.0, 0.0)),
+                          parent=oleo)
+        wh["wheel_r"] = float(r)
     return o
 
 
@@ -318,6 +389,91 @@ def bay_well(x0, x1, y0, y1, z_skin, z_roof, mirror=False):
             p.add([lo[k], lo[(k + 1) % 4], hi[(k + 1) % 4], hi[k]], [(0, 1, 2, 3)])
         p.ngon(hi, (0.10, 0.10, 0.11))
     return p
+
+
+def belly_z(S, x, y):
+    """The underside of the fuselage at (x, y): the lower half of its cross-section there."""
+    r = np.asarray(S.fuselage_ring(y), float)
+    mid = 0.5 * (float(S.SPINE(y)) + float(S.KEEL(y)))
+    lo = r[(r[:, 2] < mid) & (r[:, 0] >= -1e-9)]
+    lo = lo[np.argsort(lo[:, 0])]
+    return float(np.interp(abs(x), lo[:, 0], lo[:, 2]))
+
+
+def _turn(p, a, axis, deg):
+    """Points p turned about the line through a along the unit axis by deg (right hand)."""
+    t = math.radians(deg)
+    v = np.asarray(p, float) - a
+    return a + v * math.cos(t) + np.cross(axis, v) * math.sin(t) + np.outer(v @ axis, axis) * (1.0 - math.cos(t))
+
+
+def skin_door(name, S, xa, xb, y0, y1, hinge_x, deg, group, out=0.008, thick=0.016, nx=7, ny=12, zfn=None):
+    """A weapons bay door that is the belly skin itself: the patch between x = xa .. xb and y = y0 .. y1 (curved
+    like the skin, ``out`` proud of it); hinged along its edge at x = hinge_x; built open (swung down by ``deg``)
+    and closed by the game (extras.bay = deg, extras.group).  ``zfn(x, y)``: the skin height (default: the belly)."""
+    zfn = zfn or (lambda x, y: belly_z(S, x, y))
+    xs = np.linspace(xa, xb, nx)
+    ys = np.linspace(y0, y1, ny)
+    outer = np.array([[(x, y, zfn(x, y) - out) for x in xs] for y in ys]).reshape(-1, 3)
+    inner = outer + np.array([0.0, 0.0, thick])
+    verts = np.vstack([outer, inner])
+    m = ny * nx
+    idx = lambda i, j: i * nx + j
+    faces = []
+    for i in range(ny - 1):
+        for j in range(nx - 1):
+            q = (idx(i, j), idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j))
+            faces.append(q)
+            faces.append(tuple(v + m for v in reversed(q)))
+    loop = [idx(0, j) for j in range(nx)] + [idx(i, nx - 1) for i in range(1, ny)] + \
+           [idx(ny - 1, j) for j in range(nx - 2, -1, -1)] + [idx(i, 0) for i in range(ny - 2, 0, -1)]
+    for k in range(len(loop)):
+        a, b = loop[k], loop[(k + 1) % len(loop)]
+        faces.append((b, a, a + m, b + m))
+    # the hinge line and which way it turns: the far edge must swing down
+    ha = np.array([hinge_x, y0, zfn(hinge_x, y0) - out])
+    hb = np.array([hinge_x, y1, zfn(hinge_x, y1) - out])
+    far = np.array([xb if abs(hinge_x - xa) < abs(hinge_x - xb) else xa, 0.5 * (y0 + y1), 0.0])
+    far[2] = zfn(far[0], far[1]) - out
+    for a, b in ((ha, hb), (hb, ha)):
+        axis = (b - a) / np.linalg.norm(b - a)
+        if _turn(far[None], a, axis, -deg)[0][2] < far[2]:
+            break
+    p = Part("paint", "auto")
+    p.add(_turn(verts, a, axis, -deg), faces)
+    o = build_object(name, [p], frame=(a, axis))
+    o["bay"] = float(deg)
+    o["group"] = group
+    return o
+
+
+def skin_well(S, x0, x1, y0, y1, roof, lip=0.012, n=10, zfn=None):
+    """The dark box of a bay whose walls start just inside the (curved) skin: x0..x1 (any sign), y0..y1."""
+    zfn = zfn or (lambda x, y: belly_z(S, x, y))
+    p = Part("matte", None, flip=True, color=(0.16, 0.17, 0.18))
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    for k in range(4):
+        (xa, ya), (xb, yb) = corners[k], corners[(k + 1) % 4]
+        t = np.linspace(0.0, 1.0, n)
+        bot = np.array([(xa + (xb - xa) * u, ya + (yb - ya) * u, 0.0) for u in t])
+        bot[:, 2] = [zfn(q[0], q[1]) + lip for q in bot]
+        top = bot.copy()
+        top[:, 2] = roof
+        p.grid(np.stack([bot, top], axis=1))
+    p.ngon([(x0, y0, roof), (x1, y0, roof), (x1, y1, roof), (x0, y1, roof)], (0.10, 0.10, 0.11))
+    return p
+
+
+def ejector_rack(name, pos, drop, length=1.0, post=0.55):
+    """A launcher on the bay roof that pushes its missile straight down (extras.slide_z): a beam with two posts."""
+    pos = np.asarray(pos, float)
+    part = Part("metal", None, color=(0.42, 0.43, 0.45))
+    box(part, pos + (0.0, 0.0, 0.11), (0.03, 0.5 * length, 0.018))
+    for dy in (-0.32 * length, 0.32 * length):
+        box(part, pos + (0.0, dy, 0.11 + 0.5 * post), (0.022, 0.03, 0.5 * post))
+    o = build_object(name, [part], frame=(pos + (0.0, 0.0, 0.11), np.array([1.0, 0.0, 0.0])))
+    o["slide_x"], o["slide_y"], o["slide_z"] = 0.0, 0.0, float(-drop)
+    return o
 
 
 # ------------------------------------------------------------------ small things
@@ -364,6 +520,10 @@ def bake_positions(objects, size):
     for k, o in enumerate(objects):
         me = o.data
         mw = np.array(o.matrix_world)
+        if "bay" in o.keys():                            # weapon bay doors are drawn open: paint them shut
+            t = math.radians(float(o["bay"]))
+            mw = mw @ np.array([[1, 0, 0, 0], [0, math.cos(t), -math.sin(t), 0], [0, math.sin(t), math.cos(t), 0],
+                                [0, 0, 0, 1]])
         paint_slots = {i for i, m in enumerate(me.materials) if m and m.name.endswith("_paint")}
         uv = np.zeros(len(me.loops) * 2)
         me.uv_layers.active.data.foreach_get("uv", uv)
@@ -455,7 +615,7 @@ def groove_normals(lines, mask, depth=1.6):
     return ((n * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8)
 
 
-def paint(objects, painter, tex, prefix, size=2048):
+def paint(objects, painter, tex, prefix, size=2048, S=None):
     """UV atlas, 3D bake, ``painter(pos, nrm, oid, names) -> (rgb 0..1 sRGB, roughness, metallic)`` arrays,
     the textures, and the paint material refreshed with them."""
     smart_uv(objects)
@@ -463,6 +623,7 @@ def paint(objects, painter, tex, prefix, size=2048):
     names = [o.name for o in objects]
     P.LINES = None
     rgb, rough, metal = painter(pos, nrm, oid, names, mask)
+    W.weather(rgb, rough, metal, pos, nrm, oid, names, mask, S=S, lines=P.LINES, jet=prefix)   # wear, stencils
     rgb = dilate(np.clip(rgb, 0, 1), mask)
     orm = np.stack([np.ones_like(rough), rough, metal], axis=-1)
     orm = dilate(np.clip(orm, 0, 1), mask)
@@ -603,6 +764,66 @@ def landing_gear(S, nose_hinge_dy=0.30, nose_retract=((-1.0, 0.0, 0.0), 95.0), m
         empty("ref_gear_main_" + sfx, (s * gm["x"], gm["y"], zg))
 
 
+def top_z(S, x, y):
+    """The top of the fuselage at (x, y): the upper half of its cross-section there."""
+    r = np.asarray(S.fuselage_ring(y), float)
+    mid = 0.5 * (float(S.SPINE(y)) + float(S.KEEL(y)))
+    hi = r[(r[:, 2] > mid) & (r[:, 0] >= -1e-9)]
+    hi = hi[np.argsort(hi[:, 0])]
+    return float(np.interp(abs(x), hi[:, 0], hi[:, 2]))
+
+
+def _blade(part, foot, down, height, chord, sweep=0.55, thick=0.014):
+    """A swept blade antenna standing on (or hanging from) the skin at foot (0, y, z)."""
+    v = (0.0, 0.0, -1.0 if down else 1.0)
+    poly = [(-0.5 * chord, -0.01), (0.5 * chord, -0.01), (0.5 * chord - 0.30 * chord + sweep * height, height),
+            (0.5 * chord - 0.75 * chord + sweep * height, height)]
+    prism(part, foot, (0.0, -1.0, 0.0), v, poly, thick)
+
+
+STEALTH = ("f22", "f35", "j20", "su57")
+
+
+def antennas(S, jet):
+    """Blade antennas: one on the spine behind the canopy and one under the rear fuselage (the stealth jets keep
+    theirs flush), moved off any door or bay below; the side pitot probes of the jets that have them."""
+    part = Part("matte", None, color=(0.24, 0.25, 0.26))
+    closed = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("door_", "bay_", "hood_", "pylon"))]
+
+    def clear(y):
+        for o in closed:
+            ys = [(o.matrix_world @ Vector(c)).y for c in o.bound_box]
+            if min(ys) - 0.25 < y < max(ys) + 0.25:
+                return False
+        return True
+    if jet not in STEALTH:
+        y = float(S.Y_CAN1) - 0.85
+        _blade(part, (0.0, y, top_z(S, 0.0, y) - 0.012), False, 0.20, 0.26)
+        y = float(S.GEAR_MAIN["y"]) - 1.30
+        for _ in range(5):
+            if clear(y):
+                break
+            y -= 0.40
+        _blade(part, (0.0, y, belly_z(S, 0.0, y) + 0.012), True, 0.17, 0.22)
+    side = {"f15": 0.42, "f15a": 0.42, "fa18": 0.30, "typhoon": 0.38}.get(jet)
+    if side is not None:                                   # small L shaped probes on both sides of the nose
+        y = float(S.Y_WS0) + side * (float(S.Y_NOSE) - float(S.Y_WS0))
+        r = np.asarray(S.fuselage_ring(y), float)
+        k = int(np.argmax(r[:, 0]))
+        xs, zs = float(r[k, 0]), float(r[k, 2])
+        for s in (-1, 1):
+            tube(part, [(s * (xs - 0.02), y, zs), (s * (xs + 0.09), y + 0.02, zs)], [0.012, 0.010], 6, C_STEEL)
+            tube(part, [(s * (xs + 0.09), y - 0.02, zs), (s * (xs + 0.09), y + 0.20, zs)], [0.011, 0.007], 6, C_STEEL)
+    if jet == "t6":                                       # the T-6's pitot under the left wing
+        xw = -0.72 * float(S.X_WTIP)
+        yl = float(S.wing_le(abs(xw)))
+        zw = float(S.wing_z(abs(xw))) - 0.03
+        tube(part, [(xw, yl - 0.35, zw), (xw, yl - 0.25, zw - 0.10)], [0.015, 0.012], 6, C_STEEL)
+        tube(part, [(xw, yl - 0.30, zw - 0.10), (xw, yl + 0.30, zw - 0.10)], [0.014, 0.008], 6, C_STEEL)
+    if part.verts:
+        build_object("antennas", [part])
+
+
 def lights_and_refs(S, tail_light, vapor, gun, strobe_y=None, nozzles=None):
     xt = S.TIP_POD["x"] + S.TIP_POD["r"] if getattr(S, "TIP_POD", None) else S.X_WTIP
     zt = float(S.wing_z(S.X_WTIP))
@@ -654,6 +875,7 @@ def build_jet(S, M, painter, name, out_dir, web_dir, details=None, stores=None, 
     for fn in (details, stores, gear):
         if fn:
             fn()
+    antennas(S, name)
     c = dict(seat_y=S.Y_CAN1 + 0.75, floor_z=float(S.CANOPY_SILL_Z(0.5 * (S.Y_WS1 + S.Y_CAN1))) - 0.62,
              sill_z=float(S.CANOPY_SILL_Z(0.5 * (S.Y_WS1 + S.Y_CAN1))), width=0.40, russian=False, canopy_z=canopy_z_fn(S),
              deck_y=S.Y_WS0 - 0.05, sill_x_fn=S.CANOPY_SILL_X, sill_z_fn=S.CANOPY_SILL_Z, can1_y=S.Y_CAN1, ws0_y=S.Y_WS0)
@@ -665,9 +887,9 @@ def build_jet(S, M, painter, name, out_dir, web_dir, details=None, stores=None, 
     globals()["cockpit"](c)
     if refs:
         refs()
-    painted += [o for o in bpy.data.objects if o.type == "MESH" and (o.name.startswith(("door_", "bay_main", "bay_side", "hood_")) or o.name in
-                                                                         ("canopy_frame", "pylons"))]
-    paint(painted, painter, tex, name, size=texture)
+    painted += [o for o in bpy.data.objects if o.type == "MESH" and (o.name.startswith(("door_", "hood_")) or "bay" in o.keys() or
+                                                                         o.name in ("canopy_frame", "pylons"))]
+    paint(painted, painter, tex, name, size=texture, S=S)
     if getattr(S, "LENGTH_K", 1.0) != 1.0:              # the drawing's length off the real one (J-20)
         stretch_length(S.LENGTH_K)
     finish(out_dir, web_dir, name)
