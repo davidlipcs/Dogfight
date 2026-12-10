@@ -423,9 +423,13 @@ def _nacelle_ring(y_bot, d, seg=40, inset=0.0):
     cz, hh = 0.5 * (zt + zb), 0.5 * (zt - zb) - inset
     r = jk.rounded_ring(cx, cz, hw, hh, hh, n, n, seg)
     if hasattr(S, "nacelle_skew"):                       # a trapezoid mouth with leaning walls (Su-57)
-        sh, tp = S.nacelle_skew(y_bot)
+        sk = S.nacelle_skew(y_bot)
+        sh, tp = sk[0], sk[1]
         v = (r[:, 2] - cz) / max(hh, 1e-6)
+        u = (r[:, 0] - cx) / max(hw, 1e-6)
         r[:, 0] = cx + (r[:, 0] - cx) * (1.0 + tp * v) + sh * v
+        if len(sk) > 2:                                  # (F-35) the top lip sloping down outwards by sk[2] a side
+            r[:, 2] -= sk[2] * u * np.clip(v, 0.0, 1.0)
     rake = S.nacelle_rake(d)
     r[:, 1] = y_bot + rake * (r[:, 2] - zb)
     return r

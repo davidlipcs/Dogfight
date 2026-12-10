@@ -8,10 +8,10 @@ import jk
 from jk import Body, Line, Longeron
 
 
-def fuselage(table, sharp=None, sharp_top=None, fulls=(1.17, 1.05, 1.0, 1.10, 1.17)):
+def fuselage(table, sharp=None, sharp_top=None, fulls=(1.17, 1.05, 1.0, 1.10, 1.17), sharp_upper=None):
     """A fuselage from its table: rows (y, spine z, shoulder x, z, upper x, z, edge x, z, lower x, z, keel z).
-    -> (ring(y) function, SPINE line, KEEL line).  ``sharp`` / ``sharp_top``: (y0, y1) where the edge / the shoulder
-    is a crease (chines)."""
+    -> (ring(y) function, SPINE line, KEEL line).  ``sharp`` / ``sharp_top`` / ``sharp_upper``: (y0, y1) where the
+    edge / the shoulder / the upper line is a crease (chines, the foot of a hump)."""
     col = lambda i: [(r[0], r[i]) for r in table]
     body = Body([
         Longeron("spine", 0.0, col(1), full=fulls[0], n=6),
@@ -25,6 +25,7 @@ def fuselage(table, sharp=None, sharp_top=None, fulls=(1.17, 1.05, 1.0, 1.10, 1.
     def ring(y):
         body.L[3].sharp = bool(sharp and sharp[0] < y < sharp[1])
         body.L[1].sharp = bool(sharp_top and sharp_top[0] < y < sharp_top[1])
+        body.L[2].sharp = bool(sharp_upper and sharp_upper[0] < y < sharp_upper[1])
         return body.ring(y)
     return ring, Line(col(1)), Line(col(10))
 

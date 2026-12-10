@@ -15,45 +15,56 @@ import jk
 import jk_std
 
 NAME = "f35"
-GLASS = ((0.44, 0.38, 0.22), 0.40)          # the smoky gold canopy (jk_blend.GLASS)
+GLASS = ((0.16, 0.12, 0.08), 0.68)          # the dark smoky gold canopy (jk_blend.GLASS)
 Y_NOSE = 7.84
 Y_PITOT = 7.84
 Z_GROUND = -1.80
 
+# Checked against a head-on photo (camera fitted to the nose tip, the stabilator tips and the canopy): the body is
+# faceted, not round - behind the canopy a rounded hump with steep sides, at its foot flat shoulders sloping down
+# to the wing root; ahead of the intakes flat facets run from the canopy sill down and out to the intakes' top lips.  Under the canopy the
+# shoulder line is the sill, so the glass sits on the skin.
 _T = [
     # y      spine  shoul x z     upper x z      edge x z       lower x z      keel
     (7.84,  0.000, 0.00, 0.000, 0.00, 0.000, 0.00, 0.000, 0.00, 0.000, 0.000),
-    (7.50,  0.180, 0.10, 0.150, 0.14, 0.090, 0.16, 0.000, 0.11, -0.120, -0.160),
-    (7.00,  0.360, 0.19, 0.300, 0.26, 0.190, 0.30, 0.020, 0.21, -0.210, -0.270),
-    (6.50,  0.520, 0.27, 0.440, 0.38, 0.280, 0.45, 0.050, 0.31, -0.280, -0.350),
-    (6.00,  0.620, 0.32, 0.540, 0.46, 0.340, 0.55, 0.080, 0.38, -0.340, -0.420),
-    (5.00,  0.720, 0.38, 0.640, 0.55, 0.400, 0.66, 0.110, 0.46, -0.450, -0.550),
-    (4.00,  0.800, 0.42, 0.700, 0.66, 0.460, 0.80, 0.180, 0.52, -0.560, -0.650),
-    (3.40,  0.850, 0.45, 0.740, 0.75, 0.500, 0.95, 0.250, 0.56, -0.640, -0.720),
-    (3.00,  1.220, 0.62, 1.150, 1.05, 0.850, 1.25, 0.280, 0.62, -0.700, -0.760),
-    (2.00,  1.320, 0.80, 1.270, 1.25, 0.950, 1.55, 0.300, 0.75, -0.760, -0.800),
-    (0.00,  1.250, 0.90, 1.200, 1.40, 0.900, 1.85, 0.250, 0.90, -0.800, -0.850),
-    (-2.00, 1.200, 0.90, 1.150, 1.40, 0.880, 1.85, 0.250, 0.92, -0.800, -0.850),
-    (-3.50, 1.180, 0.88, 1.130, 1.35, 0.860, 1.75, 0.270, 0.90, -0.730, -0.780),
-    (-4.50, 1.050, 0.80, 1.000, 1.20, 0.800, 1.55, 0.300, 0.85, -0.650, -0.700),
-    (-5.50, 0.900, 0.55, 0.850, 0.90, 0.600, 1.20, 0.300, 0.75, -0.530, -0.580),
-    (-6.30, 0.750, 0.45, 0.720, 0.65, 0.500, 0.80, 0.250, 0.60, -0.420, -0.480),
-    (-6.50, 0.730, 0.40, 0.700, 0.58, 0.450, 0.66, 0.150, 0.50, -0.380, -0.490),
+    (7.50,  0.200, 0.10, 0.170, 0.14, 0.100, 0.16, 0.020, 0.11, -0.110, -0.150),
+    (7.00,  0.400, 0.19, 0.360, 0.27, 0.220, 0.31, 0.060, 0.21, -0.200, -0.270),
+    (6.50,  0.570, 0.25, 0.530, 0.39, 0.330, 0.46, 0.110, 0.31, -0.280, -0.360),
+    (6.20,  0.670, 0.29, 0.655, 0.44, 0.420, 0.52, 0.140, 0.35, -0.320, -0.400),
+    (5.50,  0.800, 0.48, 0.725, 0.62, 0.500, 0.70, 0.210, 0.42, -0.420, -0.490),
+    (5.00,  0.850, 0.51, 0.765, 0.70, 0.540, 0.79, 0.250, 0.47, -0.470, -0.550),
+    (4.40,  0.880, 0.51, 0.790, 0.82, 0.600, 0.90, 0.320, 0.51, -0.550, -0.620),
+    # (at the intakes the upper line is the top lips' inner end; the side below leans in under the lip like the
+    # intake's inner wall, inside it)
+    (3.90,  0.900, 0.51, 0.810, 0.98, 0.630, 0.87, 0.360, 0.53, -0.620, -0.680),
+    (3.40,  0.920, 0.51, 0.835, 1.03, 0.650, 0.86, 0.380, 0.52, -0.660, -0.720),
+    (3.00,  1.240, 0.52, 1.120, 0.90, 0.860, 1.05, 0.550, 0.58, -0.700, -0.760),
+    (2.00,  1.260, 0.56, 1.180, 0.95, 0.880, 1.55, 0.420, 0.75, -0.760, -0.800),
+    (0.00,  1.200, 0.58, 1.120, 0.96, 0.840, 1.85, 0.270, 0.90, -0.800, -0.850),
+    (-2.00, 1.170, 0.58, 1.090, 0.96, 0.840, 1.85, 0.270, 0.92, -0.800, -0.850),
+    (-3.50, 1.130, 0.57, 1.060, 0.96, 0.860, 1.75, 0.300, 0.90, -0.730, -0.780),
+    (-4.50, 1.020, 0.53, 0.970, 0.92, 0.840, 1.55, 0.360, 0.85, -0.650, -0.700),
+    (-5.50, 0.880, 0.48, 0.840, 0.85, 0.700, 1.20, 0.330, 0.75, -0.530, -0.580),
+    (-6.30, 0.740, 0.40, 0.710, 0.66, 0.520, 0.80, 0.260, 0.60, -0.420, -0.480),
+    (-6.50, 0.720, 0.38, 0.680, 0.60, 0.460, 0.66, 0.170, 0.50, -0.380, -0.490),
 ]
-fuselage_ring, SPINE, KEEL = jk_std.fuselage(_T, sharp=(-6.0, 7.6), sharp_top=(3.2, 7.0),
-                                             fulls=(1.40, 1.22, 1.0, 1.10, 1.17))   # the flat, faceted top of the F-35
+# behind the canopy: the hump over the engine (a rounded top, steep sides) and at its foot a crease, then the flat
+# shoulders the fins stand on, sloping down to the chine at the wing root
+fuselage_ring, SPINE, KEEL = jk_std.fuselage(_T, sharp=(-6.0, 7.6), sharp_top=(3.2, 7.4), sharp_upper=(-6.2, 2.6),
+                                             fulls=(1.17, 1.0, 1.0, 1.05, 1.12))
 
 
 def fuselage_stations():
     return jk.stations([(Y_NOSE, 7.00, 0.05), (7.00, 3.40, 0.12), (3.40, 3.00, 0.05), (3.00, -6.50, 0.16)])
 
 
-jk_std.Canopy(6.55, 5.60, 2.95,
-              top=[(6.55, 0.55), (6.20, 0.86), (5.80, 1.15), (5.40, 1.35), (4.80, 1.46), (4.00, 1.46), (3.40, 1.38),
+jk_std.Canopy(6.20, 5.40, 2.95,
+              top=[(6.20, 0.67), (5.90, 0.92), (5.50, 1.17), (5.00, 1.36), (4.50, 1.46), (4.00, 1.48), (3.40, 1.40),
                    (2.95, 1.25)],
-              sill_z=[(6.55, 0.54), (5.00, 0.72), (3.50, 0.82), (2.95, 0.86)],
-              sill_x=[(6.55, 0.30), (6.10, 0.42), (5.20, 0.48), (3.60, 0.48), (3.10, 0.40), (2.95, 0.32)],
-              bulge=[(6.55, 0.0), (6.0, 0.02), (5.0, 0.04), (3.6, 0.035), (2.95, 0.0)]).export(globals())
+              sill_z=[(6.20, 0.66), (5.50, 0.73), (5.00, 0.77), (4.00, 0.81), (3.50, 0.84), (2.95, 0.87)],
+              sill_x=[(6.20, 0.28), (5.80, 0.42), (5.20, 0.50), (3.60, 0.50), (3.10, 0.42), (2.95, 0.34)],
+              bulge=[(6.20, 0.0), (5.60, 0.02), (4.80, 0.045), (3.60, 0.035), (2.95, 0.0)]).export(globals())
+CANOPY_ARCHES = ((Y_CAN1 + 0.05, 0.035),)   # one piece: no windscreen bow, only the frame's rear bow
 
 jk_std.wing(globals(), le=[(1.70, 0.55), (1.85, 0.42), (5.41, -2.52)], te=[(1.70, -4.26), (4.90, -3.98), (5.41, -3.35)],
             z=0.25, t=[(1.70, 0.050), (3.50, 0.042), (5.41, 0.035)], x_tip=5.41)
@@ -61,11 +72,12 @@ FLAP = (1.95, 3.60, 0.90, 0.75)
 AIL = (3.60, 5.15, 0.75, 0.60)
 LEF = (1.95, 5.20, 0.50, 0.32)
 
-# the caret intakes (raked: the top lip forward), merging into the body
+# the caret intakes: in the head-on photo the mouths are parallelograms leaning out at the top (the outer wall
+# parallel to the body's side), the top lip sloping down outwards from the body; raked (the top lip forward)
 Y_FACE_TOP, Y_FACE_BOT = 3.90, 3.40
 _N = [
-    (3.40, 0.86, 1.45, 0.48, -0.42, 6.0),
-    (2.40, 0.88, 1.55, 0.50, -0.50, 5.0),
+    (3.40, 0.82, 1.48, 0.51, -0.40, 6.0),
+    (2.40, 0.86, 1.55, 0.52, -0.48, 5.0),
     (1.00, 0.90, 1.62, 0.45, -0.55, 3.5),
     (0.00, 0.92, 1.62, 0.40, -0.55, 3.0),
 ]
@@ -76,14 +88,14 @@ NOZZLE = dict(x=0.0, z=0.12, y0=-6.40, y1=-7.50, r0=0.62, r1=0.55, petals=15, st
 
 
 def nacelle_rake(d):
-    return (Y_FACE_TOP - Y_FACE_BOT) / (0.48 + 0.42) * max(0.0, 1.0 - d / 1.2) ** 1.4
+    return (Y_FACE_TOP - Y_FACE_BOT) / (0.51 + 0.40) * max(0.0, 1.0 - d / 1.2) ** 1.4
 
 
 def nacelle_skew(y):
-    """The caret mouth: the outer wall leans in at the top like the body's faceted side (a parallelogram, not a
-    round pipe); it fades out going back into the body."""
+    """The mouth's lean: the top edge 0.19 m out, the bottom 0.19 m in (both walls parallel to the body side), the
+    top lip 0.11 m higher at its inner end than at its outer; it fades out going back into the body."""
     k = float(np.clip((y - 0.6) / (Y_FACE_BOT - 0.6), 0.0, 1.0))
-    return -0.07 * k, -0.16 * k
+    return 0.19 * k, 0.0, 0.11 * k
 
 
 def nacelle_stations():

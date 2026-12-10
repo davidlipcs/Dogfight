@@ -35,16 +35,31 @@ OUT = os.path.join(ROOT, "models", "f35")
 WEB = os.path.join(ROOT, "web", "assets")
 
 
+def skin_z(x, y):
+    """The top of the skin at (x, y) (from the fuselage section)."""
+    r = S.fuselage_ring(y)
+    r = r[r[:, 2] > 0.0]
+    r = r[np.argsort(r[:, 0])]
+    return float(np.interp(x, r[:, 0], r[:, 2]))
+
+
+GUN_X = 0.72
+GUN_Z = skin_z(GUN_X, 2.40) - 0.01                # the muzzle port at the front of the fairing
+
+
 def details():
     metal, grey, dark = Part("metal", None, color=C_STEEL), Part("matte", None, color=(0.45, 0.46, 0.46)), \
         Part("matte", None, color=C_DARK)
     # the EOTS window under the nose (the faceted sapphire)
-    box(dark, (0.0, 6.55, float(S.KEEL(6.55)) - 0.01), (0.12, 0.20, 0.03), color=(0.15, 0.13, 0.10))
+    box(dark, (0.0, 5.95, float(S.KEEL(5.95)) - 0.02), (0.13, 0.26, 0.05), color=(0.15, 0.13, 0.10))
     prism(grey, (0, -1.00, float(S.SPINE(-1.00))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.30, 0.0), (-0.34, 0.12), (-0.20, 0.12)], 0.012)
-    # the GAU-22 gun fairing on the left shoulder
-    tube(grey, [(-0.72, 2.40, 0.98), (-0.72, 0.60, 0.98)], [0.07, 0.09], 10, (0.45, 0.46, 0.46))
-    tube(dark, [(-0.72, 2.42, 0.98), (-0.72, 2.36, 0.98)], 0.035, 8, C_BLACK)
+    # the GAU-22 gun fairing on the left shoulder: a long low bulge following the skin (painted like the jet)
+    paint = Part("paint", "auto")
+    ys = np.linspace(2.40, 0.60, 7)
+    tube(paint, [(-GUN_X, y, skin_z(GUN_X, y) - 0.025) for y in ys], np.linspace(0.07, 0.09, len(ys)), 10, squash=0.6)
+    tube(dark, [(-GUN_X, 2.42, GUN_Z), (-GUN_X, 2.36, GUN_Z)], 0.03, 8, C_BLACK)
     build_object("details", [metal, grey, dark])
+    build_object("gun_fairing", [paint])
 
 
 # the weapon bays: one each side of the keel between the intake ducts, 3.8 m long; each has a narrow inboard door
@@ -79,7 +94,7 @@ def gear():
 
 
 def refs():
-    B.lights_and_refs(S, tail_light=(0.0, -7.50, 0.55), vapor=(1.80, 0.20, 0.30), gun=(-0.72, 2.42, 0.98))
+    B.lights_and_refs(S, tail_light=(0.0, -7.50, 0.55), vapor=(1.80, 0.20, 0.30), gun=(-GUN_X, 2.42, GUN_Z))
 
 
 B.build_jet(S, M, f35_paint.painter, "f35", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
