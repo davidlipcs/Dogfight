@@ -38,14 +38,14 @@ WEB = os.path.join(ROOT, "web", "assets")
 def details():
     metal, grey, dark = Part("metal", None, color=C_STEEL), Part("matte", None, color=(0.50, 0.56, 0.62)), \
         Part("matte", None, color=C_DARK)
-    B.pitot(metal, S.Y_NOSE - 0.02, S.Y_PITOT, -0.42, r=0.03, vanes=False)
+    B.pitot(metal, S.Y_NOSE - 0.02, S.Y_PITOT, float(S.KEEL(S.Y_NOSE)), r=0.03, vanes=False)
     ball = Part("glass", None)
     B.ball(ball, (0.22, 5.25, float(S.SPINE(5.25)) - 0.06), 0.15)          # OLS-35 ahead of the windscreen
     for s in (-1, 1):                                                        # pitot tubes on the nose sides
-        tube(metal, [(s * 0.40, 8.40, -0.30), (s * 0.40, 8.85, -0.30)], [0.018, 0.012], 8)
+        tube(metal, [(s * 0.54, 8.35, -0.30), (s * 0.50, 8.85, -0.31)], [0.018, 0.012], 8)
     prism(grey, (0, -0.80, float(S.SPINE(-0.80))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.40, 0.0), (-0.45, 0.20), (-0.28, 0.20)], 0.014)
     prism(grey, (0, 1.80, float(S.KEEL(1.80))), (0, 1, 0), (0, 0, -1), [(0.0, 0.0), (-0.32, 0.0), (-0.36, 0.14), (-0.2, 0.14)], 0.012)
-    tube(dark, [(0.98, 2.25, 0.20), (0.98, 1.95, 0.20)], 0.05, 10, C_BLACK)       # GSh-30-1, right LERX root
+    tube(dark, [(0.98, 2.25, 0.62), (0.98, 1.95, 0.62)], 0.05, 10, C_BLACK)       # GSh-30-1, right LERX root
     build_object("details", [metal, grey, dark, ball])
 
 
@@ -59,13 +59,13 @@ def gear():
     B.landing_gear(S, nose_hinge_dy=0.35,
                    nose_doors=[((0.24, gn["y"] + 0.95, zk - 0.02), (0.24, gn["y"] - 0.45, zk - 0.02),
                                 (0.27, gn["y"] + 0.25, zk - 0.45), 86.0)],
-                   main_hinge=(gm["x"] - 0.06, gm["y"] - 0.25, -0.05),
+                   main_hinge=(gm["x"] - 0.06, gm["y"] - 0.25, 0.20),
                    main_doors=[((1.80, gm["y"] + 0.85, -0.25), (1.80, gm["y"] - 0.75, -0.25), (1.94, gm["y"] + 0.05, -0.95), 80.0)])
 
 
 def refs():
-    B.lights_and_refs(S, tail_light=(0.0, -11.08, 0.0), vapor=(1.70, 1.60, 0.03), gun=(0.98, 1.95, 0.20))
+    B.lights_and_refs(S, tail_light=(0.0, -11.08, 0.0), vapor=(1.70, 1.60, 0.38), gun=(0.98, 1.95, 0.62))
 
 
 B.build_jet(S, M, su35_paint.painter, "su35", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(style="flanker", width=0.44))
+            cockpit=dict(style="flanker", width=0.42))

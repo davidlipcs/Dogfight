@@ -340,7 +340,7 @@ export const SU35 = {
   emptyMass: 18400, internalFuel: 11500, wingArea: 62, wingSpan: 15.3, length: 21.9,
   engines: 2, thrustDry: 172600, thrustAb: 284000, fuelFlowDry: 3.6, fuelFlowAb: 15.5,
   clAlpha: 3.8, clMax: 1.9, alphaStall: 32, alphaLimit: 28, cd0: 0.022, kInduced: 0.12, pylonCd: 0.0012,
-  gMax: 9, gMin: -3, rollRate: 260, hp: 130, rcsFront: 10, rcsSide: 20, gearHeight: 2.95, tailStrike: 13, rotateIas: 72,
+  gMax: 9, gMin: -3, rollRate: 260, hp: 130, rcsFront: 10, rcsSide: 20, gearHeight: 3.37, tailStrike: 13, rotateIas: 72,
   hitboxes: [[[0, 0, 0], [1.6, 10.5, 1.0]], [[0, -3.5, 0.1], [7.6, 2.4, 0.3]], [[0, -9, 1.6], [4.6, 1.2, 2.2]]],
   gun: SU_GUN, gunPos: [1.0, 5.5, 0.3], radar: { ...APG82, name: 'N035 Irbis-E', rwrSymbol: '35' },
   tvc: { vector: 15, alphaNormal: 32, alphaPostStall: 90, rollRate: 320, pitchRate: 2.5, thrustScale: 1.1, kScale: 0.8, clMax: 2.5, lowSpeedAuthority: 0.7 },
