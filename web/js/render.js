@@ -7,27 +7,28 @@ import { patterned } from './skinart.js';
 import { buildPilot } from './pilotmodel.js';
 import { Effects, FRAME } from './fx.js';
 import { splitAircraft, groupOf, Wrecks, Parachute, along } from './wreck.js';
+import { Sky, SkyEnvironment, FOG, CLOUD, litCloudMaterial, cloudPuffTexture } from './atmo.js';
+import { Post } from './post.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.45, 0.55, 0.70).normalize();
 const HORIZON = new THREE.Color(0.72, 0.81, 0.90);
-const ZENITH = new THREE.Color(0.19, 0.38, 0.72);
 // time of day presets: sun (or moon) direction and light, sky gradient, fog, sea, clouds, reflections
 const TIMES = {
   day: { sun: [-0.45, 0.55, 0.70], sunCol: 0xfff4e0, sunI: 2.2, sky: 0xbcd2f0, ground: 0x4a5236, hemiI: 0.95,
     hor: [0.72, 0.81, 0.90], zen: [0.19, 0.38, 0.72], below: [0.62, 0.70, 0.76], glow: [1, 0.95, 0.85], glowK: 0.22,
-    fog: 1.9e-5, sea: 0x2b5674, cloud: 0xffffff, sprite: 0xfff2cc, spriteS: 120, exposure: 1.0, stars: false,
+    fog: 1.9e-5, sea: 0x2b5674, cloud: 0xffffff, sprite: 0xfff2cc, spriteS: 120, exposure: 1.0, stars: false, disc: 14, cirrus: 0.55,
     env: ['#3a66b8', '#c9daf0', '#e8eef5', '#5a6a4a', '#2c3424'] },
   sunset: { sun: [-0.82, 0.52, 0.11], sunCol: 0xffa465, sunI: 2.4, sky: 0x9c8fb8, ground: 0x3d3326, hemiI: 0.72,
     hor: [0.98, 0.66, 0.42], zen: [0.20, 0.26, 0.50], below: [0.52, 0.44, 0.42], glow: [1, 0.55, 0.22], glowK: 0.95,
-    fog: 2.3e-5, sea: 0x2d3d57, cloud: 0xffcfae, sprite: 0xffb070, spriteS: 170, exposure: 1.05, stars: false,
+    fog: 2.3e-5, sea: 0x2d3d57, cloud: 0xffcfae, sprite: 0xffb070, spriteS: 170, exposure: 1.05, stars: false, disc: 9, cirrus: 0.7,
     env: ['#33407a', '#e9a77a', '#ffd2a0', '#4a3c2c', '#211a14'] },
   overcast: { sun: [-0.3, 0.4, 0.86], sunCol: 0xdfe5ea, sunI: 0.95, sky: 0xc7ced5, ground: 0x575c50, hemiI: 1.45,
     hor: [0.70, 0.73, 0.76], zen: [0.50, 0.55, 0.60], below: [0.62, 0.65, 0.67], glow: [1, 1, 1], glowK: 0.04,
-    fog: 4.2e-5, sea: 0x3c505c, cloud: 0xc3c8cd, sprite: null, spriteS: 0, exposure: 1.0, stars: false,
+    fog: 4.2e-5, sea: 0x3c505c, cloud: 0xc3c8cd, sprite: null, spriteS: 0, exposure: 1.0, stars: false, disc: 0, cirrus: 0,
     env: ['#7d8791', '#b8bfc6', '#c9cfd4', '#555a50', '#2e322c'] },
   night: { sun: [0.35, -0.55, 0.62], sunCol: 0x9fb4ff, sunI: 0.32, sky: 0x2a3550, ground: 0x0e1014, hemiI: 0.3,
     hor: [0.07, 0.10, 0.17], zen: [0.01, 0.015, 0.05], below: [0.035, 0.045, 0.06], glow: [0.55, 0.65, 1], glowK: 0.12,
-    fog: 2.0e-5, sea: 0x0a1424, cloud: 0x343c4a, sprite: 0xe4ebff, spriteS: 45, exposure: 0.95, stars: true,
+    fog: 2.0e-5, sea: 0x0a1424, cloud: 0x343c4a, sprite: 0xe4ebff, spriteS: 45, exposure: 0.95, stars: true, disc: 2.5, cirrus: 0.25,
     env: ['#05070f', '#141c30', '#202a40', '#0b0d10', '#040506'] },
 };
 
@@ -110,28 +111,12 @@ function addGroundDetail(mat, tex) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nvarying vec3 vGround;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float dd = length(vGround - cameraPosition);
+        float dd = length(vGround - fogCam);
         float d1 = texture2D(detailMap, vGround.xy / 37.0).r, d2 = texture2D(detailMap, vGround.xy / 410.0).r;
         float fadeNear = 1.0 - smoothstep(1500.0, 6000.0, dd);
         diffuseColor.rgb *= mix(1.0, (0.55 + 0.9 * d1), 0.55 * fadeNear) * (0.75 + 0.5 * d2);`);
   };
   mat.customProgramCacheKey = () => 'ground-detail';
-}
-
-function puffTexture(seed = 3) {
-  const size = 128, r = rng(seed);
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d');
-  for (let k = 0; k < 9; k++) {
-    const x = size * r.uniform(0.3, 0.7), y = size * r.uniform(0.3, 0.68), rad = size * r.uniform(0.16, 0.3);
-    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
-    const shade = Math.round(255 * (0.86 + 0.14 * (1 - y / size)));
-    grd.addColorStop(0, `rgba(${shade},${shade},${shade},0.95)`);
-    grd.addColorStop(1, `rgba(${shade},${shade},${shade},0)`);
-    g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
-  }
-  return new THREE.CanvasTexture(c);
 }
 
 // ------------------------------------------------------------------- models
@@ -345,7 +330,7 @@ export class Models {
     return model;
   }
   makeEnv() {
-    // tiny equirect sky for reflections (canopy, paint sheen); repainted for the time of day (paintEnv)
+    // tiny painted sky for reflections until the scene makes the real one (SceneView -> useEnv)
     const c = this.envCanvas = document.createElement('canvas');
     c.width = 256; c.height = 128;
     const t = new THREE.CanvasTexture(c);
@@ -353,6 +338,14 @@ export class Models {
     this.envTex = t;
     this.paintEnv(TIMES.day.env, true);
     return t;
+  }
+  // the real sky's reflection (atmo.js SkyEnvironment) instead of the painted one: the materials made so far
+  // switch to it, later ones take it from this.env
+  useEnv(tex) {
+    const old = this.env;
+    this.env = tex;
+    const mats = [this.mat.glass, ...Object.values(this.skin)];
+    for (const m of mats) if (m.envMap === old) { m.envMap = tex; m.needsUpdate = true; }
   }
   paintEnv(cols, sun) {
     const g = this.envCanvas.getContext('2d');
@@ -588,16 +581,26 @@ export class SceneView {
     this.wrecks = new Wrecks(scene, this.fx);      // the pieces of jets blown apart (wreck.js)
     this.chutes = [];                              // the pilots who got out of them
     this.visuals = new Map(); this.missileVis = new Map();
-    this.buildSky(); this.buildSea(); this.buildTerrain(); this.buildClouds(); this.buildAirfield();
+    this.post = new Post(renderer);               // HDR picture, bloom, colour grade (post.js)
+    this.atmo = new Sky();                         // the sky shader, the fog's colour and haze (atmo.js)
+    this.buildSky();
+    this.envGen = new SkyEnvironment(renderer, this.atmo);
+    this.atmo.set(TIMES.day, SUN_DIR);
+    this.models.useEnv(this.envGen.capture());     // reflections of this sky on the jets, the canopy, the sea
+    this.buildSea(); this.buildTerrain(); this.buildClouds(); this.buildAirfield();
     this.warmup = true;            // first update(): compile every shader once, so nothing stalls later
-    this.time = 0; this.cockpitView = false; this.quality = 'high'; this.timeOfDay = 'day';
+    this.time = 0; this.cockpitView = false; this.quality = 'high';
+    this.setQuality('high');
+    this.setTimeOfDay('day');
   }
   // graphics quality: low hides the clouds and the contrails (the pixel ratio is set by the game)
   setQuality(q) {
     const was = this.quality;
     this.quality = q;
     this.fx.setQuality(q);
-    if (this.clouds && was !== q && this.cloudCount !== CLOUDS[q]) { this.scene.remove(this.clouds); this.buildClouds(); if (this.timeOfDay) for (const m of this.cloudMats) m.color.setHex((TIMES[this.timeOfDay] || TIMES.day).cloud); }
+    this.post.setQuality(q);
+    this.atmo.setCirrusQuality(q !== 'low');
+    if (this.clouds && was !== q && this.cloudCount !== CLOUDS[q]) { this.scene.remove(this.clouds); this.buildClouds(); if (this.timeOfDay) this.setTimeOfDay(this.timeOfDay); }
     if (this.clouds) this.clouds.visible = q !== 'low';
     const sh = { high: [2048, 70], ultra: [4096, 130] }[q], sun = this.sunLight;
     sun.castShadow = !!sh;
@@ -605,6 +608,7 @@ export class SceneView {
     if (sh) { const c = sun.shadow.camera; c.left = -sh[1]; c.right = sh[1]; c.top = sh[1]; c.bottom = -sh[1]; c.updateProjectionMatrix(); }
     this.shadowBox = sh ? sh[1] : 0;
     if (this.seaMat) { this.seaMat.normalMap = q === 'low' ? null : this.waterTex; this.seaMat.needsUpdate = true; }
+    if (this.sunDir && was !== q) this.setTimeOfDay(this.timeOfDay);   // (the sun's glow depends on the bloom)
   }
   setTimeOfDay(name) {
     const t = TIMES[name] || TIMES.day;
@@ -620,45 +624,33 @@ export class SceneView {
     this.paintSky(t, dir);
     this.sunSprite.visible = !!t.sprite;
     if (t.sprite) {
-      this.sunSprite.material.color.setHex(t.sprite);
+      // with bloom (post.js) the sun disc glows by itself: the painted glow is kept fainter
+      this.sunSprite.material.color.setHex(t.sprite).multiplyScalar(this.post.enabled ? 0.55 : 1);
       this.sunSprite.scale.set(t.spriteS, t.spriteS, 1);
       this.sunSprite.position.copy(dir).multiplyScalar(900);
     }
     this.stars.visible = t.stars;
-    this.seaMat.color.setHex(t.sea);
-    this.seaMat.envMapIntensity = t.stars ? 0.25 : 1.0;
+    // water barely scatters light itself: a dark body colour, and the sky's reflection (stronger at grazing
+    // angles) gives the bright horizon and the blue near it
+    this.seaMat.color.setHex(t.sea).multiplyScalar(0.42);
+    this.seaMat.envMapIntensity = t.stars ? 0.6 : 1.0;
     for (const m of this.cloudMats) m.color.setHex(t.cloud);
-    this.models.paintEnv(t.env, !!t.sprite && !t.stars);
+    // the clouds' light: the sun's colour and the sky's, as tints around 1 (the cloud colour sets the level)
+    const tintOf = (hex, k) => { const c = new THREE.Color(hex), m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), k); };
+    CLOUD.sunCol.value.copy(tintOf(t.sunCol, 0.35));
+    CLOUD.ambient.value.copy(tintOf(t.sky, 0.55));
+    this.post.setGrade(this.timeOfDay);
+    if (this.envGen) this.envGen.capture();        // the reflections follow the new sky
     this.renderer.toneMappingExposure = t.exposure;
   }
-  // sky dome colours: the gradient from the horizon to the zenith, plus a glow around the sun
+  // the sky shader's colours (atmo.js): the gradient from the horizon to the zenith, the glow around the sun,
+  // the sun disc, the cirrus; the fog takes the same horizon colour and glow
   paintSky(t, dir) {
-    const geo = this.sky.geometry, p = geo.attributes.position, col = geo.attributes.color;
-    const hor = new THREE.Color(...t.hor), zen = new THREE.Color(...t.zen), below = new THREE.Color(...t.below), glow = new THREE.Color(...t.glow);
-    const d = new THREE.Vector3(), c = new THREE.Color(), flatSun = new THREE.Vector3(dir.x, dir.y, 0).normalize();
-    for (let i = 0; i < p.count; i++) {
-      d.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
-      const el = d.z;
-      if (el < 0) c.copy(below); else c.copy(hor).lerp(zen, Math.pow(clamp(el / 0.75, 0, 1), 0.8));
-      const around = Math.max(0, d.dot(dir)), flat = Math.max(0, new THREE.Vector3(d.x, d.y, 0).normalize().dot(flatSun));
-      const k = t.glowK * (Math.pow(around, 6) + 0.45 * Math.pow(flat, 3) * Math.pow(1 - Math.min(1, Math.abs(el) * 2.5), 2));
-      c.r = Math.min(1, c.r + glow.r * k); c.g = Math.min(1, c.g + glow.g * k); c.b = Math.min(1, c.b + glow.b * k);
-      col.setXYZ(i, c.r, c.g, c.b);
-    }
-    col.needsUpdate = true;
+    this.atmo.set(t, dir);
   }
 
   buildSky() {
-    const geo = new THREE.SphereGeometry(1000, 32, 16).rotateX(Math.PI / 2);   // poles on the z axis
-    const col = [], p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const el = p.getZ(i) / 1000;
-      const c = el < 0 ? new THREE.Color(0.62, 0.70, 0.76) : HORIZON.clone().lerp(ZENITH, Math.pow(clamp(el / 0.75, 0, 1), 0.8));
-      col.push(c.r, c.g, c.b);
-    }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    this.sky = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false }));
-    this.sky.renderOrder = -10;
+    this.sky = this.atmo.mesh();
     const sunMat = new THREE.SpriteMaterial({ map: softTexture(64, 2.5), color: 0xfff2cc, blending: THREE.AdditiveBlending, fog: false, depthTest: false, depthWrite: false });
     this.sunSprite = new THREE.Sprite(sunMat);
     this.sunSprite.scale.set(120, 120, 1);
@@ -684,6 +676,15 @@ export class SceneView {
     this.waterTex.repeat.set(320000 / 140, 320000 / 140);
     this.seaMat = new THREE.MeshStandardMaterial({ color: 0x2b5674, roughness: 0.16, metalness: 0.05, normalMap: this.waterTex,
       normalScale: new THREE.Vector2(0.55, 0.55), envMap: this.models.env, envMapIntensity: 1.0 });
+    this.seaMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;', `
+        vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;
+        float seaFar = smoothstep( 1500.0, 25000.0, length( vViewPosition ) );
+        mapN = normalize( vec3( mapN.xy * mix( 1.0, 0.45, seaFar ), mapN.z ) );`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix( roughnessFactor, 0.3, smoothstep( 2500.0, 40000.0, length( vViewPosition ) ) );`);
+    };
+    this.seaMat.customProgramCacheKey = () => 'sea-3';
     const m = this.seaMesh = new THREE.Mesh(g, this.seaMat);
     m.position.z = -1.5;
     this.scene.add(m);
@@ -799,20 +800,13 @@ export class SceneView {
     return m;
   }
   buildClouds() {
-    const tex = this.puffTex || (this.puffTex = puffTexture()), r = rng(5), lim = this.terrain.half * 0.95;
+    const tex = this.puffTex || (this.puffTex = cloudPuffTexture()), r = rng(5), lim = this.terrain.half * 0.95;
     const count = this.cloudCount = CLOUDS[this.quality] || 70;
-    // every puff is one instance of a camera-facing quad: three draw calls (one per opacity) for all the clouds
-    const opac = [0.75, 0.85, 0.95];
-    const mats = this.cloudMats = opac.map((o) => {
-      const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: o, depthWrite: false });
-      m.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>',
-          `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-           mvPosition.xy += position.xy * length(vec3(instanceMatrix[0]));
-           gl_Position = projectionMatrix * mvPosition;`);
-      };
-      return m;
-    });
+    // every puff is one instance of a camera-facing quad, lit like a volume (atmo.js litCloudMaterial): three
+    // draw calls (one per opacity) for all the clouds
+    const opac = [0.8, 0.9, 0.97];
+    CLOUD.base.value.set(2350, 3800);                // their bases are darker than their tops
+    const mats = this.cloudMats = opac.map((o) => litCloudMaterial(tex, o));
     const puffs = [[], [], []];
     for (let k = 0; k < count; k++) {
       const cx = r.uniform(-lim, lim), cy = r.uniform(-lim, lim), cz = r.uniform(2600, 3600), size = r.uniform(500, 1100);
@@ -1246,13 +1240,23 @@ export class SceneView {
     if (this.geo) this.setGeo(this.geo);
   }
   render() {
-    if (this.warmup) { this.warmup = false; this.compileAll(); }
     const r = this.renderer, cam = this.camera;
+    // post-processing on: the scene goes into the linear HDR picture; three.js (r149) would apply the tone
+    // curve there too, so it is switched off for the scene and applied once at the end (post.js)
+    const post = this.post.begin(), tm = r.toneMapping;
+    if (post) r.toneMapping = THREE.NoToneMapping;
+    if (this.warmup) { this.warmup = false; this.compileAll(); }
     const now = performance.now(), dt = Math.min(0.1, (now - (this.lastRender || now)) / 1000);
     this.lastRender = now;
     if (this.gtiles) this.gtiles.update(dt, cam, r);
     this.time += 0;                                    // (the waves move with the wall clock)
     if (this.waterTex) this.waterTex.offset.set((now * 0.0000035) % 1, (now * 0.0000021) % 1);
+    this.atmo.update(cam, now / 1000);
+    FOG.cam.x = cam.position.x; FOG.cam.y = cam.position.y; FOG.cam.z = cam.position.z;
+    CLOUD.cam.value.copy(cam.position);
+    const sd = this.sunDir || SUN_DIR;
+    CLOUD.sunWorld.value.copy(sd);
+    CLOUD.sunView.value.copy(sd).transformDirection(cam.matrixWorldInverse);
     if (this.shadowBox) {                              // the shadow box: around the point 40 % of the way into it
       const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(this.shadowBox * 0.4).add(cam.position);
       const s = this.sunLight, step = this.shadowBox * 2 / s.shadow.mapSize.x;
@@ -1262,7 +1266,11 @@ export class SceneView {
     }
     r.autoClear = true;
     r.render(this.scene, cam);
-    if (!this.cockpitView) return;
+    if (this.cockpitView) this.renderCockpit(r, cam);
+    if (post) { r.toneMapping = tm; this.post.end(); }
+  }
+  // the own jet in the cockpit view: a second pass on layer 1 with a tiny near plane
+  renderCockpit(r, cam) {
     const cc = this.cockpitCam;
     cc.position.copy(cam.position); cc.quaternion.copy(cam.quaternion);
     const vw = cam.view && cam.view.enabled ? cam.view : null;

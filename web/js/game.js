@@ -162,7 +162,10 @@ class FlightCamera {
     cam.quaternion.copy(q);
     const panel = this.cockpit && this.panelLook && ac.alive && !f;
     const b = this.baseFov;
-    const target = panel ? this.panelFov : f ? b : [this.cockpit ? b + 5 : b, b * 0.64, b * 0.4][this.zoom];
+    // speed widens the view a little (up to 5 degrees between ~700 and ~1900 km/h): the world rushes past
+    const fast = ac.alive && !f && !panel && this.zoom === 0 ? clamp((ac.speed - 200) / 330, 0, 1) : 0;
+    this.speedFov = (this.speedFov || 0) + (fast * 5 - (this.speedFov || 0)) * Math.min(1, dt * 1.5);
+    const target = (panel ? this.panelFov : f ? b : [this.cockpit ? b + 5 : b, b * 0.64, b * 0.4][this.zoom]) + this.speedFov;
     this.fov += (target - this.fov) * Math.min(1, dt * 8);
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     // cockpit: the picture is shifted (lens shift, no rotation) so the HUD sits above the screen centre and
