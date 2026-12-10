@@ -108,5 +108,5 @@ STAB = jk.Surface([(1.08, Y0 - 12.10, Y0 - 14.65, STAB_Z, 0.040), (2.79, Y0 - 14
                   airfoil=jk.biconvex_t, nc=14)
 STAB_PIVOT = Y0 - 13.70
 
-GEAR_NOSE = dict(y=Y0 - 5.13, x=0.0, r=0.25, w=0.16, twin=False)
+GEAR_NOSE = dict(y=Y0 - 5.34, x=0.0, r=0.25, w=0.16, twin=False)     # wheelbase 4.00 m
 GEAR_MAIN = dict(y=Y0 - 9.34, x=1.18, r=0.36, w=0.26)

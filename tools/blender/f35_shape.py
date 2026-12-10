@@ -40,7 +40,8 @@ _T = [
     (-6.30, 0.750, 0.45, 0.720, 0.65, 0.500, 0.80, 0.250, 0.60, -0.420, -0.480),
     (-6.50, 0.730, 0.40, 0.700, 0.58, 0.450, 0.66, 0.150, 0.50, -0.380, -0.490),
 ]
-fuselage_ring, SPINE, KEEL = jk_std.fuselage(_T, sharp=(-6.0, 7.6), sharp_top=(3.2, 7.0))
+fuselage_ring, SPINE, KEEL = jk_std.fuselage(_T, sharp=(-6.0, 7.6), sharp_top=(3.2, 7.0),
+                                             fulls=(1.40, 1.22, 1.0, 1.10, 1.17))   # the flat, faceted top of the F-35
 
 
 def fuselage_stations():
@@ -63,9 +64,9 @@ LEF = (1.95, 5.20, 0.50, 0.32)
 # the caret intakes (raked: the top lip forward), merging into the body
 Y_FACE_TOP, Y_FACE_BOT = 3.90, 3.40
 _N = [
-    (3.40, 0.86, 1.45, 0.48, -0.42, 3.0),
-    (2.40, 0.88, 1.55, 0.50, -0.50, 3.0),
-    (1.00, 0.90, 1.62, 0.45, -0.55, 3.0),
+    (3.40, 0.86, 1.45, 0.48, -0.42, 6.0),
+    (2.40, 0.88, 1.55, 0.50, -0.50, 5.0),
+    (1.00, 0.90, 1.62, 0.45, -0.55, 3.5),
     (0.00, 0.92, 1.62, 0.40, -0.55, 3.0),
 ]
 NACELLE = [jk.Line([(r[0], r[i]) for r in _N]) for i in range(1, 6)]
@@ -76,6 +77,13 @@ NOZZLE = dict(x=0.0, z=0.12, y0=-6.40, y1=-7.50, r0=0.62, r1=0.55, petals=15, st
 
 def nacelle_rake(d):
     return (Y_FACE_TOP - Y_FACE_BOT) / (0.48 + 0.42) * max(0.0, 1.0 - d / 1.2) ** 1.4
+
+
+def nacelle_skew(y):
+    """The caret mouth: the outer wall leans in at the top like the body's faceted side (a parallelogram, not a
+    round pipe); it fades out going back into the body."""
+    k = float(np.clip((y - 0.6) / (Y_FACE_BOT - 0.6), 0.0, 1.0))
+    return -0.07 * k, -0.16 * k
 
 
 def nacelle_stations():

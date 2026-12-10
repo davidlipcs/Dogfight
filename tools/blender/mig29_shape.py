@@ -211,5 +211,5 @@ STAB = Surface([
 STAB_PIVOT = -5.10
 
 # ------------------------------------------------------------------ landing gear (side view)
-GEAR_NOSE = dict(y=3.05, x=0.0, r=0.27, w=0.18, twin=True)
-GEAR_MAIN = dict(y=-0.82, x=1.30, r=0.42, w=0.28)
+GEAR_NOSE = dict(y=2.825, x=0.0, r=0.27, w=0.18, twin=True)       # wheelbase 3.65 m
+GEAR_MAIN = dict(y=-0.82, x=1.545, r=0.42, w=0.28)     # track 3.09 m

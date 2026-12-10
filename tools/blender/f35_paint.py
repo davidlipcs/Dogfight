@@ -77,11 +77,11 @@ def painter(pos, nrm, oid, names, mask):
                                                             (0.0, 1.45), 0.09))
     rgb = P.mix(rgb, MARK, 0.9 * txt)
 
-    rough = np.full(len(p), 0.38) + 0.05 * (P.fbm(p, 0.6, 2, seed=21) - 0.5)
+    rough = np.full(len(p), 0.55) + 0.05 * (P.fbm(p, 0.6, 2, seed=21) - 0.5)     # the matte radar absorbent skin
     out_rgb = np.zeros((H, W, 3), np.float32)
     out_r = np.zeros((H, W), np.float32)
     out_m = np.zeros((H, W), np.float32)
     out_rgb[mask] = rgb
     out_r[mask] = rough
-    out_m[mask] = 0.25
+    out_m[mask] = 0.12
     return out_rgb, out_r, out_m
