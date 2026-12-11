@@ -52,13 +52,13 @@ def painter(pos, nrm, oid, names, mask):
 
     fin_faces = is_fin & (np.abs(n[:, 0]) > 0.5)
     sx = np.sign(n[:, 0])
-    m = P.chevron_outline(y, z, (-4.00, 1.85), (-4.62, 2.22), (-4.62, 1.48), 0.11, 0.028) & fin_faces
+    m = P.chevron_outline(y, z, (-4.55, 1.75), (-5.17, 2.12), (-5.17, 1.38), 0.11, 0.028) & fin_faces
     rgb[m] = MARK
     wing_top = is_wing & (np.abs(n[:, 2]) > 0.5)
     m = P.chevron_outline(ax, y, (3.05, -2.95), (2.55, -3.75), (3.55, -3.75), 0.12, 0.03) & wing_top
     rgb[m] = MARK
     hu = np.zeros(len(p))
-    hu[fin_faces] = P.text_mask("HUNAF", (y[fin_faces] + 4.30) * sx[fin_faces], z[fin_faces], (0.0, 1.30), 0.13)
+    hu[fin_faces] = P.text_mask("HUNAF", (y[fin_faces] + 4.85) * sx[fin_faces], z[fin_faces], (0.0, 1.30), 0.13)
     rgb = P.mix(rgb, DARK, 0.9 * hu)
     side = is_fus & (np.abs(n[:, 0]) > 0.5) & (y > 2.5) & (y < 4.6)
     num = np.zeros(len(p))

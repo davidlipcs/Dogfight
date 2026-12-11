@@ -1,7 +1,7 @@
 """MiG-31 of the Russian Aerospace Forces: the paint, from photographs.
 
-The light grey of the Russian interceptors all over, a slightly lighter radome, a grey dielectric fin cap, darker
-titanium round the nozzles, red stars on the fins and under the wings, the red side number on the intake boxes.
+The light grey of the Russian interceptors all over, a darker grey radome (2.1 m long, photo), a grey dielectric fin cap, darker
+titanium round the nozzles, red stars on the fins and under the wings, the red side number under the front cockpit (photo).
 """
 
 import numpy as np
@@ -11,11 +11,11 @@ import jk_paint as P
 SIDE_NUMBER = "26"
 GREY = (0.665, 0.690, 0.710)
 BELLY = (0.700, 0.720, 0.735)
-RADOME = (0.720, 0.725, 0.715)
+RADOME = (0.470, 0.485, 0.510)
 DIELECTRIC = (0.55, 0.57, 0.58)
 TITANIUM = (0.420, 0.420, 0.430)
 RED, WHITE = (0.80, 0.10, 0.10), (0.94, 0.94, 0.93)
-Y_RADOME = 8.10
+Y_RADOME = 8.75
 
 
 def star(u, v, c, r, inner=0.40):
@@ -71,13 +71,13 @@ def painter(pos, nrm, oid, names, mask):
     under = is_wing & (n[:, 2] < -0.5)
     roundel(rgb, under, y, ax, (-4.10, 5.15), 0.62)
 
-    side = is_nac & (n[:, 0] * np.sign(x) > 0.6) & (y > -1.0) & (y < 2.5)
+    side = is_fus & (n[:, 0] * np.sign(x) > 0.6) & (y > 5.0) & (y < 7.2)
     num = np.zeros(len(p))
     rim = np.zeros(len(p))
-    u = (y[side] - 0.80) * np.sign(n[side, 0])
-    num[side] = P.text_mask(SIDE_NUMBER, u, z[side], (0.0, -0.10), 0.55)
+    u = (y[side] - 6.05) * np.sign(n[side, 0])
+    num[side] = P.text_mask(SIDE_NUMBER, u, z[side], (0.0, -0.12), 0.60)
     for du, dv in ((0.025, 0), (-0.025, 0), (0, 0.025), (0, -0.025)):
-        rim[side] = np.maximum(rim[side], P.text_mask(SIDE_NUMBER, u + du, z[side] + dv, (0.0, -0.10), 0.55))
+        rim[side] = np.maximum(rim[side], P.text_mask(SIDE_NUMBER, u + du, z[side] + dv, (0.0, -0.12), 0.60))
     rgb = P.mix(rgb, WHITE, 0.95 * rim)
     rgb = P.mix(rgb, RED, 0.95 * num)
 

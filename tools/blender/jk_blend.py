@@ -325,9 +325,10 @@ def gear_leg(name, hinge, axle, r, w, twin, retract_axis, retract_deg, ground_z,
         wheels.append((axle, tire, hub))
         tube(strut, [axle - np.array([0.5 * w + 0.06, 0, 0]), axle + np.array([0.5 * w + 0.06, 0, 0])], 0.035, 8, C_STEEL)
     elif tandem:
-        # two wheels one behind the other, staggered either side of the leg (MiG-25 / MiG-31)
+        # two wheels one behind the other, staggered either side of the leg (MiG-25 / MiG-31): the front one inboard,
+        # the rear one outboard (photos: from ahead the near pair shows as two wheels, the far pair as one)
         side = 1.0 if x_side >= 0 else -1.0
-        for k, dy in ((1, tandem), (-1, -tandem)):
+        for k, dy in ((-1, tandem), (1, -tandem)):
             c = axle + np.array([k * side * (0.5 * w + 0.05), dy, 0.0])
             tire, hub = Part("matte", None), Part("matte", None)
             wheel(tire, hub, c, r, w)
@@ -887,7 +888,7 @@ def build_jet(S, M, painter, name, out_dir, web_dir, details=None, stores=None, 
     globals()["cockpit"](c)
     if refs:
         refs()
-    painted += [o for o in bpy.data.objects if o.type == "MESH" and (o.name.startswith(("door_", "hood_")) or "bay" in o.keys() or
+    painted += [o for o in bpy.data.objects if o.type == "MESH" and (o.name.startswith(("door_", "hood_")) or "bay" in o.keys() or "paint" in o.keys() or
                                                                          o.name in ("canopy_frame", "pylons"))]
     paint(painted, painter, tex, name, size=texture, S=S)
     if getattr(S, "LENGTH_K", 1.0) != 1.0:              # the drawing's length off the real one (J-20)
