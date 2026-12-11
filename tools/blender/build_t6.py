@@ -43,7 +43,7 @@ def details():
     for s in (-1, 1):                                       # the exhaust stacks either side of the cowling
         tube(dark, [(s * (ex[0] - 0.04), ex[1] + 0.12, ex[2]), (s * (ex[0] + 0.07), ex[1] - 0.10, ex[2] - 0.02)],
              [0.085, 0.10], 10, (0.22, 0.20, 0.18))
-    prism(grey, (0, S.Y0 - 6.80, float(S.SPINE(S.Y0 - 6.80))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.22, 0.0), (-0.25, 0.10), (-0.16, 0.10)], 0.010)
+    prism(grey, (0, S.Y0 - 6.05, float(S.SPINE(S.Y0 - 6.27))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.22, 0.0), (-0.25, 0.10), (-0.16, 0.10)], 0.010)
     build_object("details", [metal, grey, dark])
     # the propeller: four blades and the hub, turning about the aircraft's long axis (the game spins "prop" about
     # its local X)

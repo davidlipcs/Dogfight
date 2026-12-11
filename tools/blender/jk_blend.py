@@ -835,8 +835,9 @@ def antennas(S, jet):
                 return False
         return True
     if jet not in STEALTH:
-        y = float(S.Y_CAN1) - 0.85
-        _blade(part, (0.0, y, top_z(S, 0.0, y) - 0.012), False, 0.20, 0.26)
+        if jet != "t6":                                   # (the T-6 has its own raked aerial right behind the canopy)
+            y = float(S.Y_CAN1) - 0.85
+            _blade(part, (0.0, y, top_z(S, 0.0, y) - 0.012), False, 0.20, 0.26)
         y = float(S.GEAR_MAIN["y"]) - 1.30
         for _ in range(5):
             if clear(y):

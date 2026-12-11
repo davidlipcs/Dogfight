@@ -1,8 +1,8 @@
-"""T-38C Talon of the US Air Force (Air Education and Training Command): the paint.
+"""T-38 Talon of the US Air Force: the paint, as in the photo (an Edwards test pilot school jet).
 
-Gloss white all over, the black anti-glare panel ahead of the canopy, the full colour star and bar on the intakes and
-the wings, the RA tail code and the serial in dark blue on the fin, the blue and white fin band of the 12th Flying
-Training Wing.
+Gloss white all over, the black anti-glare panel ahead of the canopy, "U.S. AIR FORCE" in big black letters under the
+cockpits, the full colour star and bar on the intake sides just behind the lips and on the wings, the black ED tail
+code and the serial on the fin under a row of black checks near the tip.
 """
 
 import numpy as np
@@ -49,18 +49,23 @@ def painter(pos, nrm, oid, names, mask):
     wbot = is_wing & (n[:, 2] < -0.5) & (x > 0)
     P.star_and_bar_colour(rgb, wbot, ax, yd, (2.80, -9.25), 0.24)
     sx = np.sign(n[:, 0])
-    side = (is_fus | is_nac) & (np.abs(n[:, 0]) > 0.6) & (yd < -6.6) & (yd > -8.2) & (z > -0.3)
+    side = (is_fus | is_nac) & (np.abs(n[:, 0]) > 0.6) & (yd < -6.25) & (yd > -7.4) & (z > -0.3)
     for s_ in (1.0, -1.0):
-        P.star_and_bar_colour(rgb, side & (sx == s_), yd * s_, z, (-7.45 * s_, 0.10), 0.20)
+        P.star_and_bar_colour(rgb, side & (sx == s_), yd * s_, z, (-6.75 * s_, 0.20), 0.19)
+    title = is_fus & (np.abs(n[:, 0]) > 0.5) & (yd < -2.6) & (yd > -6.05)
+    tt = np.zeros(len(p))
+    tt[title] = P.text_mask("U.S. AIR FORCE", (yd[title] + 4.32) * sx[title], z[title], (0.0, 0.06), 0.34,
+                            stretch=0.92)
+    rgb = P.mix(rgb, BLACK, 0.95 * tt)
 
     fin_faces = is_fin & (np.abs(n[:, 0]) > 0.5)
-    band = fin_faces & (z > 2.25) & (z < 2.45)
-    rgb[band] = BLUE
+    checks = fin_faces & (z > 2.33) & (z < 2.43) & (np.mod(np.floor(yd / 0.11), 2) == 0)
+    rgb[checks] = BLACK
     txt = np.zeros(len(p))
-    txt[fin_faces] = P.text_mask("RA", (yd[fin_faces] + 12.60) * sx[fin_faces], z[fin_faces], (0.0, 1.70), 0.30)
-    txt[fin_faces] = np.maximum(txt[fin_faces], P.text_mask("AF 68-155", (yd[fin_faces] + 12.70) * sx[fin_faces],
-                                                            z[fin_faces], (0.0, 1.30), 0.09))
-    rgb = P.mix(rgb, BLUE, 0.92 * txt)
+    txt[fin_faces] = P.text_mask("ED", (yd[fin_faces] + 12.45) * sx[fin_faces], z[fin_faces], (0.0, 1.96), 0.42)
+    txt[fin_faces] = np.maximum(txt[fin_faces], P.text_mask("AF 68-155", (yd[fin_faces] + 12.55) * sx[fin_faces],
+                                                            z[fin_faces], (0.0, 1.30), 0.13))
+    rgb = P.mix(rgb, BLACK, 0.92 * txt)
 
     rough = np.full(len(p), 0.30) + 0.04 * (P.fbm(p, 0.7, 2, seed=21) - 0.5)
     out_rgb = np.zeros((H, W, 3), np.float32)
