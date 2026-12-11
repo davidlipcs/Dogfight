@@ -68,4 +68,4 @@ def refs():
 
 
 B.build_jet(S, M, typhoon_paint.painter, "typhoon", OUT, WEB, details=details, stores=stores, gear=gear, refs=refs,
-            cockpit=dict(style="typhoon", width=0.38))
+            cockpit=dict(style="typhoon", width=0.38, seat_y=3.80, floor_z=0.19))   # photo: the pilot well forward

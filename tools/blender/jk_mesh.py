@@ -263,8 +263,9 @@ def fuselage():
         for j in range(nc):
             a, b = i * nc + j, i * nc + (j + 1) % nc
             c = verts[[a, b, b + nc, a + nc]].mean(axis=0)
-            if S.Y_CAN1 + 0.05 < c[1] < S.Y_WS0 - 0.05 and abs(c[0]) < float(S.CANOPY_SILL_X(c[1])) - 0.03:
-                # the cockpit opening under the canopy: the skin over the sill, and the top skin a little under it
+            if getattr(S, "Y_OPEN1", S.Y_CAN1) + 0.05 < c[1] < S.Y_WS0 - 0.05 and abs(c[0]) < float(S.CANOPY_SILL_X(c[1])) - 0.03:
+                # the cockpit opening under the canopy (up to Y_OPEN1 if the hood runs on behind the seat): the skin over
+                # the sill, and the top skin a little under it
                 # (a flat topped body like the F-35's would otherwise cross the cockpit tub; its sides stay)
                 q = verts[[a, b, b + nc, a + nc]]
                 n = np.cross(q[2] - q[0], q[3] - q[1])
