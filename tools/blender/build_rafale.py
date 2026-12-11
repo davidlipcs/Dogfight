@@ -39,8 +39,11 @@ def details():
     metal, grey, dark = Part("metal", None, color=C_STEEL), Part("matte", None, color=(0.30, 0.31, 0.34)), \
         Part("matte", None, color=C_DARK)
     B.pitot(metal, S.Y_NOSE - 0.02, S.Y_PITOT, -0.18, r=0.02, vanes=False)
-    # the fixed refuelling probe on the right of the windscreen
-    tube(grey, [(0.42, 4.20, 0.55), (0.42, 5.40, 0.62), (0.32, 5.85, 0.66)], [0.045, 0.040, 0.030], 10, (0.30, 0.31, 0.34))
+    # the fixed refuelling probe on the right of the windscreen, raked up and out (photo, head on: its tip about level
+    # with the pilot's chin, well outside the canopy)
+    tube(grey, [(0.36, 4.25, 0.52), (0.42, 4.70, 0.62), (0.50, 5.45, 0.84), (0.54, 5.92, 0.95)], [0.05, 0.045, 0.038, 0.032],
+         10, (0.30, 0.31, 0.34))
+    tube(metal, [(0.54, 5.92, 0.95), (0.545, 5.97, 0.96), (0.55, 6.04, 0.975)], [0.045, 0.05, 0.02], 10)
     # the OSF sensors ahead of the windscreen
     ball = Part("glass", None)
     B.ball(ball, (0.0, 5.25, float(S.SPINE(5.25)) - 0.04), 0.09)

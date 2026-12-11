@@ -303,7 +303,7 @@ def cockpit(c):
 
 
 # ------------------------------------------------------------------ landing gear
-def gear_leg(name, hinge, axle, r, w, twin, retract_axis, retract_deg, ground_z, x_side=0.0, tandem=0.0):
+def gear_leg(name, hinge, axle, r, w, twin, retract_axis, retract_deg, ground_z, x_side=0.0, tandem=0.0, fork=False):
     """A leg from its hinge (in the bay) to the axle; wheels; retracts about ``retract_axis`` by ``retract_deg``.
 
     Three parts, one inside the other, so the game can move them: the leg (the painted outer cylinder, which
@@ -316,7 +316,7 @@ def gear_leg(name, hinge, axle, r, w, twin, retract_axis, retract_deg, ground_z,
     strut = Part("metal", None, color=C_STEEL)
     paint = Part("matte", None, color=(0.55, 0.58, 0.60))
     tube(paint, [hinge, hinge + 0.55 * (axle - hinge)], 0.075, 12, (0.55, 0.58, 0.60))
-    tube(strut, [hinge + 0.50 * (axle - hinge), axle + np.array([0, 0, 0.12])], 0.05, 12, C_STEEL)
+    tube(strut, [hinge + 0.50 * (axle - hinge), axle + np.array([0, 0, r + 0.07 if fork else 0.12])], 0.05, 12, C_STEEL)
     wheels = []                                          # (centre, tire, hub)
     if twin:
         tire, hub = Part("matte", None), Part("matte", None)
@@ -335,6 +335,16 @@ def gear_leg(name, hinge, axle, r, w, twin, retract_axis, retract_deg, ground_z,
             wheels.append((c, tire, hub))
             tube(strut, [axle + np.array([0, dy, 0]), c + np.array([k * side * (0.5 * w + 0.03), 0, 0])], 0.04, 8, C_STEEL)
         tube(strut, [axle + np.array([0, tandem, 0]), axle - np.array([0, tandem, 0])], 0.05, 8, C_STEEL)
+    elif fork:
+        # one wheel on the centre line in a fork: a yoke over the tyre and a plate down each side to the axle (F-22)
+        tire, hub = Part("matte", None), Part("matte", None)
+        wheel(tire, hub, axle, r, w)
+        wheels.append((axle, tire, hub))
+        yoke = axle + np.array([0, 0, r + 0.07])
+        for s in (-1, 1):
+            side = np.array([s * (0.5 * w + 0.035), 0, 0])
+            tube(strut, [yoke + side, axle + side], 0.03, 8, C_STEEL)
+        tube(strut, [yoke - np.array([0.5 * w + 0.035, 0, 0]), yoke + np.array([0.5 * w + 0.035, 0, 0])], 0.035, 8, C_STEEL)
     else:
         side = 1.0 if x_side >= 0 else -1.0
         c = axle + np.array([side * (0.5 * w + 0.05), 0, 0])
@@ -686,7 +696,33 @@ def canopy_frame(S, arches=None):
         ys = np.linspace(S.Y_WS0 - 0.02, S.Y_CAN1 + 0.02, 14)
         pts = [(s * float(S.CANOPY_SILL_X(y)), y, float(S.CANOPY_SILL_Z(y)) + 0.01) for y in ys]
         tube(p, pts, 0.022, 6, caps=True)
+    # where the sill stands above the skin, a painted skirt from the sill rail down to the skin (no see-through slit
+    # under the glass)
+    ys = np.linspace(S.Y_WS0 - 0.01, S.Y_CAN1 + 0.01, 40)
+    sx = np.array([float(S.CANOPY_SILL_X(y)) for y in ys])
+    sz = np.array([float(S.CANOPY_SILL_Z(y)) for y in ys])
+    kz = np.array([_skin_top(S, y, x) for y, x in zip(ys, sx)])
+    kz = np.where(np.isnan(kz), sz, kz)
+    bot = np.minimum(kz, sz) - 0.012
+    for s in (-1, 1):
+        for i in range(len(ys) - 1):
+            if sz[i] - kz[i] < 0.01 and sz[i + 1] - kz[i + 1] < 0.01:
+                continue
+            q = [(s * sx[i], ys[i], sz[i] + 0.01), (s * sx[i + 1], ys[i + 1], sz[i + 1] + 0.01),
+                 (s * sx[i + 1], ys[i + 1], bot[i + 1]), (s * sx[i], ys[i], bot[i])]
+            p.add(q, [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)])
     return build_object("canopy_frame", [p])
+
+
+def _skin_top(S, y, x):
+    """The top of the fuselage's skin at (x, y) (NaN if the ring does not reach x)."""
+    r = np.asarray(S.fuselage_ring(y), float)
+    best = np.nan
+    for a, b in zip(r, np.roll(r, -1, axis=0)):
+        if (a[0] - x) * (b[0] - x) <= 0 and abs(a[0] - b[0]) > 1e-9:
+            z = a[2] + (x - a[0]) / (b[0] - a[0]) * (b[2] - a[2])
+            best = z if np.isnan(best) else max(best, z)
+    return best
 
 
 def pitot(part, y0, y1, z, r=0.035, vanes=True):
@@ -740,7 +776,8 @@ def landing_gear(S, nose_hinge_dy=0.30, nose_retract=((-1.0, 0.0, 0.0), 95.0), m
     empty("gear", (0.0, 0.0, 0.0))
     hinge = (0.0, gn["y"] + nose_hinge_dy, float(S.KEEL(gn["y"])) + 0.05)
     axle = (0.0, gn["y"], zg + gn["r"])
-    gear_leg("gear_nose", hinge, axle, gn["r"], gn["w"], gn.get("twin", True), nose_retract[0], nose_retract[1], zg)
+    gear_leg("gear_nose", hinge, axle, gn["r"], gn["w"], gn.get("twin", True), nose_retract[0], nose_retract[1], zg,
+             fork=gn.get("fork", False))
     if mudguard:
         guard = Part("matte", None, color=(0.55, 0.58, 0.60))
         box(guard, (0.0, gn["y"], zg + 2 * gn["r"] + 0.05), (0.26 if gn.get("twin", True) else 0.15, 0.20, 0.015))

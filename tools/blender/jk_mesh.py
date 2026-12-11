@@ -431,6 +431,8 @@ def _nacelle_ring(y_bot, d, seg=40, inset=0.0):
         r[:, 0] = cx + (r[:, 0] - cx) * (1.0 + tp * v) + sh * v
         if len(sk) > 2:                                  # (F-35) the top lip sloping down outwards by sk[2] a side
             r[:, 2] -= sk[2] * u * np.clip(v, 0.0, 1.0)
+        if len(sk) > 3:                                  # (F-22) the bottom lip too: with sk[0] a leaning parallelogram
+            r[:, 2] -= sk[3] * u * np.clip(-v, 0.0, 1.0)
     rake = S.nacelle_rake(d)
     r[:, 1] = y_bot + rake * (r[:, 2] - zb)
     return r
