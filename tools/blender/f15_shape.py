@@ -65,9 +65,14 @@ LEF = None
 
 # the rectangular raked intakes and the engine bays (the conformal tanks on their sides)
 Y_FACE_TOP, Y_FACE_BOT = Y0 - 5.00, Y0 - 5.50
+# (y, inner x, outer x, top z, bottom z, squareness).  The mouth is shorter than the trunk behind it: the photo (in
+# flight, from ahead and above) shows its lower lip at about z 0.1 and the sky right under it, so the trunk's floor
+# only drops to the full depth some 3 m further back
 _N = [
-    (Y0 - 5.50, 0.60, 1.42, 0.80, -0.62, 6.0),
-    (Y0 - 7.00, 0.58, 1.66, 0.66, -0.70, 5.0),
+    (Y0 - 5.50, 0.60, 1.42, 0.80, 0.10, 6.0),
+    (Y0 - 6.30, 0.59, 1.55, 0.73, -0.18, 5.5),
+    (Y0 - 7.00, 0.58, 1.66, 0.66, -0.40, 5.0),
+    (Y0 - 8.50, 0.57, 1.67, 0.64, -0.66, 4.8),
     (Y0 - 12.00, 0.56, 1.68, 0.62, -0.70, 4.5),
     (Y0 - 14.50, 0.50, 1.55, 0.62, -0.60, 3.5),
     (Y0 - 16.50, 0.38, 1.55, 0.68, -0.48, 2.4),
@@ -80,7 +85,7 @@ NOZZLE = dict(x=0.95, z=0.12, y0=Y0 - 17.00, y1=Y0 - 18.10, r0=0.62, r1=0.57, pe
 
 
 def nacelle_rake(d):
-    return (Y_FACE_TOP - Y_FACE_BOT) / (0.80 + 0.62) * max(0.0, 1.0 - d / 1.2) ** 1.4
+    return (Y_FACE_TOP - Y_FACE_BOT) / (0.80 - 0.10) * max(0.0, 1.0 - d / 1.2) ** 1.4
 
 
 def nacelle_stations():
