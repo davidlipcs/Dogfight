@@ -1,0 +1,80 @@
+# Terv: War Thunder-szerű funkciók a Dogfight Plusban
+
+Cél: a War Thunder játékmenetéből mindazt, ami engedély nélkül megcsinálható (szabályok, rendszerek), saját
+megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, pályáit és menüjét nem másoljuk.
+
+## Rögzített döntések (2026-12-11, a felhasználó válaszai)
+
+- **Élesítés:** minden kész szakasz után magától megy élesbe (main → GitHub Pages), ha a tesztek és a
+  játékbeli ellenőrzés rendben van. Közben nem kérdezek.
+- **Tartalom:** mind a négy csomag. A ranglista kimarad (fizetős szerver kellene hozzá).
+- **Sérülés:** minden módban ugyanolyan kemény (Arkádban is leszakadhat a szárny, megsebesülhet a pilóta).
+- **Jelentés:** minden szakasz végén legfeljebb 2 mondat és képek; nem várok válaszra, megyek tovább.
+
+## Szabályok minden lépésre
+
+- Nincs egész képernyős villanás, nincs vakító, kiégett fehér szín; a sérülés-effektek helyben maradnak.
+- A leggyengébb minőségi fokozat ne legyen lassabb, mint eddig; az új költség a közepes és a magas fokozatra kerül.
+- Az online szoba ne törjön el: a sérülés-állapot a barátokhoz is átmegy.
+- Minden lépés után: `python3 -m pytest tests -q`, betöltés a böngészőben 0 hibával, képernyőkép-ellenőrzés.
+- Szakasz végén: offline fájl (`tools/build_offline.py`), `web/sw.js` verzió +1, dokumentáció, commit, push a
+  munkaágra, élesítés (main), jelentés képekkel.
+
+## 1. szakasz – Sérülés
+
+1. **Sérülés részenként.** A találat helye dönti el, mi sérül: pilóta/kabin, orr (radar), üzemanyagtartály,
+   hajtómű(vek), bal és jobb szárny, vezérsíkok, kormánylapok. Minden résznek saját élete van.
+   - Hajtómű: kevesebb tolóerő, leállás, tűz.
+   - Tank: szivárgás (fogy az üzemanyag), tűz; a tűz terjedhet vagy kialudhat.
+   - Pilóta: megsebesül (lassabb reakció, szűkülő látótér a képszélen) vagy meghal: a gép elveszett.
+   - Szárny: kevesebb felhajtóerő, a gép a sérült oldalra orsózik; ha elfogy, letörik.
+   - Vezérsíkok és kormánylapok: gyengébb vagy beragadó kormányzás.
+   - Rakéta közelrobbanása: a repeszek a robbanás felőli részeket sértik.
+   - A gépi ellenfelek is ugyanígy sérülnek, és a sérült gép visszavonulhat.
+2. **Látható sérülés.** Golyónyomok (lyuk és korom) a gép felületén, pontosan a találat helyén. Füst-, olaj- és
+   üzemanyagcsík, tűz abból a részből, amelyik sérült. A letört szárny vagy farok külön darabként pörögve
+   lezuhan, a gépről eltűnik.
+3. **Találati kamera és sérülésjelző.** Találatkor kis ablak mutatja az eltalált gépet és azt, mi sérült
+   („HAJTÓMŰ ÉG”, „BAL SZÁRNY LETÖRT”). A saját gép állapota kis rajzon a képernyő sarkában (színes részek).
+4. **Fizikai határok.** Túl nagy terhelésnél vagy túl nagy sebességnél a szárny és a kormánylapok sérülnek,
+   végül letörnek.
+5. Teszt, dokumentáció, offline fájl, mentés, élesítés, jelentés.
+
+## 2. szakasz – Visszajátszás és fotó mód
+
+1. **Felvétel:** a meccs minden gépe, rakétája, lövése, robbanása és sérülése rögzítve, kevés memóriával.
+2. **Visszajátszó:** lejátszás, szünet, gyorsítás, lassítás, tekerés az idővonalon; kamerák: követő, kabin,
+   szabad, mozi (magától váltó); bármelyik gépre át lehet váltani.
+3. **Videó kimentése** a böngészőből (WebM), és **fotó mód**: játék közben megállítás, szabad kamera, kép mentése.
+4. Teszt, dokumentáció, offline fájl, mentés, élesítés, jelentés.
+
+## 3. szakasz – Új játékmenet
+
+1. **Lőszerválasztás:** övek (általános, nyomjelzős, páncéltörő, gyújtó, nyomjelző nélküli); más sebzés, más
+   hatás a részekre, más láthatóság. Választás a menüben.
+2. **Földi támadás:** bombák és nem irányított rakéták, célzó a HUD-on; földi célok (tankoszlop, visszalövő
+   légvédelem, radar, hangár); új küldetés: csapásmérés.
+3. **Tesztrepülés:** bármelyik gép és fegyverzet, végtelen lőszer, céldrónok és földi célok, sérülés ki/be.
+4. **Szimulátor fokozat:** csak kabinnézet, nincsenek ellenségjelölők, egeres instruktor nélkül.
+5. **Észlelés:** jelölő csak a valóban látható gépen (terep és felhő takar, távolság számít); a radar és a
+   társak jelzése megosztva; nehezebb fokozatban kevesebb jelölő.
+6. Teszt, dokumentáció, offline fájl, mentés, élesítés, jelentés.
+
+## 4. szakasz – Fejlődés és világ
+
+1. **Fejlesztési fa:** országonként sorban nyíló gépek kutatópontokból, gépenként fejleszthető részek; a
+   meglévő hangár, karrier és mentés megmarad.
+2. **Időjárás:** eső (cseppek a kabinüvegen is), vihar (sötét felhők, villám a felhőkben, nem a képernyőn),
+   köd; a látótávolság és az észlelés függ tőle; menüben választható.
+3. **Festésszerkesztő:** saját színek és álcaminták, matricák (szám, betű, jelvény) a gépen; mentés a
+   böngészőben; az online barátok is látják.
+4. Teszt, dokumentáció, offline fájl, mentés, élesítés, jelentés.
+
+## Napló
+
+| Szakasz | Állapot | Megjegyzés |
+|---|---|---|
+| 1. Sérülés | folyamatban | |
+| 2. Visszajátszás és fotó mód | vár | |
+| 3. Új játékmenet | vár | |
+| 4. Fejlődés és világ | vár | |

@@ -145,12 +145,24 @@ export class AIPilot {
     if (threat) { this.threat = threat; this.state = 'defend'; this.defendTimer = 2.5; }
     else if (this.defendTimer > 0) { this.defendTimer -= AI_DT; if (this.threat && !this.threat.alive) this.defendTimer = Math.min(this.defendTimer, 0.5); }
     else { this.threat = null; this.state = this.target ? 'engage' : 'patrol'; }
+    // badly shot up (engine, fire, a wing hanging by a thread): break off and run (damage.js)
+    if (this.state !== 'defend' && this.crippled()) { this.state = 'retreat'; return; }
     const t = this.target;
     if (!t) return;
     const d = len(sub(t.pos, ac.pos)), r = ac.radar;
     if (!r.on) r.togglePower();
     if (r.locked !== t && r.pending !== t && d < r.spec.lockRange) r.tryLock(t);
     if (this.state === 'engage') this.weapons(world, t, d);
+  }
+  crippled() {
+    const dm = this.ac.dm, P = dm.parts, f = this.ac.fm.dmg;
+    return dm.burning || (f && f.thrust < 0.5) || P.wingL.hp < 0.35 || P.wingR.hp < 0.35 || P.pilot.hp < 0.5;
+  }
+  // away from the nearest enemy, a little down, full power
+  retreat(world) {
+    const ac = this.ac, e = world.enemiesOf(ac).reduce((b, x) => (!b || len(sub(x.pos, ac.pos)) < len(sub(b.pos, ac.pos)) ? x : b), null);
+    const away = e ? norm(V(ac.pos.x - e.pos.x, ac.pos.y - e.pos.y, 0)) : norm(V(ac.vel.x, ac.vel.y, 0));
+    return [norm(add(away, V(0, 0, -0.08))), 1.1];
   }
   findThreat(world) {
     const ac = this.ac;
@@ -196,7 +208,10 @@ export class AIPilot {
     let desired, throttle = 1, maxG = this.skill.g;
     if (this.state === 'defend' && this.threat && this.threat.alive) [desired, throttle, maxG] = this.defend(world);
     else if (this.state === 'engage' && this.target) [desired, throttle] = this.pursue(this.target);
+    else if (this.state === 'retreat') [desired, throttle] = this.retreat(world);
     else [desired, throttle] = this.patrol();
+    const fit = ac.dm.pilotFit;                                    // a wounded pilot flies worse
+    maxG *= fit;
     const agl = ac.pos.z - terr.height(ac.pos.x, ac.pos.y);
     const ahead = add(ac.pos, mul(ac.vel, 4));
     const aglAhead = ahead.z - terr.height(ahead.x, ahead.y);
@@ -205,7 +220,7 @@ export class AIPilot {
     if (Math.abs(ac.pos.x) > 42000 || Math.abs(ac.pos.y) > 42000) desired = norm(add(norm(V(-ac.pos.x, -ac.pos.y, 0)), mul(desired, 0.3)));
     const a = this.area;
     if (a && Math.hypot(ac.pos.x - a.x, ac.pos.y - a.y) > a.engage + 4000) desired = norm(add(norm(V(a.x - ac.pos.x, a.y - ac.pos.y, 0)), mul(desired, 0.3)));
-    steerTowards(ac.fm, desired, ac.controls, maxG, this.skill.precision);
+    steerTowards(ac.fm, desired, ac.controls, maxG, this.skill.precision * fit);
     ac.controls.throttle = throttle;
   }
   pursue(t) {

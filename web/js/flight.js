@@ -32,6 +32,13 @@ export class Controls {
   }
 }
 
+// both stabilisers gone: the nose pitches about on its own (a slow random walk), the stick hardly helps
+function qCmdWander(fm, dt) {
+  fm.wanderT = (fm.wanderT || 0) - dt;
+  if (fm.wanderT <= 0) { fm.wanderT = 0.6 + Math.random() * 0.8; fm.wanderTo = (Math.random() - 0.35) * 1.4; }
+  fm.wander = (fm.wander || 0) + (fm.wanderTo - (fm.wander || 0)) * Math.min(1, dt * 2);
+}
+
 export class FlightModel {
   constructor(spec, pos, vel, quat, fuel) {
     this.spec = spec;
@@ -46,6 +53,8 @@ export class FlightModel {
     this.contactEvent = null; this.crashReason = ''; this.sinkRate = 0; this.flaps = 0;
     this.gearHeight = spec.gearHeight ?? GEAR_HEIGHT; this.drag = 0; this.fuelFlow = 0;
     this.extreme = false; this.vectorAngle = 0;             // F-16 extreme mode: thrust vectoring on
+    // battle damage (damage.js): thrust, lift of each wing, pitch / roll / yaw authority, extra drag; null = whole
+    this.dmg = null;
   }
   // the thrust vectoring settings while extreme mode is on (only jets with spec.tvc have it)
   get tvc() { return this.extreme && this.spec.tvc ? this.spec.tvc : null; }
@@ -113,13 +122,16 @@ export class FlightModel {
 
     this.spool(clamp(c.throttle, 0, this.spec.noAB ? 1 : MAX_AB), dt);   // turboprop / plain turbofan trainers: no afterburner
     const tv = this.tvc;
-    const thrust = this.thrustAt(this.engine, rho, mach) * (tv ? tv.thrustScale : 1);
+    const dm = this.dmg;
+    const thrust = this.thrustAt(this.engine, rho, mach) * (tv ? tv.thrustScale : 1) * (dm ? dm.thrust : 1);
     this.thrust = thrust;
     const sfc = this.engine <= 1 ? s.fuelFlowDry / s.thrustDry : s.fuelFlowAb / s.thrustAb;
     this.fuelFlow = thrust * sfc;
     this.fuel = Math.max(0, this.fuel - this.fuelFlow * dt);
 
     let cl = this.liftCoefficient(alpha, mach);
+    const liftK = dm ? (dm.liftL + dm.liftR) / 2 : 1;          // a shot-up wing carries less, a missing one nothing
+    cl *= liftK;
     const flaps = this.gearPos * clamp((125 - speed * Math.sqrt(rho / RHO0)) / 25, 0, 1);
     this.flaps = flaps;
     if (flaps > 0 && alpha > -0.05) cl += FLAP_CL * flaps;
@@ -127,6 +139,7 @@ export class FlightModel {
     const sideDir = cross(vhat, liftDir);
     let cd = s.cd0 + (s.pylonCd || 0) + interp(s.waveDrag, mach) + s.kInduced * (tv ? tv.kScale : 1) * cl * cl + this.storeCd + 0.8 * Math.sin(alpha) ** 2;
     if (c.airbrake) cd += s.airbrakeCd;
+    if (dm) cd += dm.drag;
     cd += GEAR_CD * this.gearPos + FLAP_CD * flaps;
     const area = s.wingArea;
     this.drag = qbar * area * cd;
@@ -157,7 +170,7 @@ export class FlightModel {
     const onset = s.gOnset ?? G_ONSET;                 // the player's F-22 builds up G faster
     this.nzCmd += clamp(nz - this.nzCmd, -onset * dt, onset * dt);
     nz = this.nzCmd;
-    const claEff = s.clAlpha * interp(CLA_MACH, mach);
+    const claEff = s.clAlpha * interp(CLA_MACH, mach) * Math.max(liftK, 0.3);
     // AoA limit: normal, or in extreme mode 30 degrees (the mouse instructor) / 80 with full aft stick (Cobra)
     const alphaLim = (tv ? (c.postStall ? tv.alphaPostStall : tv.alphaNormal) : s.alphaLimit) * DEG;
     let alphaReq = qbar > 1 ? nz * mass * G / (qbar * area * claEff) : alphaLim * (nz > 0 ? 1 : -1);
@@ -168,15 +181,21 @@ export class FlightModel {
     const pathPitch = dot(acc, liftDir) / vSafe;
     const pathLat = dot(acc, sideDir) / vSafe;
     // the vectored nozzle keeps pitch and roll authority even when the air is too slow for the tail
-    const authority = clamp(qbar / 9000 + (tv ? tv.lowSpeedAuthority : 0), 0.12, 1);
+    const authority = clamp(qbar / 9000 + (tv ? tv.lowSpeedAuthority : 0), 0.12, 1) * (dm ? dm.pitch : 1);
     const qMax = tv ? tv.pitchRate : 0.9;
     const qCmd = clamp(pathPitch + K_ALPHA * (alphaReq - alpha) * authority, -qMax, qMax);
     const rollEff = clamp(qbar / 9000 + (tv ? tv.lowSpeedAuthority * 0.5 : 0), 0.15, 1)
       * (1 - 0.5 * clamp(alpha / alphaLim, 0, 1));
-    const pCmd = clamp(c.roll, -1, 1) * (tv ? tv.rollRate : s.rollRate) * DEG * rollEff;
+    let pCmd = clamp(c.roll, -1, 1) * (tv ? tv.rollRate : s.rollRate) * DEG * rollEff;
+    if (dm) {
+      // the weaker wing drops: the jet rolls towards it (a wing torn off: a fast roll nothing can hold)
+      pCmd = pCmd * dm.roll + (dm.liftR - dm.liftL) * 4.2 * clamp(qbar / 12000, 0.2, 1.6);   // (+omega.y rolls left)
+    }
     const betaCmd = -clamp(c.yaw, -1, 1) * s.yawBeta * DEG;
-    const rCmd = pathLat + K_BETA * (beta - betaCmd) * authority;
-    this.omega.x += (qCmd - this.omega.x) * Math.min(1, dt / TAU_PITCH);
+    const yawK = dm ? dm.yaw / Math.max(dm.pitch, 0.05) : 1;     // (authority already carries the pitch damage)
+    const rCmd = pathLat + K_BETA * (beta - betaCmd) * authority * yawK;
+    if (dm && dm.pitch < 0.15) qCmdWander(this, dt);
+    this.omega.x += (qCmd + (this.wander || 0) - this.omega.x) * Math.min(1, dt / TAU_PITCH);
     this.omega.y += (pCmd - this.omega.y) * Math.min(1, dt / TAU_ROLL);
     this.omega.z += (-rCmd - this.omega.z) * Math.min(1, dt / TAU_YAW);
 

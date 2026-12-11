@@ -1,8 +1,10 @@
 // Aircraft + World (port of dogfight/sim/aircraft.py and world.py).
 import { V, add, sub, mul, len, copy, norm, qheading, xform, rng, DEG } from './util.js';
+import { toLocal } from './util.js';
 import { FlightModel, Controls } from './flight.js';
 import { AIM9M, IR, ARH, MISSILES } from './specs.js';
 import { IRSeeker, Radar, RWR, Missile, Gun, Flare, Chaff, STT, updateBullets } from './weapons.js';
+import { DamageModel, partAt, fragmentPoint, PART_NAME } from './damage.js';
 
 const STORE_DRAG_AREA = 0.031;                     // m^2 of drag area per missile with its launcher
 const ASSIST_IR_FOV = 10, ASSIST_IR_CONE = 30;     // player lock assist: seeker search cone / F-key cone (deg;
@@ -33,6 +35,7 @@ export class Aircraft {
     this.outfit = opts.outfit || null;               // the pilot's bought flight outfit (pilotmodel.js)
     this.skin = opts.skin || null; this.blastMult = opts.blastMult || 1; this.tracerColor = opts.tracerColor || null;   // hangar
     this.fm.extreme = !!spec.tvcAlways;              // the F-22's thrust vectoring is always on
+    this.dm = new DamageModel(this);                 // damage by part (damage.js)
     this.rearm();
   }
   get pos() { return this.fm.pos; }
@@ -85,13 +88,19 @@ export class Aircraft {
       if (ev === 'crash') { this.crash(world, this.fm.crashReason); return; }
       if (ev === 'tailstrike') { world.emit('message', { to: this, text: 'FAROKÜTÉS!', level: 'bad' }); this.takeDamage(30, null, 'tailstrike', world); }
       else if (ev === 'touchdown' && this.fm.sinkRate > 3) world.emit('message', { to: this, text: 'KEMÉNY LANDOLÁS', level: 'warn' });
+      this.damageStep(dt, world);
+      if (!this.alive) return;
       this.gun.update(dt, this, this.trigger, world);
       if (this.spec.bays) this.updateLaunches(dt, world);
       this.cmTimer -= dt;
       if (this.cmHold) this.dispense(world);
     } else {
-      const wreck = new Controls(0); wreck.pitch = -0.3; wreck.roll = 0.9;
+      // the falling wreck: a dead pilot's jet noses over and slides down, a broken one tumbles
+      const wreck = new Controls(0);
+      if (this.deathCause === 'pilot') { wreck.pitch = -0.12; wreck.roll = 0.12; wreck.throttle = this.fm.engine; }
+      else { wreck.pitch = -0.3; wreck.roll = this.deathCause === 'wing' ? 0 : 0.9; }
       this.fm.step(dt, wreck, null);
+      if (this.dm.burning) this.dm.step(dt, world);
       this.gun.firing = false;
       if (this.pos.z <= world.terrain.height(this.pos.x, this.pos.y) + 1.5) this.crash(world);
     }
@@ -221,20 +230,58 @@ export class Aircraft {
     if (this.chaff > 0) { this.chaff--; world.addChaff(new Chaff(add(this.pos, mul(down, 1.5)), this.vel, this.spec.cm)); }
   }
 
-  takeDamage(amount, source, weapon, world) {
+  // at: where it struck, in the jet's frame (gun rounds, warhead fragments); without it only the structure suffers
+  takeDamage(amount, source, weapon, world, at = null, opts = {}) {
     if (!this.alive) return;
     if (this.invulnerable) { world.emit('shielded', { target: this, source, weapon }); return; }   // tutorial
     this.hp -= amount; this.lastAttacker = source; this.lastHitTime = world.time;
-    if (this.hp < this.spec.hp * 0.3) this.burning = true;
+    if (at) {
+      const part = partAt(this.spec, at);
+      this.damageEvents(this.dm.hit(part, amount, world, opts), world, source, weapon);
+      if (!this.alive) return;
+    }
+    if (this.hp < this.spec.hp * 0.15 && !this.burning) { this.burning = true; this.dm.parts.fuel.fire = true; this.dm.version++; }
     if (this.hp <= 0) this.kill(world, source, weapon);
   }
-  kill(world, killer, weapon) {
+  // the fires and leaks of the damaged parts (every physics step)
+  damageStep(dt, world) {
+    if (!this.dm.burning && !this.dm.leak) return;
+    const ev = this.dm.step(dt, world);
+    this.burning = this.dm.burning;
+    if (ev.length) this.damageEvents(ev, world, this.lastAttacker, 'fire');
+    if (this.alive && this.hp <= 0) this.kill(world, this.lastAttacker, 'fire', 'fire');
+  }
+  // what a change of a part means: messages for the jet's pilot and the one who shot it, and the deadly ones
+  damageEvents(ev, world, source, weapon) {
+    for (const [part, what] of ev) {
+      world.emit('crit', { target: this, source, part, what });
+      const name = PART_NAME[part];
+      const text = {
+        fire: `TŰZ: ${name}`, leak: `SZIVÁROG: ${name}`, out: `A TŰZ KIALUDT (${name})`, damaged: `SÉRÜLT: ${name}`,
+        dead: part === 'pilot' ? 'A PILÓTA MEGHALT' : `KIESETT: ${name}`, lost: `LESZAKADT: ${name}`, wounded: 'MEGSEBESÜLTÉL',
+        explode: 'FELROBBANT AZ ÜZEMANYAG',
+      }[what];
+      if (text) world.emit('message', { to: this, text, level: what === 'out' ? 'good' : what === 'damaged' || what === 'leak' ? 'warn' : 'bad', key: 'dmg_' + part });
+      if (what === 'fire' || what === 'explode') this.burning = true;
+      if (part === 'nose' && what === 'dead' && this.radar.on) this.radar.togglePower();
+      // the deadly ones: the pilot, a wing, the whole tail, the tanks going up
+      if (!this.alive) continue;
+      if (part === 'pilot' && what === 'dead') this.kill(world, source, weapon, 'pilot');
+      else if ((part === 'wingL' || part === 'wingR') && what === 'lost') this.kill(world, source, weapon, 'wing');
+      else if ((part === 'stabL' || part === 'stabR') && what === 'lost' && this.dm.lost('stabL') && this.dm.lost('stabR')) this.kill(world, source, weapon, 'tail');
+      else if (what === 'explode') this.kill(world, source, weapon, 'fire');
+    }
+  }
+  repair() {
+    this.hp = this.spec.hp; this.burning = false; this.dm.reset();
+  }
+  kill(world, killer, weapon, cause = null) {
     if (!this.alive) return;
-    this.alive = false; this.burning = true; this.hp = 0; this.trigger = false; this.cmHold = false;
-    this.deathTime = world.time;
+    this.alive = false; this.burning = cause !== 'pilot' || this.dm.burning; this.hp = Math.min(this.hp, 0); this.trigger = false; this.cmHold = false;
+    this.deathTime = world.time; this.deathCause = cause;
     if (this.radar.on) this.radar.togglePower();
     if (killer && killer !== this) killer.kills++;
-    world.emit('kill', { victim: this, killer, weapon });
+    world.emit('kill', { victim: this, killer, weapon, cause });
   }
   crash(world, reason = '') {
     if (this.crashed) return;
@@ -299,7 +346,15 @@ export class World {
       if (d >= rDamage) continue;
       const dmg = d <= rLethal ? sp.damage : sp.damage * (1 - (d - rLethal) / (rDamage - rLethal));
       this.emit('hit', { target: ac, pos: copy(ac.pos), shooter: m.shooter, missile: m });
-      ac.takeDamage(dmg, m.shooter, sp.name, this);
+      if (d <= rLethal || dmg >= ac.hp) { ac.takeDamage(dmg, m.shooter, sp.name, this); continue; }
+      // a near miss: the fragments strike the side of the jet facing the blast, each where it lands
+      const from = toLocal(ac.quat, sub(pos, ac.pos)), n = Math.max(2, Math.min(14, Math.round(dmg / 9)));
+      const R = () => this.rnd.uniform(0, 1);
+      for (let i = 0; i < n && ac.alive; i++) {
+        const at = fragmentPoint(ac.spec, from, R);
+        this.emit('hit', { target: ac, pos: add(ac.pos, xform(ac.quat, at)), at, shooter: m.shooter, frag: true });
+        ac.takeDamage(dmg / n, m.shooter, sp.name, this, at);
+      }
     }
     this.emit('explosion', { pos: copy(pos), size: (selfDestruct ? 0.8 : (sp.damage >= 150 ? 1.6 : 1.2)) * (k > 1 ? 1.5 : 1), ground, kind: 'warhead' });
     this.emit('missile_end', { missile: m });

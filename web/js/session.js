@@ -86,7 +86,7 @@ export class NetSession {
     g.netId = id; g.human = human; g.specKey = key; g.lastSeen = now();
     if (human) g.tag = name.toUpperCase().slice(0, 14);
     g.gun.spec = { ...g.gun.spec, damage: 0 };     // its tracers are for the eye: the shooter's machine counts the hits
-    g.takeDamage = (amount, source, weapon) => this.ghostHit(g, amount, source, weapon);
+    g.takeDamage = (amount, source, weapon, _w, at) => this.ghostHit(g, amount, source, weapon, at);
     g.kill = () => {}; g.crash = () => {};
     this.world.addAircraft(g);
     return g;
@@ -104,6 +104,7 @@ export class NetSession {
     if (!g.pilot.receive(m)) return;
     g.lastSeen = now();
     g.hp = m.hp; g.burning = !!m.bn || !g.alive;
+    g.dm.fromNet(m);                                                         // its damaged parts (for the eye)
     g.gunOn = !!m.gn && m.al === 1;
     const lk = typeof m.lk === 'string' ? this.byId(m.lk) : null;           // its radar lock (the RWR hears it)
     g.radar.mode = lk ? STT : SEARCH; g.radar.locked = lk;
@@ -113,21 +114,24 @@ export class NetSession {
       this.world.emit('explosion', { pos: copy(g.pos), size: 2.5, ground: true, kind: 'crash' });
     }
   }
-  ghostDies(g, killer, weapon) {
+  ghostDies(g, killer, weapon, cause = null) {
     if (g.killSeen) return;
+    g.deathCause = cause;
     g.killSeen = true;
     if (killer === this.game.player && g.team === killer.team) killer = null;          // a team mate: no credit for that
     if (g.alive) g.deathTime = this.world.time;
     g.alive = false; g.burning = true; g.hp = 0; g.gunOn = false;
-    this.world.emit('kill', { victim: g, killer, weapon });
+    this.world.emit('kill', { victim: g, killer, weapon, cause });
   }
   // a ghost hit here: a gun hit by this machine's jet (or, on the host, by its AI) is told to the jet's owner;
   // missiles hurt nothing here, the copy on the owner's machine does
-  ghostHit(g, amount, source, weapon) {
+  ghostHit(g, amount, source, weapon, at = null) {
     if (!gunHit(weapon) || !g.alive || !source || !this.active) return;
     const k = source === this.game.player ? room.myId : this.isMyAI(source) && g.human ? this.idOf(source) : null;
     if (!k) return;
-    room.send({ t: 'dmg', dst: g.human ? g.netId : 'p0', to: g.netId, a: Math.min(amount, MAX_GUN_DAMAGE), w: weapon, k });
+    const msg = { t: 'dmg', dst: g.human ? g.netId : 'p0', to: g.netId, a: Math.min(amount, MAX_GUN_DAMAGE), w: weapon, k };
+    if (at) msg.lp = [Math.round(at.x * 100) / 100, Math.round(at.y * 100) / 100, Math.round(at.z * 100) / 100];    // where it struck (damage.js)
+    room.send(msg);
   }
 
   // ------------------------------------------------------------------ incoming
@@ -199,13 +203,15 @@ export class NetSession {
     let source = this.humans.get(from) || null;
     if (typeof m.k === 'string' && m.k[0] === 'e' && from === 'p0') source = this.enemies.get(m.k) || source;    // the host speaks for its AI
     if (source && source.team === victim.team) return;                    // no friendly fire with the gun
-    victim.takeDamage(m.a, source, m.w.slice(0, 24), this.world);
+    const at = isVec(m.lp, 3, 60) ? V(m.lp[0], m.lp[1], m.lp[2]) : null;
+    victim.takeDamage(m.a, source, m.w.slice(0, 24), this.world, at);
   }
   onKill(m, from) {
     if (!this.active || !m || typeof m.v !== 'string') return;
     const victim = this.byId(m.v), killer = this.byId(m.k);
     // only the jet's own machine (the host for its AI) may say it died
-    if (victim && victim.ghost && (victim.human ? m.v === from : from === 'p0')) this.ghostDies(victim, killer, typeof m.w === 'string' ? m.w.slice(0, 24) : 'crash');
+    const cause = ['pilot', 'wing', 'tail', 'fire'].includes(m.c) ? m.c : null;
+    if (victim && victim.ghost && (victim.human ? m.v === from : from === 'p0')) this.ghostDies(victim, killer, typeof m.w === 'string' ? m.w.slice(0, 24) : 'crash', cause);
     if (this.pvp && this.host && m.v === from) this.tally(m.v, m.k);
   }
   // team fight: a kill of the other team scores for the killer's team (the host counts, the others are told)
@@ -229,7 +235,7 @@ export class NetSession {
       const v = d.victim, k = d.killer;
       if (v !== p && !this.isMyAI(v)) return;
       const vid = this.idOf(v), kid = k ? this.idOf(k) : null;
-      room.send({ t: 'kill', v: vid, k: kid, w: d.weapon });
+      room.send({ t: 'kill', v: vid, k: kid, w: d.weapon, c: d.cause || null });
       if (this.pvp && this.host) this.tally(vid, kid);
     }
   }

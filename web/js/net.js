@@ -424,5 +424,6 @@ export function snapshot(ac, seq = 0, lock = null) {
     q: [r3(q.x), r3(q.y), r3(q.z), r3(q.w)], c: [r3(c.pitch), r3(c.roll), r3(c.yaw)], e: r3(ac.fm.engine), g: ac.fm.gearDown ? 1 : 0,
     hp: Math.round(ac.hp), al: ac.alive ? 1 : 0, bn: ac.burning ? 1 : 0, cr: ac.crashed ? 1 : 0, gn: ac.gun.firing && ac.alive ? 1 : 0 };
   if (lock) s.lk = lock;
+  if (ac.dm && ac.dm.version > 1) Object.assign(s, ac.dm.toNet());          // damaged parts (damage.js)
   return s;
 }

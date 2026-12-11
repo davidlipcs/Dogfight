@@ -149,11 +149,12 @@ export class Radar {
   inNotch(t) { return Math.abs(radialSpeed(t.vel, this.owner.pos, t.pos)) < this.spec.notchSpeed * ((t.spec && t.spec.notchScale) || 1); }
   canDetect(t, world, maxRange) {
     if (t === this.owner || !t.alive) return false;
-    const d = len(sub(t.pos, this.owner.pos));
-    if (d > maxRange || d > radarRange(this.spec.searchRange, rcs(t, this.owner.pos)) || this.inNotch(t)) return false;
+    const d = len(sub(t.pos, this.owner.pos)), k = this.owner.dm ? this.owner.dm.radarRange : 1;    // a shot-up nose sees less
+    if (k <= 0 || d > maxRange * k || d > radarRange(this.spec.searchRange * k, rcs(t, this.owner.pos)) || this.inNotch(t)) return false;
     return world.terrain.lineOfSight(this.owner.pos, t.pos);
   }
   togglePower() {
+    if (this.mode === OFF && this.owner.dm && this.owner.dm.radarDead) return;      // the radar was shot away
     if (this.mode === OFF) this.mode = SEARCH; else { this.dropLock(); this.mode = OFF; this.contacts.clear(); }
   }
   setAcm() { this.dropLock(); this.mode = ACM; this.pending = null; }
@@ -618,18 +619,19 @@ export function gunLead(sPos, sVel, tPos, tVel, spec, iterations = 4) {
   return [norm(aim), tof];
 }
 
+// where the segment p0-p1 runs through the box (centre c, half sizes h): [t in, t out] along it, or null
 function segHitsBox(p0, p1, c, h) {
   let t0 = 0, t1 = 1;
   const a = [p0.x, p0.y, p0.z], b = [p1.x, p1.y, p1.z];
   for (let i = 0; i < 3; i++) {
     const s = a[i] - c[i], d = b[i] - a[i];
-    if (Math.abs(d) < 1e-9) { if (Math.abs(s) > h[i]) return false; continue; }
+    if (Math.abs(d) < 1e-9) { if (Math.abs(s) > h[i]) return null; continue; }
     let u0 = (-h[i] - s) / d, u1 = (h[i] - s) / d;
     if (u0 > u1) [u0, u1] = [u1, u0];
     t0 = Math.max(t0, u0); t1 = Math.min(t1, u1);
-    if (t0 > t1) return false;
+    if (t0 > t1) return null;
   }
-  return true;
+  return [t0, t1];
 }
 
 export function updateBullets(world, dt) {
@@ -647,10 +649,17 @@ export function updateBullets(world, dt) {
       if (len(relEnd) > step + 12) continue;
       const relStart = sub(old, sub(ac.pos, mul(ac.vel, dt)));
       const p0 = toLocal(ac.quat, relStart), p1 = toLocal(ac.quat, relEnd);
-      if (ac.spec.hitboxes.some(([c, h]) => segHitsBox(p0, p1, c, h))) {
+      // the first box the round enters; the part it strikes: the middle of its path through that box
+      let tin = 2, tmid = 0;
+      for (const [c, h] of ac.spec.hitboxes) {
+        const t = segHitsBox(p0, p1, c, h);
+        if (t && t[0] < tin) { tin = t[0]; tmid = (t[0] + t[1]) / 2; }
+      }
+      if (tin <= 1) {
         b.alive = false;
-        world.emit('hit', { target: ac, pos: copy(b.pos), shooter: b.owner });
-        ac.takeDamage(b.spec.damage, b.owner, b.spec.name, world);
+        const at = p0.clone().lerp(p1, tmid), dir = sub(p1, p0).normalize();
+        world.emit('hit', { target: ac, pos: copy(b.pos), shooter: b.owner, at, dir, entry: p0.clone().lerp(p1, tin) });
+        ac.takeDamage(b.spec.damage, b.owner, b.spec.name, world, at, { incendiary: !!b.spec.incendiary });
         break;
       }
     }

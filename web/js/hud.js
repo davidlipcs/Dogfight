@@ -27,7 +27,7 @@ export class HUD {
     this.messages = this.messages.slice(-4);
   }
   handleEvent(kind, d, player) {
-    if (kind === 'message' && d.to === player) this.message(d.text, d.level || 'info');
+    if (kind === 'message' && d.to === player) this.message(d.text, d.level || 'info', d.time || (d.key ? 3.5 : 2.5), d.key || null);
     else if (kind === 'kill') {
       const text = d.killer && d.killer !== d.victim ? `${d.killer.name} → ${d.victim.name}  [${d.weapon}]` : `${d.victim.name} lezuhant`;
       this.killfeed.push({ text, color: d.killer === player ? GREEN : d.victim === player ? RED : WHITE, t: 7 });
@@ -626,8 +626,11 @@ export class HUD {
     const g = ac.fm.gLoad;
     // G-suit: up to ~8 G the pilot keeps the picture; a held 9 G turn greys out slowly (~6 s).  The F-22's pilot
     // holds out longer (spec.gLocG)
-    const gl = ac.spec.gLocG ?? 8.2;
+    // a wounded pilot (damage.js) blacks out sooner, and the edges of his view stay dark
+    const fit = ac.dm ? ac.dm.pilotFit : 1, floor = (1 - fit) * 0.45;
+    const gl = (ac.spec.gLocG ?? 8.2) * (0.62 + 0.38 * fit);
     this.black = clamp((this.black || 0) + (g > gl ? (g - gl) * 0.12 : g < gl - 1.2 ? -0.4 : 0) * dt, 0, 1);
+    if (this.black < floor) this.black = Math.min(floor, this.black + 0.3 * dt);
     this.red = clamp((this.red || 0) + (g < -1.8 ? (-g - 1.8) * 0.35 : -0.6) * dt, 0, 1);
     const gfx = this.g, w = this.w, h = this.h, R = Math.hypot(w, h) / 2;
     for (const [lvl, rgb] of [[this.black, '0,0,0'], [this.red, '150,0,0']]) {

@@ -7,6 +7,7 @@ import { patterned } from './skinart.js';
 import { buildPilot } from './pilotmodel.js';
 import { Effects, FRAME } from './fx.js';
 import { splitAircraft, groupOf, Wrecks, Parachute, along } from './wreck.js';
+import { CREW } from './damage.js';
 import { Sky, SkyEnvironment, FOG, CLOUD, litCloudMaterial, cloudPuffTexture } from './atmo.js';
 import { Post } from './post.js';
 
@@ -226,6 +227,8 @@ export class Models {
     for (const [key, g] of Object.entries(glb)) this.glbMat[key] = g.materials.map((m) => this.material(m));
     this.types = {};
     for (const spec of Object.values(specs)) if (!this.types[spec.model]) this.types[spec.model] = this.glb[spec.model] ? this.typeInfo(spec) : procInfo(spec);   // first spec per model
+    // the crew seats for the damage model (damage.js: a round through the cockpit hits the pilot)
+    for (const [m, t] of Object.entries(this.types)) if (t && t.eye) CREW[m] = { eye: [t.eye.x, t.eye.y, t.eye.z], rear: t.eyeRear ? [t.eyeRear.x, t.eyeRear.y, t.eyeRear.z] : null };
     this.skinCache = {};
   }
   // Reference points of a Blender model in the aircraft frame (+Y forward, +Z up) and the effects hung on

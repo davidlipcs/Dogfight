@@ -643,7 +643,7 @@ class Game {
   spawnDuel() {
     const st = this.state, p = this.player, r = this.rnd;
     st.wave++;
-    p.rearm(); p.hp = p.spec.hp; p.burning = false; p.fm.fuel = p.spec.internalFuel;
+    p.rearm(); p.repair(); p.fm.fuel = p.spec.internalFuel;
     for (const s of p.stations) s.reload = undefined;
     const fwd = norm(V(p.forward.x, p.forward.y, 0), V(0, 1, 0));
     const pos = add(p.pos, mul(fwd, 9000));
@@ -1181,7 +1181,7 @@ class Game {
       if (this.towTimer <= 0) {                          // towed to catapult 1 (rearmed and refuelled by the deck crew)
         const [x, y, h] = cv.catapult(0);
         fm.placeOnGround(x, y, DECK_Z, h); p.controls.throttle = 0; this.cam.reset(p);
-        p.rearm(); p.hp = p.spec.hp; p.burning = false; fm.fuel = p.spec.internalFuel;
+        p.rearm(); p.repair(); fm.fuel = p.spec.internalFuel;
         this.hud.message('A KATAPULTON - teljes gáz = kilövés', 'info', 4, 'trap');
       }
     }
@@ -1469,7 +1469,7 @@ class Game {
     const needs = p.hp < p.spec.hp || p.fm.fuel < p.spec.internalFuel * 0.95 || p.gun.ammo < p.spec.gun.ammo ||
       p.stations.some((s) => !s.loaded) || p.flares < p.spec.cm.flares;
     if (p.onGround && p.speed < 25 && needs && field.onPaved(p.pos.x, p.pos.y)) {
-      p.rearm(); p.hp = p.spec.hp; p.burning = false; p.fm.fuel = p.spec.internalFuel;
+      p.rearm(); p.repair(); p.fm.fuel = p.spec.internalFuel;
       for (const s of p.stations) s.reload = undefined;
       this.hud.message('ÚJRAFEGYVERZÉS, TANKOLÁS, JAVÍTÁS KÉSZ', 'good', 4, 'service');
       if (!this.tutorial) this.medal('home');
