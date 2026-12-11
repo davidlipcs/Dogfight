@@ -35,6 +35,22 @@
   #visorfx { position: fixed; inset: 0; pointer-events: none; display: none; mix-blend-mode: multiply; transition: background-color .4s; }
   #hud { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #fps { position: fixed; right: 12px; bottom: 6px; font: 11px var(--mono); color: var(--muted); pointer-events: none; }
+  /* replay and photo mode: a bar at the bottom, the picture stays free */
+  .rbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(980px, calc(100% - 24px));
+    background: rgba(8, 14, 18, 0.82); border: 1px solid var(--panel-edge); border-radius: 6px; padding: 8px 10px;
+    display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font: 12px var(--mono); color: var(--text); z-index: 5; }
+  .rbar[hidden] { display: none; }
+  .rbar button { padding: 5px 10px; font-size: 12px; }
+  .rbar button.on { border-color: var(--hud); color: var(--hud); background: rgba(107,255,133,.1); }
+  .rbar button.rec { border-color: #ff4d40; color: #ff4d40; }
+  .rbar button.rec.on { background: rgba(255,77,64,.18); }
+  .rbar input[type=range] { flex: 1 1 260px; min-width: 160px; accent-color: var(--hud); }
+  .rbar .grp { display: flex; gap: 4px; }
+  .rbar .clock { min-width: 96px; text-align: center; color: var(--hud); }
+  .rbar .hint { flex-basis: 100%; color: var(--muted); font-size: 11px; text-align: center; }
+  .rbar #rp-play { min-width: 38px; }
+  .rbar #rp-play.pause::before { content: ''; display: inline-block; width: 3px; height: 11px; border-left: 3px solid currentColor; border-right: 3px solid currentColor; vertical-align: -1px; }
+  @media (pointer: coarse) { #replay .hint { display: none; } }
   .screen { position: fixed; inset: 0; display: grid; place-items: safe center; padding: 16px; overflow-y: auto; }
   .tut-cta { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid rgba(107,255,133,.45);
     border-radius: 5px; background: rgba(107,255,133,.07); }
@@ -682,6 +698,22 @@
   </div>
 </div>
 
+<div id="replay" class="rbar" hidden>
+  <button id="rp-play" title="Szóköz">▶</button>
+  <input type="range" id="rp-time" min="0" max="1000" step="1" value="0" aria-label="Idővonal">
+  <span class="clock" id="rp-clock">0:00 / 0:00</span>
+  <span class="grp" id="rp-speeds"></span>
+  <span class="grp" id="rp-cams"></span>
+  <span class="grp"><button id="rp-prev" title="Shift+Tab">◀ gép</button><button id="rp-next" title="Tab">gép ▶</button></span>
+  <span class="grp"><button id="rp-shot" title="Enter">Kép</button><button id="rp-video" class="rec">● Videó</button><button id="rp-exit">Kilépés</button></span>
+  <div class="hint">Szóköz: szünet · ←/→: 5 mp · ↑/↓: sebesség · C: kamera · Tab: másik gép · Szabad kamera: egérhúzás, WASD, Q/E, görgő · Enter: kép · Esc: kilépés</div>
+</div>
+<div id="photo" class="rbar" hidden>
+  <span class="clock">FOTÓ MÓD</span>
+  <label class="grp" style="align-items:center;gap:6px">Látószög <input type="range" id="ph-fov" min="12" max="100" step="1" value="60" style="width:140px;flex:none"></label>
+  <span class="grp"><button id="ph-hud">Kijelzők: ki</button><button id="ph-shot" class="primary">Kép mentése</button><button id="ph-exit">Vissza</button></span>
+  <div class="hint">Egérhúzás: nézelődés · W/S/A/D: mozgás · Q/E: le/fel · Shift: gyorsabban · görgő: zoom · Enter: kép mentése · Esc: vissza · érintőképernyőn: 1 ujj nézelődés, 2 ujj mozgás</div>
+</div>
 <div id="pause" class="screen dim" hidden>
   <div class="card">
     <div class="eyebrow">Szünet</div>
@@ -723,6 +755,8 @@
     <div class="buttons">
       <button class="primary" id="resume">Folytatás</button>
       <button id="to-menu">Főmenü</button>
+      <button id="replay-btn">Visszajátszás</button>
+      <button id="photo-btn">Fotó mód</button>
       <button id="help-btn">Súgó</button>
       <button id="fullscreen">Teljes képernyő</button>
     </div>
@@ -768,6 +802,7 @@
           <dt>U</dt><dd>rakétakamera be / ki: a kilőtt rakétát követi a becsapódásig</dd>
           <dt>O</dt><dd>bullet time (ha a Hangárban megvetted)</dd>
           <dt>Esc · P · Enter</dt><dd>menü (főmenü, új játék) · szünet · újraéledés</dd>
+          <dt>F2</dt><dd>fotó mód (szabad kamera, kép mentése) · a szünetmenüben: Visszajátszás (az utolsó 10 perc, videóként is menthető)</dd>
         </dl>
       </div>
       <div class="tip">

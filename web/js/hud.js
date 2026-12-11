@@ -760,6 +760,40 @@ export class HUD {
       this.text(`RAKÉTA ${(dist / 1000).toFixed(1)} km${tti !== null && tti < 60 ? '  ' + tti.toFixed(1) + ' s' : ''}`, p[0] + 26 * u, p[1], RED, 12 * u + 2);
     }
   }
+  // prepare the canvas for a frame (size, scale) and empty it
+  begin(dt) {
+    const cv = this.canvas, dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = this.g;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    this.w = w; this.h = h; this.u = Math.min(w, h) / 900; g.lineWidth = Math.max(1.2, 1.6 * this.u);
+    this.time += dt;
+    for (const m of this.messages) m.t -= dt;
+    this.messages = this.messages.filter((m) => m.t > 0);
+  }
+  clear() { this.begin(0); }
+  // the replay (replay.js): what is played, whose jet the camera is on, the kills as they come; the bar with the
+  // buttons is HTML (index.html #replay)
+  replayOverlay(rp, recording, dt) {
+    this.begin(dt);
+    const u = this.u, fs = 12 * u + 3, p = rp.target;
+    this.text('VISSZAJÁTSZÁS', 20 * u, 24 * u, WHITE, 16 * u + 4, 'left', 'Oswald, Impact, sans-serif');
+    if (recording && Math.floor(this.time * 2) % 2 === 0) {
+      this.g.fillStyle = RED; this.g.beginPath(); this.g.arc(this.w / 2 - 34 * u, 24 * u, 6 * u, 0, 7); this.g.fill();
+    }
+    if (recording) this.text('FELVÉTEL', this.w / 2 - 22 * u, 24 * u, RED, fs);
+    if (p) {
+      const foe = p.team !== (rp.rec.acs.find((a) => a.isPlayer) || { team: p.team }).team;
+      const name = `${p.name}${p.wasPlayer && !/^te\b/i.test(p.name) ? ' (te)' : ''} · ${p.spec.short || p.spec.name}`;
+      this.text(name, 20 * u, 50 * u, foe ? ENEMY : CYAN, fs);
+      const st = !p.alive ? (p.ejected ? 'katapultált' : 'lelőve') : `${Math.round(p.speed * 3.6)} km/h   ${Math.round(p.pos.z)} m`;
+      this.text(st, 20 * u, 70 * u, DIM, 11 * u + 2);
+    }
+    let y = 24 * u;
+    for (const k of rp.killfeed) { this.text(k.text, this.w - 20 * u, y, WHITE, fs, 'right'); y += 20 * u + 3; }
+    let my = 110 * u;
+    for (const m of this.messages) { this.text(m.text, this.w / 2, my, m.color, 15 * u + 3, 'center'); my += 22 * u + 4; }
+  }
   overlay(game) {
     const u = this.u, fs = 12 * u + 3;
     this.text(`${game.missionLine || `HULLÁM ${game.wave}`}   LELŐVE ${game.kills}   HALÁL ${game.deaths}`, 20 * u, 22 * u, WHITE, fs);

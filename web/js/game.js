@@ -8,6 +8,7 @@ import { PlayerPilot, AIPilot, WingmanPilot, steerTowards } from './ai.js';
 import { Models, SceneView } from './render.js';
 import { parseGLB } from './glb.js';
 import { HUD, pipRect } from './hud.js';
+import { Recorder, Replay, FreeCam, CAMS } from './replay.js';
 import { CockpitDisplays } from './mfd.js';
 import { Tutorial } from './tutorial.js';
 import { Sounds } from './audio.js';
@@ -63,6 +64,15 @@ function holdLevel(ac, terrain) {
 }
 
 const $ = (id) => document.getElementById(id);
+
+const REPLAY_SPEEDS = [0.25, 0.5, 1, 2, 4];
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+// a file to the user's downloads (video, picture)
+function download(blob, name) {
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
 
 // one line of the hit camera: what the player's rounds did to a part (short names: the box is narrow)
 const SHORT = { pilot: 'PILÓTA', nose: 'RADAR', fuel: 'TANK', engine: 'HAJTÓMŰ', engineL: 'BAL HAJTÓMŰ', engineR: 'JOBB HAJTÓMŰ',
@@ -241,6 +251,25 @@ class Input {
       const r = el.getBoundingClientRect();
       this.mx = (e.clientX - r.left) / r.width * 2 - 1; this.my = (e.clientY - r.top) / r.height * 2 - 1;
     });
+    // replay free camera and photo mode on a touch screen (dragLook set by the game): one finger looks round,
+    // two fingers move (up/down: forward/back, sideways: sideways)
+    const tp = new Map();
+    const mid = () => { let x = 0, y = 0; for (const v of tp.values()) { x += v[0]; y += v[1]; } return [x / tp.size, y / tp.size]; };
+    el.addEventListener('touchstart', (e) => {
+      if (!this.dragLook) return;
+      for (const t of e.changedTouches) tp.set(t.identifier, [t.clientX, t.clientY]);
+      this.touchLook = tp.size > 0;
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!this.dragLook) return;
+      const m0 = mid(), n = tp.size;
+      for (const t of e.changedTouches) if (tp.has(t.identifier)) tp.set(t.identifier, [t.clientX, t.clientY]);
+      const m1 = mid();
+      if (n === 1) { this.dx += m1[0] - m0[0]; this.dy += m1[1] - m0[1]; } else if (n >= 2) { this.panX += m1[0] - m0[0]; this.panY += m1[1] - m0[1]; }
+    }, { passive: true });
+    const tend = (e) => { for (const t of e.changedTouches) tp.delete(t.identifier); this.touchLook = tp.size > 0; };
+    el.addEventListener('touchend', tend); el.addEventListener('touchcancel', tend);
+    this.panX = 0; this.panY = 0;
     el.addEventListener('mouseenter', () => { this.inside = true; });
     el.addEventListener('mouseleave', () => { this.inside = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -268,6 +297,7 @@ class Input {
   key(k) { return this.held.has(k); }
   axis(pos, neg) { const p = this.key(pos), n = this.key(neg); return p && !n ? 1 : n && !p ? -1 : null; }
   takeDelta() { const d = [this.dx, this.dy]; this.dx = 0; this.dy = 0; return d; }
+  takePan() { const d = [this.panX, this.panY]; this.panX = 0; this.panY = 0; return d; }
 }
 
 // ----------------------------------------------------------------- gamepad
@@ -322,6 +352,8 @@ class Game {
     this.carrier = new Carrier(this.terrain);                 // CVN-80, 15 km south of the base (its deck is ground)
     this.world = new World(this.terrain, Math.floor(Math.random() * 1e9));
     this.rnd = this.world.rnd;
+    this.rec = new Recorder();                                // the match, for the replay (replay.js)
+    this.replay = null; this.photo = null;
     this.models = new Models(assets.f16, { viper: assets.viper, aggressor: assets.aggressor, terrain: assets.terrainTex, cockpit: assets.cockpitTex }, assets.glb, { ...AIRCRAFT, ...TRAINERS, ...BANDITS });
     this.view = new SceneView(this.renderer, this.models, this.terrain, this.world);
     this.view.scene.add(this.carrier.build(this.models));
@@ -349,8 +381,13 @@ class Game {
     this.input.handlers.press = (k) => this.onKey(k);
     // the radio key: tap = list / type, hold = talk
     this.input.handlers.release = (k) => { if (k === 'i' && !this.inMenu && this.radioDown) { this.radioDown = false; this.radio.keyUp(); } };
-    this.input.handlers.wheel = (s) => this.cycleWeapon(s);
+    this.input.handlers.wheel = (s) => {
+      const fc = this.photo ? this.photo.cam : this.replay && this.replay.cam === 'free' ? this.replay.freeCam : null;
+      if (fc) { fc.zoom(s); if (this.photo) $('ph-fov').value = Math.round(fc.fov); return; }
+      if (!this.replay) this.cycleWeapon(s);
+    };
     this.input.handlers.mousedown = (e) => {
+      if (this.replay || this.photo) return;          // (dragging looks round there; a click does not resume the game)
       if (this.state.paused && !this.helpVisible) this.resume();
       else if (e.button === 1) this.cam.zoom = (this.cam.zoom + 1) % 3;     // middle button: zoom steps
       else if (this.touchOn() && this.player && (!this.player.alive || this.player.ejected || (this.race && this.race.finished))) this.respawn();   // touch: a tap respawns
@@ -412,8 +449,11 @@ class Game {
     v.fx.clear(); v.wrecks.clear();
     for (const c of v.chutes) c.dispose();
     v.chutes = [];
+    if (this.replay) this.stopReplay(false);
+    if (this.photo) this.stopPhoto(false);
     this.world = new World(this.terrain, Math.floor(Math.random() * 1e9));
     this.rnd = this.world.rnd; v.world = this.world;
+    this.rec.reset();
     this.state = Game.freshState();
     this.hud.messages = []; this.hud.killfeed = [];
     this.cam.cockpit = false; this.cam.headYaw = 0; this.cam.headPitch = 0;
@@ -689,6 +729,8 @@ class Game {
   // ------------------------------------------------------------------ input
   canAct() { return !this.state.paused && this.player && this.player.alive; }
   onKey(k) {
+    if (this.replay) { this.replayKey(k); return; }
+    if (this.photo) { this.photoKey(k); return; }
     if (this.inMenu) return;                          // the main menu is open: its buttons do the work
     if (this.tutorial && this.tutorial.onKey && !this.state.paused && this.tutorial.onKey(k)) return;
     if (this.walking) {                               // on foot: E uses what is near, Esc = menu
@@ -701,6 +743,7 @@ class Game {
     }
     if (k === 'h' || k === 'F1') { this.toggleHelp(); return; }
     if (k === 'Escape') { if (!this.state.paused) this.pause(); return; }
+    if (k === 'F2') { this.startPhoto(); return; }
     if (k === 'p') { if (this.state.paused) this.resume(); else this.pause(); return; }
     if (k === 'Enter' || k === 'NumpadEnter') { if (this.tutorial) this.tutorial.enter(); else this.respawn(); return; }
     if (k === 'm') { this.hud.markers = !this.hud.markers; return; }
@@ -999,6 +1042,8 @@ class Game {
     requestAnimationFrame((tt) => this.frame(tt));
     const dt = clamp((t - this.last) / 1000, 0, 0.1);
     this.last = t;
+    if (this.replay) { this.replayFrame(dt); return; }
+    if (this.photo) { this.photoFrame(dt); return; }
     const st = this.state;
     if (this.pad.poll()) {
       if (!this.inMenu && this.pad.pressed(PAD.START)) { if (st.paused) this.resume(); else this.pause(); }
@@ -1019,6 +1064,7 @@ class Game {
       if (bt.active > 0) bt.active = Math.max(0, bt.active - dt); else bt.charge = Math.min(1, bt.charge + dt / 20);
       const wdt = bt.active > 0 ? dt * 0.35 : dt;
       this.world.update(wdt);
+      this.rec.sample(this.world);
       if (this.race && this.player.alive) this.raceStep(wdt);
       this.netStep(dt);
       if (this.chute) this.chute.update(wdt, this.terrain);
@@ -1034,6 +1080,7 @@ class Game {
       }
     } else this.input.takeDelta();
     for (const [kind, d] of this.world.drainEvents()) {
+      this.rec.event(kind, d, this.world);
       this.view.handleEvent(kind, d);
       this.hud.handleEvent(kind, d, this.player);
       this.sounds.handleEvent(kind, d, this.player);
@@ -1077,6 +1124,222 @@ class Game {
     rf.n++;
     if (now - rf.t > 1000) { this.fps = rf.n * 1000 / (now - rf.t); $('fps').textContent = `${Math.round(this.fps)} FPS`; rf.n = 0; rf.t = now; }
     if (this.bench) this.benchStep(now);
+  }
+  // ------------------------------------------------------------ replay (replay.js)
+  // The live scene steps aside (its jets, missiles, wrecks and parachutes are hidden and kept), the recorded
+  // match plays in the same view; leaving brings the live scene back as it was.
+  startReplay() {
+    if (this.replay || !this.player) return;
+    if (this.rec.length < 3) { this.hud.message('Még nincs mit visszajátszani – repülj egy kicsit', 'info', 2.5, 'replay'); return; }
+    if (this.photo) this.stopPhoto(false);
+    const v = this.view;
+    this.liveScene = { visuals: v.visuals, missileVis: v.missileVis, wrecks: v.wrecks.list, chutes: v.chutes, world: v.world, chute: this.chute };
+    for (const vis of v.visuals.values()) vis.root.visible = false;
+    for (const mv of v.missileVis.values()) mv.mesh.visible = false;
+    for (const w of v.wrecks.list) w.obj.visible = false;
+    for (const c of v.chutes) c.group.visible = false;
+    if (this.chute) this.chute.group.visible = false;
+    v.visuals = new Map(); v.missileVis = new Map(); v.wrecks.list = []; v.chutes = [];
+    v.fx.clear(); v.pip = null;
+    this.rec.paused = true;
+    this.replay = new Replay(this.rec, v, this.sounds);
+    v.world = this.replay.world;
+    this.state.paused = true;
+    this.showOverlay(null);
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.sounds.stopAll();
+    this.liveScene.messages = this.hud.messages; this.hud.messages = [];     // (the game's own messages wait)
+    this.touch.update(false, this.player); this.input.dragLook = true;
+    $('replay').hidden = false;
+    this.replayUI(true);
+  }
+  stopReplay(toPause = true) {
+    if (!this.replay) return;
+    if (this.videoRec) this.stopVideo();
+    const v = this.view, s = this.liveScene;
+    for (const vis of v.visuals.values()) v.scene.remove(vis.root);
+    for (const mv of v.missileVis.values()) v.scene.remove(mv.mesh);
+    v.wrecks.clear();
+    for (const c of v.chutes) c.dispose();
+    v.fx.clear();
+    v.visuals = s.visuals; v.missileVis = s.missileVis; v.wrecks.list = s.wrecks; v.chutes = s.chutes; v.world = s.world;
+    for (const mv of v.missileVis.values()) mv.mesh.visible = true;
+    for (const w of v.wrecks.list) w.obj.visible = true;
+    if (this.chute) this.chute.group.visible = true;
+    v.cockpitView = false;
+    this.hud.messages = s.messages;
+    this.input.dragLook = false;
+    this.replay = null; this.liveScene = null;
+    this.rec.paused = false;
+    $('replay').hidden = true;
+    if (toPause) this.pause();
+  }
+  replayFrame(dt) {
+    const rp = this.replay;
+    if (this.net.active) this.offlineWorld(dt);       // a room's match goes on meanwhile; only its pictures wait
+    if (this.pad.poll() && this.pad.pressed(PAD.START)) { this.stopReplay(); return; }
+    rp.update(dt);
+    rp.playEvents(rp.target);
+    rp.placeCamera(dt, this.view.camera, this.input);
+    this.view.update(rp.playing ? dt * rp.speed : 0, rp.cam === 'cockpit' ? rp.target : null);
+    this.view.render();
+    this.sounds.update(rp.target, !rp.playing, rp.world, this.view.camera.position);
+    if (this.shotWanted) { this.shotWanted = false; this.saveShot('visszajatszas'); }
+    this.hud.replayOverlay(rp, !!this.videoRec, dt);
+    this.replayUI(false);
+  }
+  // while the picture is somewhere else (replay, photo mode) a room's match goes on: the jet holds itself
+  // level, the world runs, its events still count for the game (not for the picture and the sounds)
+  offlineWorld(dt) {
+    this.input.takeDelta();
+    if (this.player.alive && !this.player.ejected && !this.player.onGround && !this.walking) holdLevel(this.player, this.terrain);
+    this.world.update(dt);
+    this.netStep(dt);
+    for (const [kind, d] of this.world.drainEvents()) { this.onEvent(kind, d); this.net.onEvent(kind, d); this.extraEvent(kind, d); }
+  }
+  replayKey(k) {
+    const rp = this.replay;
+    if (k === 'Escape' || k === 'p') { this.stopReplay(); return; }
+    if (k === 'Space') rp.playing = !rp.playing;
+    else if (k === 'ArrowLeft') rp.seek(rp.t - 5);
+    else if (k === 'ArrowRight') rp.seek(rp.t + 5);
+    else if (k === 'ArrowUp' || k === 'ArrowDown') {
+      const S = REPLAY_SPEEDS, i = S.indexOf(rp.speed);
+      rp.speed = S[Math.max(0, Math.min(S.length - 1, i + (k === 'ArrowUp' ? 1 : -1)))];
+    } else if (k === 'c' || k === 'v') {
+      const i = CAMS.findIndex((c) => c[0] === rp.cam);
+      this.replayCam(CAMS[(i + 1) % CAMS.length][0]);
+    } else if (k === 'Tab') rp.cycle(this.input.key('shift') ? -1 : 1);
+    else if (k === 'Enter' || k === 'NumpadEnter') this.shotWanted = true;
+    this.replayUI(true);
+  }
+  replayCam(c) {
+    const rp = this.replay;
+    if (c === 'free' && rp.cam !== 'free') rp.freeCam.from(this.view.camera);
+    rp.cam = c; rp.smooth = null; rp.cine.t = 0;
+    this.replayUI(true);
+  }
+  // the bar at the bottom (index.html #replay): built once, then kept in step
+  replayUI(full) {
+    const rp = this.replay;
+    if (!rp) return;
+    if (!this.replayBar) {
+      this.replayBar = true;
+      $('rp-speeds').innerHTML = REPLAY_SPEEDS.map((x) => `<button data-s="${x}">${x}×</button>`).join('');
+      $('rp-cams').innerHTML = CAMS.map(([id, name]) => `<button data-c="${id}">${name}</button>`).join('');
+      $('rp-speeds').onclick = (e) => { const b = e.target.closest('button'); if (b && this.replay) { this.replay.speed = +b.dataset.s; this.replayUI(true); } };
+      $('rp-cams').onclick = (e) => { const b = e.target.closest('button'); if (b && this.replay) this.replayCam(b.dataset.c); };
+      $('rp-play').onclick = () => { if (this.replay) { const r = this.replay; if (!r.playing && r.t >= r.rec.end - 0.05) r.seek(r.rec.start); r.playing = !r.playing; this.replayUI(true); } };
+      $('rp-prev').onclick = () => this.replay && this.replay.cycle(-1);
+      $('rp-next').onclick = () => this.replay && this.replay.cycle(1);
+      $('rp-exit').onclick = () => this.stopReplay();
+      $('rp-shot').onclick = () => { this.shotWanted = true; };
+      $('rp-video').onclick = () => (this.videoRec ? this.stopVideo() : this.startVideo());
+      const tl = $('rp-time');
+      tl.oninput = () => { const r = this.replay; if (r) r.seek(r.rec.start + (+tl.value / 1000) * r.duration); };
+      for (const b of $('replay').querySelectorAll('button')) b.addEventListener('mousedown', (e) => e.stopPropagation());
+    }
+    const fmt = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+    const now = rp.t - rp.rec.start;
+    $('rp-clock').textContent = `${fmt(now)} / ${fmt(rp.duration)}`;
+    const tl = $('rp-time');
+    if (document.activeElement !== tl) tl.value = Math.round(rp.duration > 0 ? now / rp.duration * 1000 : 0);
+    if (!full && rp.playing === this.rpShown) return;
+    this.rpShown = rp.playing;
+    $('rp-play').textContent = rp.playing ? '' : '▶'; $('rp-play').classList.toggle('pause', rp.playing);
+    for (const b of $('rp-speeds').children) b.classList.toggle('on', +b.dataset.s === rp.speed);
+    for (const b of $('rp-cams').children) b.classList.toggle('on', b.dataset.c === rp.cam);
+    $('rp-video').classList.toggle('on', !!this.videoRec);
+    $('rp-video').textContent = this.videoRec ? '■ Videó leállítása' : '● Videó';
+  }
+  // ------------------------------------------------------------ video (WebM) and pictures
+  // The picture of the game (the WebGL canvas, without the HUD) and its sounds go into a WebM file while it
+  // runs; stopping saves it.
+  startVideo() {
+    const cv = this.renderer.domElement;
+    if (!cv.captureStream || typeof MediaRecorder === 'undefined') { this.hud.message('Ez a böngésző nem tud videót menteni', 'warn', 3, 'video'); return; }
+    const stream = cv.captureStream(30), snd = this.sounds;
+    let dest = null;
+    if (snd.ctx && snd.master && snd.ctx.createMediaStreamDestination) {
+      dest = snd.ctx.createMediaStreamDestination(); snd.master.connect(dest);
+      for (const t of dest.stream.getAudioTracks()) stream.addTrack(t);
+    }
+    const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+    let rec;
+    try { rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined); } catch (e) { this.hud.message('A videó felvétel nem indult el', 'warn', 3, 'video'); return; }
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      if (dest) { try { snd.master.disconnect(dest); } catch (e) { /* already gone */ } }
+      for (const t of stream.getTracks()) t.stop();
+      if (chunks.length) download(new Blob(chunks, { type: 'video/webm' }), `dogfight-visszajatszas-${stamp()}.webm`);
+    };
+    rec.start(1000);
+    this.videoRec = rec;
+    if (this.replay && !this.replay.playing) this.replay.playing = true;
+    this.replayUI(true);
+  }
+  stopVideo() {
+    const rec = this.videoRec;
+    this.videoRec = null;
+    if (rec && rec.state !== 'inactive') rec.stop();
+    this.replayUI(true);
+  }
+  // the picture just drawn, as a PNG (called right after the frame is rendered, before it is shown)
+  saveShot(what) {
+    const cv = this.renderer.domElement;
+    try { cv.toBlob((b) => { if (b) download(b, `dogfight-${what}-${stamp()}.png`); }, 'image/png'); } catch (e) { return; }
+    this.hud.message('KÉP MENTVE', 'good', 1.5, 'shot');
+  }
+  // ------------------------------------------------------------ photo mode
+  // The game stops (a room's match goes on), a free camera starts where the view is, the HUD can go; Enter saves
+  // the picture.
+  startPhoto() {
+    if (this.photo || this.replay || !this.player || this.walking) return;
+    const cam = new FreeCam();
+    cam.from(this.view.camera);
+    this.photo = { cam, hud: false };
+    this.state.paused = true;
+    this.showOverlay(null);
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.sounds.stopAll();
+    this.view.pip = null;
+    this.touch.update(false, this.player); this.input.dragLook = true;
+    $('photo').hidden = false;
+    $('ph-fov').value = Math.round(cam.fov);
+    if (!this.photoBar) {
+      this.photoBar = true;
+      $('ph-fov').oninput = () => { if (this.photo) this.photo.cam.fov = +$('ph-fov').value; };
+      $('ph-hud').onclick = () => { if (this.photo) { this.photo.hud = !this.photo.hud; $('ph-hud').textContent = `Kijelzők: ${this.photo.hud ? 'be' : 'ki'}`; } };
+      $('ph-shot').onclick = () => { this.shotWanted = true; };
+      $('ph-exit').onclick = () => this.stopPhoto();
+      for (const b of $('photo').querySelectorAll('button, input')) b.addEventListener('mousedown', (e) => e.stopPropagation());
+    }
+    $('ph-hud').textContent = 'Kijelzők: ki';
+  }
+  stopPhoto(toPause = true) {
+    if (!this.photo) return;
+    this.photo = null;
+    this.input.dragLook = false;
+    $('photo').hidden = true;
+    if (toPause) this.pause();
+  }
+  photoFrame(dt) {
+    const ph = this.photo;
+    if (this.net.active) this.offlineWorld(dt);
+    if (this.pad.poll() && this.pad.pressed(PAD.START)) { this.stopPhoto(); return; }
+    ph.cam.update(dt, this.view.camera, this.input, this.terrain);
+    this.view.cockpitView = false;
+    this.view.update(0, this.player);
+    this.view.render();
+    if (this.shotWanted) { this.shotWanted = false; this.saveShot('foto'); }
+    const st = this.state;
+    if (ph.hud) this.hud.update(0, this.player, this.world, this.view.camera, this.cam, st);
+    else this.hud.clear();
+  }
+  photoKey(k) {
+    if (k === 'Escape' || k === 'p' || k === 'F2') this.stopPhoto();
+    else if (k === 'Enter' || k === 'NumpadEnter') this.shotWanted = true;
   }
   // The hit camera: when the player's rounds break something on a jet, a small picture of that jet (render.js)
   // with what happened to it (hud.js) for a few seconds. No picture on the low preset: the lines only.
@@ -2066,6 +2329,8 @@ async function boot() {
   $('to-menu').addEventListener('click', (e) => { e.stopPropagation(); showMenu(); });
   $('resume').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.resume(); });
   $('help-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.toggleHelp(); });
+  $('replay-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.startReplay(); });
+  $('photo-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.startPhoto(); });
   for (const el of document.querySelectorAll('input[name=mode]')) {
     el.addEventListener('change', () => {
       $('mode-hint').textContent = el.value === 'arcade' ? 'rakéták 10 s alatt újratöltődnek' : 'újratöltés csak leszállás után';

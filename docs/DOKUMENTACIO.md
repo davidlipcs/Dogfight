@@ -512,6 +512,32 @@ Minden módban egyformán (az Arcade-ban is).
   mellette csepp; a pilóta sisakja a kabinban. Ha a játékos gépe sérül, az a rész egy pillanatra felvillan.
 * **Online:** a sérülés részenként megy át (`dh`, `df`, `dl`, `dk` a csomagban), a találat helyével (`lp`).
 
+### 6.10 Visszajátszás és fotó mód (`web/js/replay.js`)
+
+* **Felvétel** (`Recorder`): másodpercenként 15-ször minden gép (hely, helyzet, sebesség, kormányok, gáz,
+  futó, fegyverterek, állapot, betöltött függesztők) és minden rakéta állapota kis `Float32Array`-ekbe kerül,
+  a világ eseményei (találat, lelövés, robbanás, indítás, flare, chaff) és a sérülés változásai külön
+  listába; az utolsó 10 perc marad meg. Új meccsnél törlődik. Szünetben nem vesz fel.
+* **Lejátszás** (`Replay`): a szünetmenüben „Visszajátszás”. Nincs újraszámolás: a gépek bábok (valódi
+  `Aircraft`, így a renderer mindent ugyanúgy rajzol: kormánylapok, futó, láng, sérülés, lyukak), a két
+  felvett pillanat között simítva; az események újra a rendererhez és a hangokhoz mennek, a nyomjelzők,
+  flare-ek és chaffok újra kirepülnek. Az élő jelenet addig elrejtve vár, kilépéskor minden visszaáll.
+* **Kezelés:** alul sáv: lejátszás/szünet, idővonal (tekerés), sebesség 0,25×–4×, kamerák, gépváltás, kép,
+  videó, kilépés. Billentyűk: Szóköz szünet, ←/→ 5 mp, ↑/↓ sebesség, C kamera, Tab másik gép
+  (Shift+Tab vissza), Enter kép, Esc kilépés; kontrolleren Start lép ki.
+* **Kamerák:** követő (a gép mögött, a helyzetét simítva), kabin (a pilóta szeméből), szabad (egérhúzás
+  nézelődés, W/S/A/D/Q/E mozgás, Shift gyorsabban, görgő zoom), mozi (4–7 másodpercenként vált: üldöző,
+  körbeforgó, elhúzás egy álló pont mellett, kísérő, a gép mögül az ellenfél felé; lelövésnél a lezuhanó
+  gépre, indításnál néha a lövőre vág).
+* **Videó:** „● Videó”: a játék képe (HUD nélkül) és hangja WebM fájlba megy (VP9 vagy VP8, Opus hang,
+  30 kép/s, 8 Mbit/s) a megállításig, aztán letöltődik. Közben a lejátszás megy.
+* **Kép:** Enter vagy „Kép”: PNG a játék képéről (HUD nélkül), letöltésként.
+* **Fotó mód:** F2 vagy a szünetmenüben „Fotó mód”: a játék megáll, szabad kamera indul onnan, ahol a nézet
+  volt, látószög csúszkával, a kijelzők ki-be kapcsolhatók, Enter menti a képet, Esc visszalép.
+  Érintőképernyőn egy ujjal nézelődés, két ujjal mozgás (mindkét módban, a szabad kamerával).
+* **Online:** a közös meccs közben is megy: a saját gép addig tartja magát (vízszintes repülés), a meccs
+  eseményei számítanak, csak a képük és a hangjuk marad el.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -620,6 +646,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/fx.js` | effektmotor: textúra-atlasz, részecskék (`Billboards`), fénycsíkok (`Streaks`), szilánkok (`Debris`), fényvillanások; a robbanás, a találat és a becsapódás receptje |
 | `js/damage.js` | sérülésmodell: részek (`partAt`, `partCentre`), `DamageModel` (találat, tűz, szivárgás, terhelés, hatás a repülésre, hálózati csomag), sebességhatár (`vneOf`) |
 | `js/damagefx.js` | látható sérülés: lyukak (instanced matricák), a leszakadt rész levágása shaderrel, a leszakadó darab |
+| `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
 | `js/mfd.js` | élő kabinkijelzők |
@@ -725,6 +752,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 43 | Itt vannak a képek (11 fotó: F-35, MiG-31, MiG-29UB, Gripen, J-20, Rafale, Typhoon, F/A-18, F-22, F-16, F-15) | minden fotóhoz kiszámoltam a kamerát ismert pontokból (orrhegy, szárnyvégek, vezérsík-csúcsok, kerekek, kabintető), a modellt ugyanabból a szögből a játék saját rajzolójával rávetítettem, és a sziluettjét a fotóra rajzoltam. **MiG-31**: kettős főfutók fordított elcsúsztatással, orrkerék előrébb, sötétebb radom. **Gripen**: hosszabb, előrébb kezdődő szélvédő a törzsön, alacsonyabb, keskeny csúcsú vezérsík antennaburkolattal. **Typhoon**: hosszú ferde szélvédő, a kabintető a törzsön ül, a pilóta előrébb és lejjebb. **Rafale**: magasabb hosszborda a kabin mögött, kacsaszárnyak feljebb és előrébb, tankolócső a helyén. **F-22**: dőlt paralelogramma szájú beömlők kifelé dőlő csatornafallal, nyitott szájak, magasabb törzsél, vezérsíkok közelebb, villás orrfutó. **J-20**: vezérsíkok és hasúszók távolabb, rövidebb kacsaszárnyak, negatív V-állású szárny, nyitott beömlők a kacsaszárnyak alatt. **F-15**: a beömlő szája rövidebb (alja 0,7 m-rel feljebb, a fotón alatta már az ég látszik), a csatorna alja hátrafelé mélyül; az F-15 ACTIVE is. **Minden gép**: a kabintető pereme alá festett szoknya, ahol a perem a burkolat fölött lebegett. Változatlan: F-35 (a 41. pontban már ehhez a fotóhoz illesztve), F-16 és MiG-29 (a fotóra esnek), F/A-18 (a fotón régi F/A-18C, a modell F/A-18E: a nagyobb vezérsík, szárny és LEX és a szögletes beömlő a valódi különbség). Az F-15 ACTIVE, a T-38, a T-45 és a T-6 fotó nélkül maradt | – |
 | 44 | Itt vannak (fotók: T-6A szemből-ferdén és oldalról, T-38 oldalról) | a két T-6 fotóhoz és a T-38 fotóhoz kiszámoltam a kamerát (légcsavarkúp, vezérsík-csúcs, szárnyvég, stabilizátor-vég, kipufogó, kerekek), és a modellt a játék rajzolójával rávetítettem. **T-6A**: a főfutók 0,8 m-rel előrébb (mindkét fotó szerint); a kabintető 0,45 m-rel előbb ér véget és hátul alacsonyabb, mögötte a gerinc 0,1–0,25 m-rel lejjebb; a vezérsík csúcsa kétszer szélesebb, kevésbé nyilazott, hosszú gerincuszony nélkül; a kettős antenna helyett egy ferde antenna a kabintető mögött; a szárnytő 4 cm-rel lejjebb; új, mai festés (fehér/sötétkék, piros csík, „U.S. AIR FORCE”, sárga sáv a vezérsíkon, XL kód, krómozott kúp, sötétkék szárny-alsó). **T-38**: a hátsó kabintető magasabb és magasabban ér véget, mögötte a gerinc kb. 0,3 m-rel magasabb, a kabinkeretek a fotó szerint, a perem kicsit feljebb; a fotón látott Edwards-gép festése (ED kód, fekete kockasor, fekete „U.S. AIR FORCE”, csillag-sáv a beömlő mögött). Változatlan: a T-6 farokkúpjának vége (a fotókon nem egyértelmű), a T-38 orrfutó-ajtói és kerékméretei, a T-38 fotón látott tesztrúd (csak a tesztgépeken van) | – |
 | 45 | Mi az, amit a War Thunderből licenc nélkül meg tudnánk csinálni? Állíts össze tervet, és kövesd megállás nélkül (`docs/TERV_WAR_THUNDER.md`) | **1. szakasz, sérülés** (6.9 pont): a gép részenként sérül (pilóta, radar, tartály, hajtómű(vek), szárnyak, vezérsíkok), ez hat a repülésre (tolóerő, felhajtóerő, billenés, bólintás); tűz és szivárgás; halálos a halott pilóta, a leszakadt szárny, mindkét vezérsík és a kiégett tartály. Látszik: lyukak a találat helyén, füst, üzemanyagcsík, láng, a leszakadt szárny/vezérsík eltűnik a gépről és külön esik le. Találati kamera (kis kép az eltalált gépről és mi tört el), a saját gép rajza a sérülésekkel az RWR mellett, túlterhelés és sebességhatár (a szárny, a vezérsík letörhet), figyelmeztetéssel; az AI sérülten visszavonul és lassít a határ előtt. Minden módban egyforma | – |
+| 46 | (a War Thunder-terv 2. szakasza) | **Visszajátszás és fotó mód** (6.10 pont): az utolsó 10 perc felvétele, visszajátszás idővonallal, 0,25×–4× sebességgel, követő, kabin, szabad és mozi kamerával, bármelyik gépre váltva; kép (PNG) és videó (WebM, hanggal) mentése; fotó mód szabad kamerával (F2), érintőképernyőn is | – |
 
 ---
 
