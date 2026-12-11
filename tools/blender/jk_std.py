@@ -55,6 +55,40 @@ class Canopy:
                  CANOPY_SILL_X=self.SILL_X, CANOPY_BULGE=self.BULGE, canopy_half=self.half, canopy_stations=self.stations)
 
 
+def intake_walls(g, edge_z, ahead=1.2, gap=0.03):
+    """Make the side intakes' mouths open: g's fuselage_ring wrapped so that under the chine (``edge_z(y)``) the body
+    is pulled in to the nacelles' inner walls (NACELLE, nacelle_skew), from ``ahead`` metres before the top lips
+    (Y_FACE_TOP) to the back of the dark ducts (Y_FACE_BOT - DUCT_DEPTH), ``gap`` inside them.  Without it a body
+    wider than the inner walls fills the mouths (F-22 caret intakes, J-20 DSI): the side of the body is the
+    intake's inner wall, as on the aircraft."""
+    plain = g["fuselage_ring"]
+
+    def inner_wall(y, z):
+        yy = min(max(y, g["Y_NAC1"]), g["Y_FACE_BOT"])
+        xi, xo, zt, zb, n = (float(c(yy)) for c in g["NACELLE"])
+        sk = g["nacelle_skew"](yy) if "nacelle_skew" in g else (0.0, 0.0)
+        v = float(np.clip((z - 0.5 * (zt + zb)) / (0.5 * (zt - zb)), -1.0, 1.0))
+        return 0.5 * (xo + xi) - 0.5 * (xo - xi) * (1.0 + sk[1] * v) + sk[0] * v
+
+    def ring(y):
+        r = plain(y)
+        y_top, y_end = g["Y_FACE_TOP"], g["Y_FACE_BOT"] - g.get("DUCT_DEPTH", 1.6)
+        t = float(np.clip((y_top + ahead - y) / ahead, 0.0, 1.0) * np.clip((y - (y_end - 0.4)) / 0.4, 0.0, 1.0))
+        if t <= 0.0:
+            return r
+        r = np.array(r, float)
+        zc = float(edge_z(y)) - 0.01
+        for p in r:
+            if p[2] < zc:
+                w = inner_wall(y, p[2]) - gap
+                ax = abs(p[0])
+                if ax > w:
+                    p[0] = np.sign(p[0]) * (ax - t * (ax - w))
+        return r
+
+    g["fuselage_ring"] = ring
+
+
 def wing(g, le, te, z, t, x_tip, airfoil=None):
     """Planform from the leading / trailing edge kinks [(x, y)...], thickness ratios [(x, t)...]: WING, wing_le,
     wing_te, wing_z, X_WTIP, Z_WING into ``g``.  ``z``: a number or a function of x (dihedral)."""

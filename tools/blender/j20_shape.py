@@ -14,6 +14,7 @@ import math
 import numpy as np
 
 import jk
+import jk_std
 from jk import Body, Line, Longeron, Surface
 
 NAME = "j20"
@@ -33,10 +34,10 @@ _T = [
     (7.50, 0.400, 0.320, 0.300, 0.460, 0.080, 0.550, -0.150, 0.340, -0.620, -0.660),
     (6.60, 0.570, 0.360, 0.460, 0.520, 0.200, 0.620, -0.120, 0.400, -0.700, -0.730),
     (5.50, 0.650, 0.390, 0.550, 0.560, 0.260, 0.680, -0.080, 0.440, -0.760, -0.790),
-    (4.40, 0.700, 0.420, 0.610, 0.640, 0.300, 0.800, -0.040, 0.480, -0.800, -0.830),
-    (3.50, 0.720, 0.460, 0.630, 0.780, 0.300, 1.300, 0.150, 0.560, -0.860, -0.900),
-    (3.00, 0.740, 0.480, 0.640, 0.850, 0.290, 1.650, 0.170, 0.620, -0.900, -0.950),
-    (1.00, 0.720, 0.520, 0.630, 1.000, 0.280, 2.000, 0.150, 0.750, -1.000, -1.050),
+    (4.40, 0.700, 0.420, 0.610, 0.640, 0.300, 0.800, 0.100, 0.480, -0.800, -0.830),
+    (3.50, 0.720, 0.460, 0.630, 0.780, 0.310, 1.300, 0.210, 0.560, -0.860, -0.900),
+    (3.00, 0.740, 0.480, 0.640, 0.850, 0.300, 1.650, 0.210, 0.620, -0.900, -0.950),
+    (1.00, 0.720, 0.520, 0.630, 1.000, 0.290, 2.000, 0.190, 0.750, -1.000, -1.050),
     (-1.00, 0.710, 0.560, 0.620, 1.100, 0.270, 2.200, 0.120, 0.850, -1.050, -1.120),
     (-3.00, 0.700, 0.580, 0.610, 1.150, 0.260, 2.350, 0.100, 0.900, -1.080, -1.150),
     (-5.00, 0.700, 0.580, 0.610, 1.150, 0.260, 2.350, 0.100, 0.900, -1.050, -1.120),
@@ -112,11 +113,14 @@ def wing_te(x):
     return _TE(x)
 
 
+ANHEDRAL = 4.0          # degrees: the photo from ahead shows the tips drooping below the canards' and fins' line
+
+
 def wing_z(x):
-    return Z_WING + 0.0 * np.asarray(x, float)
+    return Z_WING - np.tan(np.radians(ANHEDRAL)) * np.maximum(np.asarray(x, float) - 2.25, 0.0)
 
 
-WING = Surface([(x, float(_LE(x)), float(_TE(x)), Z_WING, t) for x, t in ((2.25, 0.045), (4.40, 0.040), (6.55, 0.032))],
+WING = Surface([(x, float(_LE(x)), float(_TE(x)), float(wing_z(x)), t) for x, t in ((2.25, 0.045), (4.40, 0.040), (6.55, 0.032))],
                nc=20)
 FLAP = (2.40, 4.40, 0.95, 0.80)
 AIL = (4.40, 6.30, 0.80, 0.55)
@@ -126,21 +130,22 @@ LEF = (2.60, 6.40, 0.50, 0.30)
 CANARD_Z = 0.25
 CANARD = Surface([
     (1.90, 3.50, 0.80, CANARD_Z, 0.040),
-    (4.00, 1.25, 0.50, CANARD_Z, 0.030),
+    (3.85, 1.25, 0.50, CANARD_Z, 0.030),
 ], airfoil=jk.biconvex_t, nc=12)
 CANARD_PIVOT = 1.60
 
 # ------------------------------------------------------------------ the DSI intakes (raked: the top lip forward)
 Y_FACE_TOP, Y_FACE_BOT = 4.00, 3.25
+# (the photo from ahead and below: the mouths reach out to under the canard roots, 0.95 - 1.80 m from the centre)
 _N = [
-    (3.25, 0.72, 1.45, 0.18, -0.90, 3.4),
-    (2.40, 0.74, 1.80, 0.20, -0.95, 3.2),
-    (1.00, 0.76, 1.90, 0.18, -1.00, 3.0),
-    (-1.00, 0.80, 1.90, 0.14, -1.05, 3.0),
+    (3.25, 0.95, 1.80, 0.18, -0.90, 3.4),
+    (2.40, 0.95, 1.88, 0.20, -0.95, 3.2),
+    (1.00, 0.92, 1.92, 0.18, -1.00, 3.0),
+    (-1.00, 0.88, 1.90, 0.14, -1.05, 3.0),
 ]
 NACELLE = [Line([(r[0], r[i]) for r in _N]) for i in range(1, 6)]
 Y_NAC1 = -1.00
-DUCT_DEPTH = 1.6
+DUCT_DEPTH = 1.1          # the dark duct ends ahead of the side bays (a missile showed through the mouths)
 NOZZLE = dict(x=0.92, z=-0.20, y0=-9.55, y1=-10.15, r0=0.56, r1=0.52, petals=16)
 
 
@@ -153,15 +158,22 @@ def nacelle_stations():
     return jk.stations([(Y_FACE_BOT, -1.00, 0.18)])
 
 
+# the body under the chine pulled in to the intakes' inner walls: the photo shows the mouths open and dark, the
+# body (wider than the inner walls) filled them
+jk_std.intake_walls(globals(), Line(_col(7)))
+
+
 # ------------------------------------------------------------------ tail booms, canted all-moving fins, ventral fins
-BOOM = dict(x=2.10, z=0.25, hw=0.16, hh_up=0.30, hh_lo=0.35, y0=-6.80, y1=-10.70)
-FIN_X, FIN_Z, FIN_CANT = 2.15, 0.55, 24.0
+# the photo from ahead and below: the fins and the ventral fins further apart than the drawing had them (the fin tips
+# 3.2 m out, the ventral tips 2.7 m), the ventral fins on the booms' deeper undersides
+BOOM = dict(x=2.30, z=0.25, hw=0.17, hh_up=0.30, hh_lo=0.50, y0=-6.80, y1=-10.70)
+FIN_X, FIN_Z, FIN_CANT = 2.33, 0.55, 24.0
 FIN = [
     (0.00, -7.90, -10.40, 0.0, 0.040),
     (1.80, -10.00, -11.30, 0.0, 0.030),
 ]
 RUDDER = (0.15, 1.65, 1.10, 0.75)
-VENTRAL = dict(x=1.70, z=-0.55, cant=28.0, sections=[(0.0, -8.10, -10.30, 0.0, 0.045), (0.85, -9.50, -10.40, 0.0, 0.040)])
+VENTRAL = dict(x=2.22, z=-0.22, cant=28.0, sections=[(0.0, -8.10, -10.30, 0.0, 0.045), (0.85, -9.50, -10.40, 0.0, 0.040)])
 
 # the weapon bays' cut-outs (build_j20, a little inside them: the skin goes in whole faces): the belly bay, and the
 # ones under the intake trunks (only the trunks' undersides: z below -0.80)

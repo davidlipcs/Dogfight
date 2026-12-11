@@ -94,35 +94,8 @@ def nacelle_skew(y):
     return (0.215 * k, 0.0, 0.0, 0.08 * k)
 
 
-_ring_plain = fuselage_ring
-_EDGE_Z = jk.Line([(r[0], r[7]) for r in _T])
-
-
-def _inner_wall(y, z):
-    """x of a nacelle's inner wall at (y, z) (ahead of the lips: as at the lips)."""
-    yy = min(max(y, Y_NAC1), Y_FACE_BOT)
-    xi, xo, zt, zb, n = (float(c(yy)) for c in NACELLE)
-    v = float(np.clip((z - 0.5 * (zt + zb)) / (0.5 * (zt - zb)), -1.0, 1.0))
-    return xi + nacelle_skew(yy)[0] * v
-
-
-def fuselage_ring(y):
-    """The body, under the chines pulled in to the intakes' inner walls from 1.2 m ahead of the lips to the back of
-    the ducts: the side of the body is the caret intake's inner wall (as on the aircraft), so the mouths are open
-    and dark instead of the body showing through them."""
-    r = _ring_plain(y)
-    t = float(np.clip((Y0 - 3.80 - y) / 1.20, 0.0, 1.0) * np.clip((y - (Y_FACE_BOT - DUCT_DEPTH - 0.40)) / 0.40, 0.0, 1.0))
-    if t <= 0.0:
-        return r
-    r = np.array(r, float)
-    zc = float(_EDGE_Z(y)) - 0.01
-    for p in r:
-        if p[2] < zc:
-            w = _inner_wall(y, p[2]) - 0.03
-            ax = abs(p[0])
-            if ax > w:
-                p[0] = np.sign(p[0]) * (ax - t * (ax - w))
-    return r
+# the body under the chines pulled in to the intakes' inner walls (the mouths open, not filled by the body)
+jk_std.intake_walls(globals(), jk.Line([(r[0], r[7]) for r in _T]))
 
 
 def nacelle_stations():
