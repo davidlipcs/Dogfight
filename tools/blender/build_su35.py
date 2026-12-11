@@ -40,9 +40,9 @@ def details():
         Part("matte", None, color=C_DARK)
     B.pitot(metal, S.Y_NOSE - 0.02, S.Y_PITOT, float(S.KEEL(S.Y_NOSE)), r=0.03, vanes=False)
     ball = Part("glass", None)
-    B.ball(ball, (0.22, 5.25, float(S.SPINE(5.25)) - 0.06), 0.15)          # OLS-35 ahead of the windscreen
+    B.ball(ball, (0.22, 5.25, float(S.SPINE(5.25)) + 0.01), 0.14)          # OLS-35 ahead of the windscreen
     for s in (-1, 1):                                                        # pitot tubes on the nose sides
-        tube(metal, [(s * 0.54, 8.35, -0.30), (s * 0.50, 8.85, -0.31)], [0.018, 0.012], 8)
+        tube(metal, [(s * 0.48, 8.35, 0.00), (s * 0.45, 8.85, -0.01)], [0.018, 0.012], 8)
     prism(grey, (0, -0.80, float(S.SPINE(-0.80))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.40, 0.0), (-0.45, 0.20), (-0.28, 0.20)], 0.014)
     prism(grey, (0, 1.80, float(S.KEEL(1.80))), (0, 1, 0), (0, 0, -1), [(0.0, 0.0), (-0.32, 0.0), (-0.36, 0.14), (-0.2, 0.14)], 0.012)
     tube(dark, [(0.98, 2.25, 0.62), (0.98, 1.95, 0.62)], 0.05, 10, C_BLACK)       # GSh-30-1, right LERX root

@@ -39,7 +39,7 @@ def details():
     metal, grey, dark = Part("metal", None, color=C_STEEL), Part("matte", None, color=(0.45, 0.52, 0.60)), \
         Part("matte", None, color=C_DARK)
     ball = Part("glass", None)
-    B.ball(ball, (0.22, 7.95, float(S.SPINE(7.95)) - 0.05), 0.13)         # 101KS-V IRST ahead of the windscreen
+    B.ball(ball, (0.0, 7.82, float(S.SPINE(7.82)) + 0.02), 0.10)          # 101KS-V IRST on the centre line at the windscreen
     for s in (-1, 1):                                                       # air data probes on the nose sides
         tube(metal, [(s * 0.36, 8.80, 0.27), (s * 0.36, 9.10, 0.27)], [0.016, 0.010], 8)
     prism(grey, (0, 2.00, float(S.SPINE(2.00))), (0, 1, 0), (0, 0, 1), [(0.0, 0.0), (-0.30, 0.0), (-0.34, 0.14), (-0.20, 0.14)], 0.012)
