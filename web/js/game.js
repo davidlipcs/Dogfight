@@ -7,7 +7,7 @@ import { Aircraft, World } from './sim.js';
 import { PlayerPilot, AIPilot, WingmanPilot, steerTowards } from './ai.js';
 import { Models, SceneView } from './render.js';
 import { parseGLB } from './glb.js';
-import { HUD } from './hud.js';
+import { HUD, pipRect } from './hud.js';
 import { CockpitDisplays } from './mfd.js';
 import { Tutorial } from './tutorial.js';
 import { Sounds } from './audio.js';
@@ -64,7 +64,25 @@ function holdLevel(ac, terrain) {
 
 const $ = (id) => document.getElementById(id);
 
+// one line of the hit camera: what the player's rounds did to a part (short names: the box is narrow)
+const SHORT = { pilot: 'PILÓTA', nose: 'RADAR', fuel: 'TANK', engine: 'HAJTÓMŰ', engineL: 'BAL HAJTÓMŰ', engineR: 'JOBB HAJTÓMŰ',
+  wingL: 'BAL SZÁRNY', wingR: 'JOBB SZÁRNY', stabL: 'BAL VÍZSZ. VEZÉRSÍK', stabR: 'JOBB VÍZSZ. VEZÉRSÍK', fin: 'FÜGG. VEZÉRSÍK' };
+function critLine(part, what) {
+  const n = SHORT[part] || part;
+  switch (what) {
+    case 'fire': return [`${n} ÉG`, 'bad'];
+    case 'leak': return [`${n} SZIVÁROG`, 'warn'];
+    case 'damaged': return [`${n} SÉRÜLT`, 'warn'];
+    case 'wounded': return ['PILÓTA MEGSEBESÜLT', 'warn'];
+    case 'lost': return [`${n} LESZAKADT`, 'bad'];
+    case 'explode': return ['FELROBBANT', 'bad'];
+    case 'dead': return [part === 'pilot' ? 'PILÓTA MEGHALT' : part === 'fuel' ? 'TANK SZÉTLŐVE' : `${n} KIESETT`, 'bad'];
+    default: return null;
+  }
+}
+
 // ------------------------------------------------------------------ camera
+
 class FlightCamera {
   constructor(camera, terrain) {
     this.camera = camera; this.terrain = terrain; this.eye = V(0, 2.4, 1.1);
@@ -1020,6 +1038,7 @@ class Game {
       this.hud.handleEvent(kind, d, this.player);
       this.sounds.handleEvent(kind, d, this.player);
       this.onEvent(kind, d);
+      this.hitCamEvent(kind, d);
       this.net.onEvent(kind, d);
       this.extraEvent(kind, d);
       if (this.tutorial) this.tutorial.onEvent(kind, d);
@@ -1039,8 +1058,10 @@ class Game {
     const vis = this.view.visuals.get(this.player);
     if (vis && vis.screens && !vis.displays) vis.displays = new CockpitDisplays(this.player.spec, vis.screens);
     if (vis && vis.displays && this.view.cockpitView) vis.displays.update(sdt, this.player, this.world, nav);
+    this.hitCamStep(sdt);
     this.view.render();
     st.walking = this.walking;
+    st.hitCam = this.hitCam;
     st.modeLine = this.modeLine();
     st.credits = this.hangar.data.credits;
     st.meatball = this.meatball();
@@ -1056,6 +1077,34 @@ class Game {
     rf.n++;
     if (now - rf.t > 1000) { this.fps = rf.n * 1000 / (now - rf.t); $('fps').textContent = `${Math.round(this.fps)} FPS`; rf.n = 0; rf.t = now; }
     if (this.bench) this.benchStep(now);
+  }
+  // The hit camera: when the player's rounds break something on a jet, a small picture of that jet (render.js)
+  // with what happened to it (hud.js) for a few seconds. No picture on the low preset: the lines only.
+  hitCamEvent(kind, d) {
+    const p = this.player;
+    let tgt = null, line = null;
+    if (kind === 'crit' && d.source === p && d.target !== p) { tgt = d.target; line = critLine(d.part, d.what); }
+    else if (kind === 'kill' && d.killer === p && d.victim !== p) { tgt = d.victim; line = ['LELŐVE', 'good']; }
+    if (!tgt || !line) return;
+    let h = this.hitCam;
+    if (!h || h.target !== tgt) {
+      // the picture starts on the side the player shot from
+      const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(tgt.quat), side = dot(sub(p.pos, tgt.pos), rt) >= 0 ? 1 : -1;
+      h = this.hitCam = { target: tgt, lines: [], age: 0, side, t: 0, killed: false };
+    }
+    if (kind === 'kill') h.killed = true;
+    if (!h.lines.some((l) => l[0] === line[0])) h.lines.push(line);
+    h.lines = h.lines.slice(-4);
+    h.t = Math.max(h.t, kind === 'kill' ? 4 : 3.4);
+  }
+  hitCamStep(dt) {
+    const h = this.hitCam;
+    if (h) { h.t -= dt; h.age += dt; if (h.t <= 0 || !this.player) this.hitCam = null; }
+    const hc = this.hitCam, cv = this.renderer.domElement;
+    const pic = !!hc && this.view.quality !== 'low' && !hc.target.crashed && !(this.cam.cockpit && this.cam.panelLook)
+      && this.hud.canvas.style.display !== 'none';             // (no frame, no picture: a hidden HUD hides it too)
+    if (hc) hc.pic = pic;
+    this.view.pip = pic ? { target: hc.target, age: hc.age, side: hc.side, rect: pipRect(cv.clientWidth, cv.clientHeight, this.touchOn() && !this.inMenu) } : null;
   }
   onEvent(kind, d) {
     // the wingman's own radio calls

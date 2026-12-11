@@ -74,7 +74,7 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 
 | Szakasz | Állapot | Megjegyzés |
 |---|---|---|
-| 1. Sérülés | folyamatban | |
-| 2. Visszajátszás és fotó mód | vár | |
+| 1. Sérülés | kész | részek, látható sérülés, találati kamera, saját gép rajza, túlterhelés és sebességhatár |
+| 2. Visszajátszás és fotó mód | folyamatban | |
 | 3. Új játékmenet | vár | |
 | 4. Fejlődés és világ | vár | |

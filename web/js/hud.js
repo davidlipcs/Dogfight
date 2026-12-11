@@ -8,11 +8,32 @@ const GREEN = 'rgba(107,255,133,0.95)', DIM = 'rgba(107,255,133,0.5)', AMBER = '
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
 const LEVEL_COLOR = { good: GREEN, warn: AMBER, bad: RED, info: WHITE };
 
+// where the hit camera's picture sits (CSS px): on the right, above the radar scope (under it on a touch screen)
+export function pipRect(w, h, touch) {
+  const u = Math.min(w, h) / 900, pw = Math.round(300 * u), ph = Math.round(176 * u);
+  const x = Math.round(w - 24 * u - pw), y = Math.round(touch ? 409 * u : h - 258 * u - ph);
+  return { x, y, w: pw, h: ph };
+}
+// the player's own jet seen from above, in a 2 x 2 box (nose up): the outline of each damage part
+const DIAG = {
+  nose: [[0, -1], [0.1, -0.78], [0.15, -0.5], [-0.15, -0.5], [-0.1, -0.78]],
+  fuel: [[-0.15, -0.5], [0.15, -0.5], [0.16, 0.3], [-0.16, 0.3]],
+  engine: [[-0.16, 0.3], [0.16, 0.3], [0.13, 0.86], [-0.13, 0.86]],
+  engineL: [[-0.16, 0.3], [0, 0.3], [0, 0.86], [-0.13, 0.86]],
+  engineR: [[0, 0.3], [0.16, 0.3], [0.13, 0.86], [0, 0.86]],
+  wingL: [[-0.16, -0.22], [-0.96, 0.28], [-0.96, 0.42], [-0.16, 0.3]],
+  wingR: [[0.16, -0.22], [0.96, 0.28], [0.96, 0.42], [0.16, 0.3]],
+  stabL: [[-0.15, 0.56], [-0.5, 0.8], [-0.5, 0.9], [-0.14, 0.84]],
+  stabR: [[0.15, 0.56], [0.5, 0.8], [0.5, 0.9], [0.14, 0.84]],
+};
+const DIAG_MID = { nose: [0, -0.66], fuel: [0, -0.1], engine: [0, 0.58], engineL: [-0.08, 0.58], engineR: [0.08, 0.58],
+  wingL: [-0.58, 0.18], wingR: [0.58, 0.18], stabL: [-0.34, 0.78], stabR: [0.34, 0.78], fin: [0, 0.74], pilot: [0, -0.46] };
+
 export class HUD {
   constructor(canvas) {
     this.canvas = canvas; this.g = canvas.getContext('2d');
     this.messages = []; this.killfeed = []; this.markers = true; this.hitmarker = 0; this.time = 0; this.dlz = null; this.dlzTimer = 0;
-    this.popups = []; this.damage = 0; this.flash = 0; this.medal = null;
+    this.popups = []; this.damage = 0; this.flash = 0; this.medal = null; this.dmgPulse = {};
   }
   // score popup under the centre ("+150 ÁGYÚ"), rises and fades
   popup(text, color = GREEN) { this.popups.push({ text, color, t: 1.8 }); this.popups = this.popups.slice(-4); }
@@ -36,6 +57,7 @@ export class HUD {
     } else if (kind === 'hit' && d.shooter === player && d.target !== player) this.hitmarker = 0.25;
     else if (kind === 'hit' && d.target === player) this.damage = Math.min(0.8, this.damage + 0.45);
     else if (kind === 'pitbull' && d.missile.shooter === player) this.message('PITBULL - AIM-120 aktív', 'good');
+    else if (kind === 'crit' && d.target === player) this.dmgPulse[d.part] = 1;
   }
 
   // screen projection: returns [x, y] in px or null if behind the camera
@@ -104,7 +126,9 @@ export class HUD {
       this.rwrScope(player);
       this.warnings(player, world);
       this.missileList(player, world);
+      this.damageDiagram(player, dt);
     }
+    if (game.hitCam) this.hitCamBox(game.hitCam);
     this.overlay(game);
     this.extras(game, camCtl);
   }
@@ -544,6 +568,87 @@ export class HUD {
       const asp = Math.round(angleBetween(r.trackVel, sub(ac.pos, r.trackPos)) / DEG);
       this.text(`STT ${(len(rel) / 1000).toFixed(1)} km  Vc ${Math.round(vc * 3.6)} km/h  ASP ${asp}${r.notched ? '  NOTCH!' : ''}`, this.w / 2, yb + 3 * lh, r.notched ? AMBER : GREEN, fs, 'center');
     } else if (r.mode === ACM) this.text('ACM: tedd az orrod elé a célt', this.w / 2, yb + 3 * lh, AMBER, fs, 'center');
+  }
+  // the hit camera: a frame round the picture render.js put there (or, without a picture, just the lines),
+  // the name of the jet and what the player's rounds did to it, newest at the bottom
+  hitCamBox(hc) {
+    const u = this.u, g = this.g, r = pipRect(this.w, this.h, this.touchLayout), fs = 11 * u + 2;
+    const a = clamp(hc.t / 0.35, 0, 1);
+    g.save(); g.globalAlpha = a;
+    const lh = fs + 3 * u, n = hc.lines.length;
+    if (hc.pic) {
+      // a dark band under the text so it reads over a bright sky
+      const top = r.y + r.h - n * lh - 8 * u;
+      const grd = g.createLinearGradient(0, top - 10 * u, 0, r.y + r.h);
+      grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.55)');
+      g.fillStyle = grd; g.fillRect(r.x, top - 10 * u, r.w, r.y + r.h - top + 10 * u);
+    } else {
+      g.fillStyle = 'rgba(4,16,8,0.55)'; g.fillRect(r.x, r.y + r.h - n * lh - 30 * u, r.w, n * lh + 30 * u);
+    }
+    const y0 = hc.pic ? r.y : r.y + r.h - n * lh - 30 * u;
+    g.strokeStyle = DIM; g.strokeRect(r.x, y0, r.w, r.y + r.h - y0);
+    const c = 10 * u;                      // corner ticks
+    for (const [x, y, sx, sy] of [[r.x, y0, 1, 1], [r.x + r.w, y0, -1, 1], [r.x, r.y + r.h, 1, -1], [r.x + r.w, r.y + r.h, -1, -1]]) {
+      this.line(x, y, x + sx * c, y, GREEN); this.line(x, y, x, y + sy * c, GREEN);
+    }
+    this.text(`TALÁLAT  ${hc.target.name || ''}`, r.x + 8 * u, y0 + 11 * u, hc.killed ? GREEN : AMBER, fs);
+    let y = r.y + r.h - (n - 0.5) * lh - 4 * u;
+    for (const [t, lvl] of hc.lines) { this.text(t, r.x + 8 * u, y, LEVEL_COLOR[lvl] || WHITE, fs); y += lh; }
+    g.restore();
+  }
+  // the player's own jet from above, each part coloured by its state: dim when whole, then yellow, orange,
+  // red; a cross when it is gone or dead, flashing when it burns, a drop when it leaks fuel
+  damageDiagram(ac, dt) {
+    const dm = ac.dm;
+    if (!dm) return;
+    for (const k of Object.keys(this.dmgPulse)) { this.dmgPulse[k] -= dt * 1.2; if (this.dmgPulse[k] <= 0) delete this.dmgPulse[k]; }
+    const u = this.u, g = this.g, R = 90 * u, s = 50 * u;
+    const cx = this.touchLayout ? 26 * u + R : 26 * u + 2 * R + 26 * u + s;
+    const cy = this.touchLayout ? 125 * u + 2 * R + 34 * u + s : this.h - 26 * u - R;
+    const P = (q) => [cx + q[0] * s, cy + q[1] * s];
+    const parts = dm.parts, hurt = Object.values(parts).some((p) => p.hp < 0.99 || p.fire || p.leak > 0);
+    const blink = Math.floor(this.time * 5) % 2 === 0;
+    const colOf = (p) => (p.hp >= 0.75 ? null : p.hp >= 0.5 ? '255,214,64' : p.hp >= 0.25 ? '255,140,40' : '255,64,48');
+    g.save(); g.globalAlpha = hurt ? 1 : 0.55;
+    g.fillStyle = 'rgba(4,16,8,0.35)'; g.beginPath(); g.arc(cx, cy, s * 1.12, 0, Math.PI * 2); g.fill();
+    const shape = (name) => {
+      const p = parts[name], pts = DIAG[name];
+      if (!p || !pts) return;
+      g.beginPath(); pts.forEach((q, i) => { const [x, y] = P(q); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath();
+      const c = colOf(p), pulse = this.dmgPulse[name] || 0;
+      if (p.lost) { g.setLineDash([3 * u, 3 * u]); g.strokeStyle = 'rgba(255,64,48,0.8)'; g.stroke(); g.setLineDash([]); return; }
+      if (p.fire) g.fillStyle = blink ? 'rgba(255,90,30,0.9)' : 'rgba(255,200,60,0.75)';
+      else g.fillStyle = c ? `rgba(${c},${0.55 + 0.4 * pulse})` : `rgba(107,255,133,${0.1 + 0.5 * pulse})`;
+      g.fill(); g.strokeStyle = c ? `rgba(${c},0.95)` : DIM; g.stroke();
+    };
+    for (const n of ['wingL', 'wingR', 'stabL', 'stabR', 'nose', 'fuel', 'engine', 'engineL', 'engineR']) shape(n);
+    // the fin: a bar on the centreline at the tail
+    const fin = parts.fin;
+    if (fin) {
+      const [x1, y1] = P([0, 0.52]), [x2, y2] = P([0, 0.98]), c = colOf(fin);
+      g.lineWidth = 4 * u + 1; g.lineCap = 'round';
+      g.strokeStyle = fin.lost ? 'rgba(255,64,48,0.35)' : fin.fire ? (blink ? 'rgb(255,90,30)' : 'rgb(255,200,60)') : c ? `rgb(${c})` : 'rgba(107,255,133,0.55)';
+      g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.lineWidth = Math.max(1.2, 1.6 * u); g.lineCap = 'butt';
+    }
+    // the pilot: a helmet in the canopy
+    const pl = parts.pilot;
+    if (pl) {
+      const [x, y] = P(DIAG_MID.pilot), c = colOf(pl);
+      g.beginPath(); g.arc(x, y, 5 * u + 1, 0, Math.PI * 2);
+      g.fillStyle = pl.hp <= 0 ? 'rgba(255,64,48,0.9)' : c ? `rgb(${c})` : 'rgba(107,255,133,0.6)'; g.fill();
+    }
+    // crosses on what is dead, drops on what leaks
+    for (const [name, p] of Object.entries(parts)) {
+      const [x, y] = P(DIAG_MID[name] || [0, 0]), k = 6 * u + 1;
+      if (p.hp <= 0 && !p.lost) { g.strokeStyle = WHITE; g.beginPath(); g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x + k, y - k); g.lineTo(x - k, y + k); g.stroke(); }
+      if (p.leak > 0.05) {
+        const dx = name === 'wingL' ? -10 * u : 10 * u;
+        g.fillStyle = 'rgba(200,235,255,0.95)'; g.beginPath();
+        g.moveTo(x + dx, y - 6 * u); g.quadraticCurveTo(x + dx + 4.5 * u, y + 1 * u, x + dx, y + 3.5 * u); g.quadraticCurveTo(x + dx - 4.5 * u, y + 1 * u, x + dx, y - 6 * u); g.fill();
+      }
+    }
+    g.restore();
   }
   radarScope(ac) {
     const r = ac.radar, sp = r.spec, u = this.u, size = 200 * u, hw = size / 2;

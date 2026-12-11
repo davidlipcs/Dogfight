@@ -98,6 +98,13 @@ export function partCentre(spec, part) {
   }
 }
 
+// the speed limit (indicated airspeed, m/s): 10 % over the fastest the jet flies level near the ground in this
+// flight model with the best engine upgrade (so level flight never breaks it, a long dive on full afterburner
+// does), never under the real one
+const VNE = { f16: 486, fa18: 394, f22: 763, f15: 492, f15a: 504, f35: 521, su35: 484, su57: 443, mig29: 447, mig31: 537,
+  gripen: 389, typhoon: 415, rafale: 399, j20: 455, liner: 297, t6: 203, t38: 365, t45: 308 };
+export function vneOf(spec) { return spec.vne || VNE[spec.id] || 450; }
+
 export class DamageModel {
   constructor(ac) {
     this.ac = ac;
@@ -136,6 +143,17 @@ export class DamageModel {
       if (was < 0.3) ev.push([part, 'leak']);
     }
     ev.push(...this.thresholds(part, before));
+    this.applyToFlight();
+    this.version++;
+    return ev;
+  }
+  // structural strain (over-G, flutter): the part loses `frac` of its strength, no fire, no leak
+  strain(part, frac) {
+    const p = this.parts[part];
+    if (!p || p.lost || frac <= 0) return [];
+    const before = p.hp;
+    p.hp = Math.max(0, p.hp - frac);
+    const ev = this.thresholds(part, before);
     this.applyToFlight();
     this.version++;
     return ev;

@@ -4,7 +4,7 @@ import { toLocal } from './util.js';
 import { FlightModel, Controls } from './flight.js';
 import { AIM9M, IR, ARH, MISSILES } from './specs.js';
 import { IRSeeker, Radar, RWR, Missile, Gun, Flare, Chaff, STT, updateBullets } from './weapons.js';
-import { DamageModel, partAt, fragmentPoint, PART_NAME } from './damage.js';
+import { DamageModel, partAt, fragmentPoint, PART_NAME, vneOf } from './damage.js';
 
 const STORE_DRAG_AREA = 0.031;                     // m^2 of drag area per missile with its launcher
 const ASSIST_IR_FOV = 10, ASSIST_IR_CONE = 30;     // player lock assist: seeker search cone / F-key cone (deg;
@@ -17,6 +17,7 @@ export class Aircraft {
     this.isPlayer = !!opts.isPlayer; this.livery = opts.livery || 'viper';
     this.rnd = opts.rnd || rng(Math.floor(Math.random() * 1e9));
     const q = qheading(headingDeg, 0);
+    speed = Math.min(speed, vneOf(spec) * 0.8);          // (the T-6 starts at its own cruise, not a jet's)
     this.fm = new FlightModel(spec, pos, mul(xform(q, V(0, 1, 0)), speed), q);
     this.fm.engine = 0.9;
     this.controls = new Controls(0.9);
@@ -89,6 +90,8 @@ export class Aircraft {
       if (ev === 'tailstrike') { world.emit('message', { to: this, text: 'FAROKÜTÉS!', level: 'bad' }); this.takeDamage(30, null, 'tailstrike', world); }
       else if (ev === 'touchdown' && this.fm.sinkRate > 3) world.emit('message', { to: this, text: 'KEMÉNY LANDOLÁS', level: 'warn' });
       this.damageStep(dt, world);
+      if (!this.alive) return;
+      this.stressStep(dt, world);
       if (!this.alive) return;
       this.gun.update(dt, this, this.trigger, world);
       if (this.spec.bays) this.updateLaunches(dt, world);
@@ -250,6 +253,39 @@ export class Aircraft {
     this.burning = this.dm.burning;
     if (ev.length) this.damageEvents(ev, world, this.lastAttacker, 'fire');
     if (this.alive && this.hp <= 0) this.kill(world, this.lastAttacker, 'fire', 'fire');
+  }
+  // Structural limits. Pulling far past the jet's G limit (the flight control computer keeps it at the limit:
+  // this matters without it) bends the wings and the tailplane; flying past the speed limit makes the tail
+  // surfaces flutter. Both go on until a part fails, and a failed wing or tail is deadly (damageEvents).
+  stressStep(dt, world) {
+    const fm = this.fm, sp = this.spec;
+    if (fm.onGround) { this.gSmooth = 1; return; }
+    this.gSmooth = (this.gSmooth ?? 1) + (fm.gLoad - (this.gSmooth ?? 1)) * Math.min(1, dt / 0.15);
+    const g = this.gSmooth, vne = vneOf(sp);
+    const overG = g >= 1 ? g / (sp.gMax * 1.2) - 1 : g / (sp.gMin * 1.25) - 1, fast = fm.ias / vne - 1;
+    this.stressWarn = (this.stressWarn || 0) - dt;
+    if (this.stressWarn <= 0) {
+      if (g > sp.gMax * 1.08 || g < sp.gMin * 1.08) { world.emit('message', { to: this, text: 'TÚLTERHELÉS! A SZÁRNY HAJLIK', level: 'bad', key: 'overg', time: 1.2 }); this.stressWarn = 1; }
+      else if (fast > -0.04) { world.emit('message', { to: this, text: 'SEBESSÉGHATÁR! LASSÍTS', level: fast > 0 ? 'bad' : 'warn', key: 'vne', time: 1.2 }); this.stressWarn = 1; }
+    }
+    if (overG <= 0 && fast <= 0) return;
+    // the strain builds up per part (one wing gives first: this jet's own bias) and is applied ten times a second
+    const st = this.strainAcc || (this.strainAcc = {}), bias = this.strainBias ?? (this.strainBias = this.rnd.uniform(-1, 1));
+    const add = (part, r) => { st[part] = (st[part] || 0) + r * dt; };
+    if (overG > 0) {
+      const r = 0.05 + 0.9 * overG;
+      add('wingL', r * (1 + 0.3 * bias)); add('wingR', r * (1 - 0.3 * bias)); add('stabL', r * 0.45); add('stabR', r * 0.45);
+    }
+    if (fast > 0) {
+      const r = 0.04 + 1.5 * fast;
+      add('stabL', r * (1 + 0.25 * bias)); add('stabR', r * (1 - 0.25 * bias)); add('fin', r * 0.9); add('wingL', r * 0.35); add('wingR', r * 0.35);
+    }
+    this.strainT = (this.strainT || 0) - dt;
+    if (this.strainT > 0) return;
+    this.strainT = 0.1;
+    const ev = [];
+    for (const part of Object.keys(st)) { if (st[part] > 0.005) { ev.push(...this.dm.strain(part, st[part])); st[part] = 0; } }
+    if (ev.length) this.damageEvents(ev, world, null, overG > 0 ? 'overg' : 'flutter');
   }
   // what a change of a part means: messages for the jet's pilot and the one who shot it, and the deadly ones
   damageEvents(ev, world, source, weapon) {

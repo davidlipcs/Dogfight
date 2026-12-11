@@ -2,6 +2,7 @@
 import { G, DEG, V, add, sub, mul, dot, cross, len, norm, clamp, smoothstep, angleBetween, bankAngle, wrap } from './util.js';
 import { ARH } from './specs.js';
 import { STT, gunLead, launchZone } from './weapons.js';
+import { vneOf } from './damage.js';
 import { AI_DT } from './sim.js';
 
 // Mouse-aim "instructor" (War Thunder style): swings the flight path - or with `nose` the nose itself -
@@ -221,6 +222,8 @@ export class AIPilot {
     const a = this.area;
     if (a && Math.hypot(ac.pos.x - a.x, ac.pos.y - a.y) > a.engage + 4000) desired = norm(add(norm(V(a.x - ac.pos.x, a.y - ac.pos.y, 0)), mul(desired, 0.3)));
     steerTowards(ac.fm, desired, ac.controls, maxG, this.skill.precision * fit);
+    // near the speed limit (damage.js) the AI comes off the throttle rather than shake its tail off
+    if (ac.fm.ias > vneOf(ac.spec) * 0.92) throttle = Math.min(throttle, 0.4);
     ac.controls.throttle = throttle;
   }
   pursue(t) {

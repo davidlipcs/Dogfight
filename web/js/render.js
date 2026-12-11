@@ -7,7 +7,8 @@ import { patterned } from './skinart.js';
 import { buildPilot } from './pilotmodel.js';
 import { Effects, FRAME } from './fx.js';
 import { splitAircraft, groupOf, Wrecks, Parachute, along } from './wreck.js';
-import { CREW } from './damage.js';
+import { CREW, partCentre, layoutOf } from './damage.js';
+import { addHole, clearHoles, tearOff, mendAll, updateCut, splitOf, PIECES } from './damagefx.js';
 import { Sky, SkyEnvironment, FOG, CLOUD, litCloudMaterial, cloudPuffTexture } from './atmo.js';
 import { Post } from './post.js';
 
@@ -695,6 +696,7 @@ const WRECK = [[0.42, 0.44, 0.46], [0.3, 0.31, 0.33], [0.2, 0.2, 0.21], [0.12, 0
 const CLOUDS = { low: 0, medium: 70, high: 120, ultra: 200 };   // cloud groups per quality
 
 // --------------------------------------------------------------------- scene
+const PIP_SIZE = new THREE.Vector2(), PIP_LOOK = new THREE.Vector3();
 export class SceneView {
   constructor(renderer, models, terrain, world) {
     this.renderer = renderer; this.models = models; this.terrain = terrain; this.world = world;
@@ -1089,8 +1091,17 @@ export class SceneView {
     else if (kind === 'kill') {
       // a jet blown up in the air (not one flown into the ground): a moment after the hit its fuel goes up
       const v = d.victim;
-      if (v && d.weapon !== 'crash' && !v.crashed) fx.later(0.1, () => { if (!v.crashed) this.breakAircraft(v); });
-    } else if (kind === 'hit') { if (!d.missile) fx.hit(d.pos, d.target && d.target.vel); }
+      // (a dead pilot, a lost wing or tail: the jet falls whole - or what is left of it - and burns on the ground)
+      if (v && d.weapon !== 'crash' && !v.crashed && !['pilot', 'wing', 'tail'].includes(d.cause)) fx.later(0.1, () => { if (!v.crashed) this.breakAircraft(v); });
+    } else if (kind === 'hit') {
+      if (!d.missile) fx.hit(d.pos, d.target && d.target.vel);
+      // a hole where it went in (damage.js / damagefx.js), on jets near enough to see it
+      const v = d.at && d.target && this.visuals.get(d.target);
+      if (v && !v.broken && this.camera.position.distanceTo(d.target.pos) < 2500) {
+        const big = d.frag ? 0.6 : 0.85 + Math.min(0.4, ((d.shooter && d.shooter.gun && d.shooter.gun.spec.damage) || 9) / 45);
+        addHole(v, d.at, d.dir || null, big);
+      }
+    }
     else if (kind === 'impact') fx.impact(d.pos);
     else if (kind === 'chaff') for (let i = 0; i < 3; i++) this.smoke.spawn(d.chaff.pos, add(mul(d.chaff.vel, 0.2), this.rand3(4)), d.chaff.life, [2, 12], [[0.75, 0.78, 0.82, 0.35], [0.8, 0.82, 0.85, 0]], 1.5, 0, { frame: FRAME.WISP });
     else if (kind === 'launch') {
@@ -1108,19 +1119,17 @@ export class SceneView {
     const far = Math.hypot(ac.pos.x - cam.x, ac.pos.y - cam.y, ac.pos.z - cam.z) > 7000;
     if (!v || v.broken || far) { fx.breakup(ac.pos, ac.vel, WRECK, true); return; }
     const root = v.root, p0 = root.position.clone(), q0 = root.quaternion.clone();
-    const mats = [];
-    v.outside.traverse((m) => { if (m.isMesh && mats.length < 8) mats.push(...(Array.isArray(m.material) ? m.material : [m.material]).map((x) => x.uuid)); });
-    let split;
-    root.position.set(0, 0, 0); root.quaternion.identity(); root.updateMatrixWorld(true);
-    try { split = splitAircraft([v.outside], new Set(v.stores.values()), v.type.key + '|' + mats.join(',')); }
-    finally { root.position.copy(p0); root.quaternion.copy(q0); root.updateMatrixWorld(true); }
+    const split = splitOf(v);
     v.broken = true; v.outside.visible = false;
+    if (v.holes) v.holes.visible = false;
+    const gone = new Set([...(v.lost || [])].flatMap((p) => PIECES[p] || []));
     const hulk = groupOf(split.center);
     hulk.traverse((o) => o.layers.set(v.layer));
     root.add(hulk); v.hulk = hulk;
     fx.breakup(p0, ac.vel, WRECK);
     const R = Math.random;
     for (const pc of split.pieces) {
+      if (gone.has(pc.name)) continue;
       const kind = pc.name.replace(/[LR]$/, ''), P = PIECE[kind] || PIECE.fin;
       const at = pc.pivot.clone().applyQuaternion(q0).add(p0);
       const out = pc.pivot.clone().normalize().applyQuaternion(q0);
@@ -1143,6 +1152,45 @@ export class SceneView {
       }
       while (this.chutes.length > 12) this.chutes.shift().dispose();
     }
+  }
+  // the damaged parts of a jet changed (damage.js): tear off what is lost, mend a repaired jet
+  syncDamage(ac, v) {
+    v.dmv = ac.dm.version;
+    const P = ac.dm.parts, lost = v.lost || (v.lost = new Set());
+    const anyLost = Object.values(P).some((p) => p.lost);
+    if (!anyLost && lost.size) { mendAll(v); lost.clear(); }
+    if (Object.values(P).every((p) => p.hp >= 1 && !p.fire)) clearHoles(v);
+    if (v.broken) return;
+    for (const name of Object.keys(PIECES)) {
+      if (!P[name] || !P[name].lost || lost.has(name)) continue;
+      lost.add(name);
+      const far = this.camera.position.distanceTo(ac.pos) > 7000;
+      const pieces = tearOff(v, name);
+      if (far) continue;
+      const q0 = v.root.quaternion.clone(), p0 = v.root.position.clone(), R = Math.random;
+      for (const pc of pieces) {
+        const kind = pc.name.replace(/[LR]$/, ''), Pc = PIECE[kind] || PIECE.fin;
+        const at = pc.pivot.clone().applyQuaternion(q0).add(p0);
+        const out = pc.pivot.clone().normalize().applyQuaternion(q0);
+        // it falls behind at once (it lost its lift and has all the drag) and flutters about its span
+        const vel = ac.vel.clone().multiplyScalar(0.85).addScaledVector(out, 6 + 6 * R()).add(V(0, 0, 3 * R()));
+        const axis = Pc.flutter ? V(1, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6).applyQuaternion(q0) : V(R() - 0.5, R() - 0.5, R() - 0.5);
+        this.wrecks.add(pc, at, q0, vel, axis, (Pc.spin[0] + Pc.spin[1] * R()) * (R() < 0.5 ? -1 : 1), { burn: kind === 'wing' ? 4 + 4 * R() : 0.4, drag: Pc.drag * 1.6 });
+        // where it tore: sparks, shards of skin and a puff of dark smoke (no fireball: nothing blew up)
+        for (let i = 0; i < 3; i++) this.fx.hit(at.clone().addScaledVector(out, -1.5 - i), ac.vel, true);
+      }
+    }
+  }
+  // where a damaged part's smoke, fire and fuel mist come from, in the jet's frame
+  partPoint(ac, v, part) {
+    const t = v.type;
+    if (part.startsWith('engine') && t.nozzles.length) {
+      const ns = part === 'engineL' ? t.nozzles.filter((n) => n.x < 0) : part === 'engineR' ? t.nozzles.filter((n) => n.x >= 0) : t.nozzles;
+      const list = ns.length ? ns : t.nozzles;
+      return list.reduce((a, n) => a.add(n.clone().multiplyScalar(1 / list.length)), V()).add(V(0, 0.6, 0));
+    }
+    if ((part === 'wingL' || part === 'wingR') && t.wingtips && t.wingtips[0]) return t.wingtips[part === 'wingL' ? 0 : 1].clone().multiplyScalar(0.45);
+    return partCentre(ac.spec, part);
   }
   // the seats and parachutes of crews that got out: a rocket ride up, the canopy, the drift down
   updateChutes(dt) {
@@ -1252,7 +1300,7 @@ export class SceneView {
     }
   }
   update(dt, player) {
-    this.time += dt;
+    this.time += dt; this.player = player;
     this.cullStatics();
     const w = this.world, present = new Set();
     for (const ac of w.aircraft) {
@@ -1274,6 +1322,8 @@ export class SceneView {
       if (v.crew) v.crew.visible = crewed;                             // the back seater: the player sees him looking back
       if (v.inside) v.inside.visible = inside;
       v.root.position.copy(ac.pos); v.root.quaternion.copy(ac.quat);
+      if (ac.dm && ac.dm.version !== v.dmv) this.syncDamage(ac, v);
+      updateCut(v);
       for (const st of ac.stations) {
         const m = v.stores.get(st.number), mi = v.insideStores && v.insideStores.get(st.number);
         if (m && !v.type.spec.bays) m.visible = st.loaded;
@@ -1285,8 +1335,10 @@ export class SceneView {
       if (!inside) v.root.position.z -= sag;                          // (in the cockpit the eye rides with the jet)
       if (v.type.spec.bays) this.models.setBays(v.outside, ac);
       const e = ac.engineSetting;
+      const dmP = ac.dm ? ac.dm.parts : null;
       v.flames.forEach((flame, k) => {
-        if (ac.alive && e > 1 && !v.type.spec.noAB) {
+        const n = v.type.nozzles[k], eng = dmP && (dmP.engine || (n && n.x < 0 ? dmP.engineL : dmP.engineR));
+        if (ac.alive && e > 1 && !v.type.spec.noAB && (!eng || eng.hp > 0)) {
           const { body, diamonds, fp } = flame.userData, sx = fp.sx || 1, sz = fp.sz || 1;
           const ab = clamp((e - 1) / 0.1, 0, 1), fl = 1 + 0.08 * Math.sin(this.time * 61 + k * 2.1) + 0.05 * Math.sin(this.time * 23 + k);
           const r = fp.r * (0.86 + 0.14 * ab), L = fp.r * fp.len * (0.45 + 0.55 * ab) * fl;
@@ -1414,7 +1466,53 @@ export class SceneView {
     r.autoClear = true;
     r.render(this.scene, cam);
     if (this.cockpitView) this.renderCockpit(r, cam);
+    if (this.pip) this.renderPip(r, post);
     if (post) { r.toneMapping = tm; this.post.end(); }
+  }
+  // The hit camera: a small picture of the jet the player has just hit (game.js sets this.pip, hud.js draws the
+  // frame round it). It goes into the same HDR picture as the scene, so it gets the same shaders (nothing new
+  // to compile mid-game), the same bloom and grade; without post-processing straight onto the screen.
+  renderPip(r, post) {
+    const p = this.pip, ac = p.target, v = ac && this.visuals.get(ac), rc = p.rect;
+    if (!v || ac.crashed || !rc) return;
+    const cam = this.pipCam || (this.pipCam = new THREE.PerspectiveCamera(30, 1.6, 0.5, this.camera.far));
+    const L = layoutOf(ac.spec), size = Math.max(8, L.len, L.span * 0.9), d = size * 1.75;
+    // a rear quarter on the side the player shot from, turning slowly towards the beam
+    const f = new THREE.Vector3(0, 1, 0).applyQuaternion(ac.quat);
+    const a = Math.atan2(f.y, f.x) + Math.PI - p.side * (0.75 + 0.18 * Math.min(p.age, 4)), e = 0.3;
+    cam.position.set(Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)).multiplyScalar(d).add(ac.pos);
+    cam.up.set(0, 0, 1); cam.lookAt(PIP_LOOK.set(0, 0, -0.2 * size).add(ac.pos));   // (a little below it: the jet sits above the text)
+    cam.aspect = rc.w / rc.h; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    // the world's camera-bound uniforms follow this camera for the pass
+    const keep = { fx: FOG.cam.x, fy: FOG.cam.y, fz: FOG.cam.z, cl: CLOUD.cam.value.clone(), sv: CLOUD.sunView.value.clone(),
+      sky: this.sky.position.clone(), sp: this.atmo.uniforms.skyP.value.y, vis: v.root.visible, pil: v.pilot && v.pilot.visible };
+    FOG.cam.x = cam.position.x; FOG.cam.y = cam.position.y; FOG.cam.z = cam.position.z;
+    CLOUD.cam.value.copy(cam.position);
+    CLOUD.sunView.value.copy(this.sunDir || SUN_DIR).transformDirection(cam.matrixWorldInverse);
+    this.sky.position.copy(cam.position); this.atmo.uniforms.skyP.value.y = cam.position.z;
+    v.root.visible = true;
+    if (v.pilot) v.pilot.visible = ac.alive && !ac.ejected;
+    const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    const css = r.getSize(PIP_SIZE), tgt = post ? this.post.hdr : null;
+    if (tgt) {
+      const k = tgt.width / css.x, x = Math.round(rc.x * k), y = Math.round((css.y - rc.y - rc.h) * k), w = Math.round(rc.w * k), h = Math.round(rc.h * k);
+      tgt.viewport.set(x, y, w, h); tgt.scissor.set(x, y, w, h); tgt.scissorTest = true;
+      r.setRenderTarget(tgt);
+      r.render(this.scene, cam);
+      tgt.viewport.set(0, 0, tgt.width, tgt.height); tgt.scissor.set(0, 0, tgt.width, tgt.height); tgt.scissorTest = false;
+      r.setRenderTarget(tgt);
+    } else {
+      const y = css.y - rc.y - rc.h;
+      r.setViewport(rc.x, y, rc.w, rc.h); r.setScissor(rc.x, y, rc.w, rc.h); r.setScissorTest(true);
+      r.render(this.scene, cam);
+      r.setScissorTest(false); r.setViewport(0, 0, css.x, css.y);
+    }
+    r.shadowMap.autoUpdate = auto;
+    FOG.cam.x = keep.fx; FOG.cam.y = keep.fy; FOG.cam.z = keep.fz;
+    CLOUD.cam.value.copy(keep.cl); CLOUD.sunView.value.copy(keep.sv);
+    this.sky.position.copy(keep.sky); this.atmo.uniforms.skyP.value.y = keep.sp;
+    v.root.visible = keep.vis;
+    if (v.pilot) v.pilot.visible = keep.pil;
   }
   // the own jet in the cockpit view: a second pass on layer 1 with a tiny near plane
   renderCockpit(r, cam) {
@@ -1439,23 +1537,47 @@ export class SceneView {
   aircraftEffects(ac, v, dt) {
     if (ac.crashed) return;
     const q = ac.quat;
-    if (ac.burning) {                                  // the flames licking back from the fire
-      const tail = add(ac.pos, xform(q, v.type.tail));
-      this.fx.streaks.add(tail, add(tail, mul(ac.vel, -0.05)), BURN_HEAD, BURN_TAIL, 2.2, 3);
+    // the fires burn where the damaged part is (damage.js); a burning wreck without one burns at the tail
+    const P = ac.dm ? ac.dm.parts : null, firePts = [];
+    if (P) for (const [n, p] of Object.entries(P)) if (p.fire && !p.lost) firePts.push(this.partPoint(ac, v, n));
+    if (ac.burning && !firePts.length) firePts.push(v.type.tail);
+    for (const lp of firePts) {                        // the flames licking back from the fire
+      const at = add(ac.pos, xform(q, lp));
+      this.fx.streaks.add(at, add(at, mul(ac.vel, -0.05)), BURN_HEAD, BURN_TAIL, 2.2, 3);
     }
-    if (ac.burning || ac.damaged) {
-      v.trail -= dt;
-      if (v.trail <= 0) {
-        v.trail = 0.04;
-        const tail = add(ac.pos, xform(q, v.type.tail));
-        if (ac.burning) {
-          const R = Math.random;
-          along(v.lastTrail, tail, 5, 3, (p) => this.fire.spawn(p, mul(ac.vel, 0.7), 0.45 + 0.2 * R(), [5, 10 + 4 * R()], [[1, 0.86, 0.48, 0.95], [1, 0.45, 0.1, 0.75, 0.4], [0.45, 0.1, 0.02, 0]], 3, 0,
-            { frame: FRAME.FIRE, grow: 1.5, rot: R() * 6.28, spin: (R() - 0.5) * 3 }));
-          along(v.lastTrail, tail, 7, 4, (p) => this.smoke.spawn(p, mul(ac.vel, 0.5), 8 + 3 * R(), [5, 26 + 8 * R()], [[0.1, 0.09, 0.09, 0.85], [0.22, 0.21, 0.2, 0.5, 0.4], [0.32, 0.32, 0.32, 0]], 2, 0.4, { grow: 1.4 }));
-          v.lastTrail = tail;
-        } else this.smoke.spawn(tail, mul(ac.vel, 0.5), 3.5, [2, 10], [[0.45, 0.45, 0.45, 0.5], [0.6, 0.6, 0.6, 0]], 2);
+    v.trail -= dt;
+    if (v.trail <= 0) {
+      v.trail = 0.04;
+      const R = Math.random, last = v.lastFire || (v.lastFire = []);
+      firePts.forEach((lp, i) => {
+        const at = add(ac.pos, xform(q, lp));
+        // (orange, not near-white: overlapping puffs and the bloom would wash a pale yellow out; smaller on
+        // the player's own jet, whose fire streams straight at the chase camera)
+        const k = ac === this.player ? 0.7 : 1;
+        along(last[i], at, 5, 3, (p) => this.fire.spawn(p, mul(ac.vel, 0.7), 0.38 + 0.18 * R(), [3.8 * k, (8 + 3 * R()) * k], [[1, 0.68, 0.3, 0.9], [0.95, 0.36, 0.07, 0.7, 0.4], [0.35, 0.08, 0.02, 0]], 3, 0,
+          { frame: FRAME.FIRE, grow: 1.5, rot: R() * 6.28, spin: (R() - 0.5) * 3 }));
+        along(last[i], at, 7, 4, (p) => this.smoke.spawn(p, mul(ac.vel, 0.5), 8 + 3 * R(), [5, 26 + 8 * R()], [[0.1, 0.09, 0.09, 0.85], [0.22, 0.21, 0.2, 0.5, 0.4], [0.32, 0.32, 0.32, 0]], 2, 0.4, { grow: 1.4 }));
+        last[i] = at;
+      });
+      last.length = firePts.length;
+      let smoked = firePts.length > 0;
+      if (P) {
+        for (const [n, p] of Object.entries(P)) {
+          if (p.lost || p.fire) continue;
+          // a shot-up engine smokes, darker the worse it is; a dead one trails a thin dark wisp
+          if (n.startsWith('engine') && p.hp < 0.6) {
+            const k = 1 - p.hp / 0.6, at = add(ac.pos, xform(q, this.partPoint(ac, v, n))), c = 0.42 - 0.25 * k;
+            this.smoke.spawn(at, mul(ac.vel, 0.5), 3 + 3 * k, [1.5, 7 + 7 * k], [[c, c, c, 0.35 + 0.4 * k], [c + 0.15, c + 0.15, c + 0.15, 0]], 2, 0.2, { grow: 1.3 });
+            smoked = true;
+          }
+          // a leaking tank: a thin white mist of fuel streaming back
+          if (p.leak > 0.25) {
+            const at = add(ac.pos, xform(q, this.partPoint(ac, v, n)));
+            this.smoke.spawn(at, mul(ac.vel, 0.75), 1.6 + Math.min(2, p.leak * 0.25), [0.5, 2.5 + Math.min(4, p.leak * 0.5)], [[0.92, 0.93, 0.95, Math.min(0.45, 0.12 + p.leak * 0.05)], [0.95, 0.95, 0.96, 0]], 1.5, 0, { frame: FRAME.WISP });
+          }
+        }
       }
+      if (!smoked && ac.damaged) this.smoke.spawn(add(ac.pos, xform(q, v.type.tail)), mul(ac.vel, 0.5), 3.5, [2, 10], [[0.45, 0.45, 0.45, 0.5], [0.6, 0.6, 0.6, 0]], 2);
     }
     if (!ac.alive) return;
     // contrails high up, from every engine

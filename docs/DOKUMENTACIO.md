@@ -478,6 +478,40 @@ Az F-16 képernyői a régi modell négy képernyő-négyszögére kerülnek (0�
 * Minden shader az első képkockán lefordul (nincs akadás).
 * Hangok kódból generálva (WebAudio): hajtómű, utánégető, ágyú, growl, lock-hang, RWR, MAWS, robbanás.
 
+### 6.9 Sérülés (`web/js/damage.js`, `web/js/damagefx.js`)
+
+Minden módban egyformán (az Arcade-ban is).
+
+* **Részek:** pilóta, orr (radar), üzemanyagtartály, hajtómű (kétmotorosokon bal és jobb), bal és jobb
+  szárny, bal és jobb vízszintes vezérsík, függőleges vezérsík. A gép méretéből (hitboxok) számolt
+  határok döntik el, melyik részt érte a lövedék (`partAt`); a lövedék a gép testén belépési pontot kap.
+  Közeli rakétarobbanásnál a sebzés repeszekre oszlik, több részt is ér.
+* **Hatás a repülésre** (`fm.dmg`): sérült hajtómű kevesebb tolóerőt ad, a kilőtt leáll; sérült szárny
+  kevesebb felhajtóerőt ad és a gép a sérült oldalra billen; a vezérsíkok a bólintást és a csúszást
+  gyengítik, ha mindkettő odavan, az orr magától kóvályog; a lyukak ellenállást adnak.
+* **Tűz és szivárgás:** a tartály, a hajtómű és a szárny kigyulladhat (gyújtólövedékkel 2,5-ször
+  könnyebben), a tűz égeti a részt és a sárkányt, nagy sebességnél vagy alapjáraton (hajtómű) hamarabb
+  kialszik; a lyukas tartály és szárny folyik (3–8 kg/s), lassan magától tömítődik.
+* **Halálos esetek:** halott pilóta (a gép orral lefelé siklik tovább), leszakadt szárny (pörögve
+  zuhan), mindkét vízszintes vezérsík elvesztése, kiégett tartály (felrobban).
+* **Látszik:** golyóütötte lyukak a találat helyén (gépenként legfeljebb 64), füst a sérült hajtóműből,
+  fehér üzemanyagcsík a szivárgásból, láng és fekete füst az égő részből; a leszakadt szárny vagy
+  vezérsík eltűnik a gépről (a vágási vonal shaderben, `damagefx.js`), és a darab szikrázva, pörögve
+  külön esik le.
+* **Fizikai határok:** a gép határán (`gMax`) túl 20%-kal húzva (a repülésvezérlő gép ezt amúgy nem engedi)
+  a szárnyak és a vezérsíkok hajlanak, majd egyikük letörik; a sebességhatár (`vneOf`, műszer szerinti
+  sebesség: 10%-kal a gép leggyorsabb földközeli vízszintes sebessége fölött, a legjobb hajtómű-fejlesztéssel
+  is) fölött a vezérsíkok rezegni kezdenek és leszakadnak. Előtte figyelmeztetés: „TÚLTERHELÉS!”,
+  „SEBESSÉGHATÁR! LASSÍTS”. Az AI a határ 92%-ánál visszaveszi a gázt.
+* **Találati kamera:** amikor a játékos lövése eltör valamit egy gépen, jobbra a radar fölött 3–4 másodpercig
+  kis kép mutatja az eltalált gépet, alatta, mi történt vele („JOBB SZÁRNY LESZAKADT”, „TANK ÉG”,
+  „LELŐVE”). A kép ugyanabba a HDR képbe rajzolódik, mint a játék (nincs új shader, nincs akadás);
+  alacsony minőségen kép nélkül, csak a sorok jelennek meg.
+* **Saját gép rajza:** az RWR mellett felülnézetben a saját gép, részenként színezve: halvány, ha ép,
+  aztán sárga, narancs, piros; ami odavan, szaggatott vonal, ami halott, X; ami ég, villog, ami folyik,
+  mellette csepp; a pilóta sisakja a kabinban. Ha a játékos gépe sérül, az a rész egy pillanatra felvillan.
+* **Online:** a sérülés részenként megy át (`dh`, `df`, `dl`, `dk` a csomagban), a találat helyével (`lp`).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -584,6 +618,8 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/atmo.js` | légkör: pixelenkénti ég (napkorong, napfény körüli fény, fátyolfelhők, magasabban mélyebb kék), a köd cseréje (a magassággal ritkul, a horizonton az ég színét veszi fel), az ég tükröződése a fényes felületeken (`SkyEnvironment`), megvilágított felhők (`litCloudMaterial`) |
 | `js/post.js` | utófeldolgozás (`Post`): HDR kép élsimítással, ragyogás (bloom) a fényforrásokon, napszakonkénti színkorrekció (`GRADES`), vignetta; alacsony minőségen ki van kapcsolva |
 | `js/fx.js` | effektmotor: textúra-atlasz, részecskék (`Billboards`), fénycsíkok (`Streaks`), szilánkok (`Debris`), fényvillanások; a robbanás, a találat és a becsapódás receptje |
+| `js/damage.js` | sérülésmodell: részek (`partAt`, `partCentre`), `DamageModel` (találat, tűz, szivárgás, terhelés, hatás a repülésre, hálózati csomag), sebességhatár (`vneOf`) |
+| `js/damagefx.js` | látható sérülés: lyukak (instanced matricák), a leszakadt rész levágása shaderrel, a leszakadó darab |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
 | `js/mfd.js` | élő kabinkijelzők |
@@ -688,6 +724,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 42 | Most a többi gépet is hasonlítsd össze fotóval | a korábban küldött Szu-57 (szemből) és Szu-35 (szemből, földön) fotóhoz újra kiszámoltam a kamerát a kerekekből és a kabintetőből, és a modellt ugyanabból a szögből rávetítettem; most már a játék azon eltolását is levonva, amivel a modellt a kerekeire ülteti (`modelZ`), ezt a 37. pontbeli összevetés még nem vette figyelembe. **Szu-57**: a kabintető a fotó szerint keskenyebb (1,09 → 0,97 m, elliptikus metszet), és nem lebeg a törzs fölött (eddig 5–22 cm-es rés volt alatta, elöl sötét ék látszott); az IRST-gömb középre, a szélvédő tövéhez került (eddig oldalt és 25 cm-rel lejjebb ült); a többi (beömlők, futók, vezérsíkok, orr) a fotóra esik. **Szu-35**: a radom 0,30 m-rel feljebb (a tengelye újra a sablon szerinti z = 0-n) és 11%-kal keskenyebb (1,52 → 1,32 m), a 37. pontbeli lecsüngetés és szélesítés visszavonva; vele az orr két oldalsó szondája és az IRST-gömb is; a fülke, a kerekek, a beömlők és a szárnytő a fotóra esik. A többi 14 géphez nincs fotónk (a fotóoldal innen nem érhető el) | – |
 | 43 | Itt vannak a képek (11 fotó: F-35, MiG-31, MiG-29UB, Gripen, J-20, Rafale, Typhoon, F/A-18, F-22, F-16, F-15) | minden fotóhoz kiszámoltam a kamerát ismert pontokból (orrhegy, szárnyvégek, vezérsík-csúcsok, kerekek, kabintető), a modellt ugyanabból a szögből a játék saját rajzolójával rávetítettem, és a sziluettjét a fotóra rajzoltam. **MiG-31**: kettős főfutók fordított elcsúsztatással, orrkerék előrébb, sötétebb radom. **Gripen**: hosszabb, előrébb kezdődő szélvédő a törzsön, alacsonyabb, keskeny csúcsú vezérsík antennaburkolattal. **Typhoon**: hosszú ferde szélvédő, a kabintető a törzsön ül, a pilóta előrébb és lejjebb. **Rafale**: magasabb hosszborda a kabin mögött, kacsaszárnyak feljebb és előrébb, tankolócső a helyén. **F-22**: dőlt paralelogramma szájú beömlők kifelé dőlő csatornafallal, nyitott szájak, magasabb törzsél, vezérsíkok közelebb, villás orrfutó. **J-20**: vezérsíkok és hasúszók távolabb, rövidebb kacsaszárnyak, negatív V-állású szárny, nyitott beömlők a kacsaszárnyak alatt. **F-15**: a beömlő szája rövidebb (alja 0,7 m-rel feljebb, a fotón alatta már az ég látszik), a csatorna alja hátrafelé mélyül; az F-15 ACTIVE is. **Minden gép**: a kabintető pereme alá festett szoknya, ahol a perem a burkolat fölött lebegett. Változatlan: F-35 (a 41. pontban már ehhez a fotóhoz illesztve), F-16 és MiG-29 (a fotóra esnek), F/A-18 (a fotón régi F/A-18C, a modell F/A-18E: a nagyobb vezérsík, szárny és LEX és a szögletes beömlő a valódi különbség). Az F-15 ACTIVE, a T-38, a T-45 és a T-6 fotó nélkül maradt | – |
 | 44 | Itt vannak (fotók: T-6A szemből-ferdén és oldalról, T-38 oldalról) | a két T-6 fotóhoz és a T-38 fotóhoz kiszámoltam a kamerát (légcsavarkúp, vezérsík-csúcs, szárnyvég, stabilizátor-vég, kipufogó, kerekek), és a modellt a játék rajzolójával rávetítettem. **T-6A**: a főfutók 0,8 m-rel előrébb (mindkét fotó szerint); a kabintető 0,45 m-rel előbb ér véget és hátul alacsonyabb, mögötte a gerinc 0,1–0,25 m-rel lejjebb; a vezérsík csúcsa kétszer szélesebb, kevésbé nyilazott, hosszú gerincuszony nélkül; a kettős antenna helyett egy ferde antenna a kabintető mögött; a szárnytő 4 cm-rel lejjebb; új, mai festés (fehér/sötétkék, piros csík, „U.S. AIR FORCE”, sárga sáv a vezérsíkon, XL kód, krómozott kúp, sötétkék szárny-alsó). **T-38**: a hátsó kabintető magasabb és magasabban ér véget, mögötte a gerinc kb. 0,3 m-rel magasabb, a kabinkeretek a fotó szerint, a perem kicsit feljebb; a fotón látott Edwards-gép festése (ED kód, fekete kockasor, fekete „U.S. AIR FORCE”, csillag-sáv a beömlő mögött). Változatlan: a T-6 farokkúpjának vége (a fotókon nem egyértelmű), a T-38 orrfutó-ajtói és kerékméretei, a T-38 fotón látott tesztrúd (csak a tesztgépeken van) | – |
+| 45 | Mi az, amit a War Thunderből licenc nélkül meg tudnánk csinálni? Állíts össze tervet, és kövesd megállás nélkül (`docs/TERV_WAR_THUNDER.md`) | **1. szakasz, sérülés** (6.9 pont): a gép részenként sérül (pilóta, radar, tartály, hajtómű(vek), szárnyak, vezérsíkok), ez hat a repülésre (tolóerő, felhajtóerő, billenés, bólintás); tűz és szivárgás; halálos a halott pilóta, a leszakadt szárny, mindkét vezérsík és a kiégett tartály. Látszik: lyukak a találat helyén, füst, üzemanyagcsík, láng, a leszakadt szárny/vezérsík eltűnik a gépről és külön esik le. Találati kamera (kis kép az eltalált gépről és mi tört el), a saját gép rajza a sérülésekkel az RWR mellett, túlterhelés és sebességhatár (a szárny, a vezérsík letörhet), figyelmeztetéssel; az AI sérülten visszavonul és lassít a határ előtt. Minden módban egyforma | – |
 
 ---
 
