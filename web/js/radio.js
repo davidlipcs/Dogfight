@@ -217,6 +217,8 @@ export class Radio {
       if (this.log.length > 5) this.log.shift();
       this.render();
       if (who !== 'you' && speak) this.speaker.say(text, who);
+      // the key click, the hiss while it lasts, the squelch tail (audio.js): it sounds like a radio
+      if (this.g.sounds && (speak || who === 'you')) this.g.sounds.radio(who === 'you' ? 0.5 : Math.min(7, 0.45 + text.split(/\s+/).length * 0.33));
     };
     if (delay) setTimeout(go, delay); else go();
   }

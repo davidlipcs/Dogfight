@@ -18,7 +18,7 @@ const LIGHT = { day: 1, sunset: 0.8, overcast: 0.75, night: 0.45 };
 const STEP = 0.2;                                      // the check runs 5 times a second
 
 export class Spotter {
-  constructor(difficulty = 'normal') { this.setRule(difficulty); this.seen = new Map(); this.timer = 0; this.light = 1; this.clouds = []; }
+  constructor(difficulty = 'normal') { this.setRule(difficulty); this.seen = new Map(); this.timer = 0; this.light = 1; this.clouds = []; this.eyeMult = 1; this.me = null; }
   setRule(difficulty) { this.rule = SPOT_RULES[difficulty] || SPOT_RULES.normal; }
   reset() { this.seen.clear(); this.timer = 0; }
   // the light (time of day, a dark storm sky); visAt(alt): how far the haze lets the eye see (weather.js)
@@ -30,6 +30,7 @@ export class Spotter {
     if (this.timer > 0) return;
     this.timer = STEP;
     const r = this.rule, now = world.time, radar = player.radar;
+    this.me = player;                                  // (the player's eyes may be trained: eyeMult, research.js)
     const friends = r.wing ? world.aircraft.filter((a) => a !== player && a.alive && a.team === player.team && !a.ejected) : [];
     for (const t of world.aircraft) {
       if (!t.alive || t.team === player.team) { this.seen.delete(t); continue; }
@@ -45,7 +46,7 @@ export class Spotter {
     const d = len(sub(t.pos, o.pos));
     const span = (t.spec && t.spec.wingSpan) || 10;
     const ab = t.controls && t.controls.throttle > 1.01 ? 1.35 : 1;          // the afterburner flame and its smoke
-    if (d > this.rule.eye * clamp(span / 12, 0.6, 1.4) * ab * this.light) return false;
+    if (d > this.rule.eye * clamp(span / 12, 0.6, 1.4) * ab * this.light * (o === this.me ? this.eyeMult : 1)) return false;
     if (this.visAt && d > this.visAt((o.pos.z + t.pos.z) / 2) * 0.8) return false;   // lost in the rain or the fog
     if (!world.terrain.lineOfSight(o.pos, t.pos, clamp(Math.round(d / 350), 8, 40))) return false;
     return !this.cloudBetween(o.pos, t.pos);

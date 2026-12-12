@@ -5,6 +5,31 @@ import { len, sub, dot, norm } from './util.js';
 
 const RATE = 22050;
 
+// The engines of each jet (War Thunder plan, stage 5.4).  whine: the compressor / fan tone at full power (Hz);
+// twin: two engines (their tones 2 Hz apart beat slowly, like a real twin); rumble: how deep the roar is (the
+// smaller, the deeper); crackle: how much the afterburner pops and crackles; prop: a propeller's blade tone.
+const ENGINES = {
+  f16: { whine: 1050, rumble: 0.08, crackle: 0.5 },                    // F110: one big fan
+  fa18: { whine: 1240, twin: true, rumble: 0.09, crackle: 0.4 },        // F414: the Hornet's howl
+  f15: { whine: 950, twin: true, rumble: 0.065, crackle: 0.6 },
+  f15a: { whine: 950, twin: true, rumble: 0.065, crackle: 0.6 },
+  f22: { whine: 900, twin: true, rumble: 0.06, crackle: 0.6 },
+  f35: { whine: 800, rumble: 0.05, crackle: 0.8 },                      // F135: the deepest single engine
+  su35: { whine: 850, twin: true, rumble: 0.055, crackle: 0.9 },
+  su57: { whine: 870, twin: true, rumble: 0.055, crackle: 0.8 },
+  mig29: { whine: 1150, twin: true, rumble: 0.075, crackle: 1.0 },      // RD-33: rough and smoky
+  mig31: { whine: 780, twin: true, rumble: 0.045, crackle: 1.0 },       // D-30F6: huge low-bypass engines
+  gripen: { whine: 1100, rumble: 0.09, crackle: 0.4 },
+  typhoon: { whine: 1000, twin: true, rumble: 0.075, crackle: 0.5 },
+  rafale: { whine: 1080, twin: true, rumble: 0.08, crackle: 0.5 },
+  j20: { whine: 880, twin: true, rumble: 0.055, crackle: 0.8 },
+  t38: { whine: 1650, twin: true, rumble: 0.12, crackle: 0.3 },         // J85 turbojets: the high scream
+  t45: { whine: 1350, rumble: 0.1, crackle: 0 },
+  t6: { whine: 1400, rumble: 0.1, crackle: 0, prop: 133 },              // PT-6 turboprop, 4 blades at 2000 rpm
+};
+// the sounds that come from the own jet: muffled in the cockpit (the canopy and the helmet), open outside
+const CABIN = new Set(['engine', 'whine', 'afterburner', 'crackle', 'prop', 'wind']);
+
 function buffer(ctx, seconds, fn) {
   const n = Math.floor(RATE * seconds), b = ctx.createBuffer(1, n, RATE), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, fn(i / RATE, i)));
@@ -51,24 +76,85 @@ export class Sounds {
       medal: buffer(c, 1.1, (t) => { const f = t < 0.15 ? 784 : t < 0.3 ? 988 : 1175; const t0 = t < 0.15 ? t : t < 0.3 ? t - 0.15 : t - 0.3;
         return 0.28 * (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-t0 * 4); }),
     };
+    // the cockpit sounds (stage 5.4): the warning tones, the radio's key click, hiss and squelch tail
+    let hp = 0, hb = 0;
+    const band = (k) => { hp += (noise() - hp) * 0.45; hb += (hp - hb) * 0.06; return (hp - hb) * k; };    // roughly 300-3000 Hz
+    Object.assign(this.buffers, {
+      caution: buffer(c, 0.42, (t) => (t < 0.14 || (t > 0.2 && t < 0.34) ? 0.3 * Math.sin(2 * Math.PI * (t < 0.17 ? 1040 : 820) * t) * Math.min(1, (t % 0.2) * 200) : 0)),
+      hiss: buffer(c, 1, () => band(1.6)),
+      rclick: buffer(c, 0.06, (t) => band(3) * Math.exp(-t * 90)),
+      squelch: buffer(c, 0.3, (t) => band(2.4) * Math.exp(-t * 11) * Math.min(1, t * 300)),
+      // afterburner crackle: sharp pops at random, some bigger than others
+      crackle: (() => { let env = 0, amp = 0, l3 = 0; return buffer(c, 2, () => {
+        if (Math.random() < 32 / RATE) { env = 1; amp = 0.4 + Math.random() * 0.9; }
+        env *= 0.9965; l3 += (noise() - l3) * 0.5; return l3 * env * amp * 2.2; }); })(),
+    });
+    // the own jet's engine sounds go through the cabin filter
+    this.cabin = c.createBiquadFilter(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 9000; this.cabin.Q.value = 0.5;
+    this.cabin.connect(this.master);
+    this.noise = noise; this.jetKey = null;
     this.volume = volume;
+  }
+  // the engine buffers of a jet (made once per type): its whine and its roar; a propeller's drone
+  setJet(spec) {
+    const key = (spec && (ENGINES[spec.id] ? spec.id : ENGINES[spec.model] ? spec.model : null)) || 'f16';
+    if (key === this.jetKey || !this.ctx) return;
+    this.jetKey = key;
+    const e = ENGINES[key], c = this.ctx, noise = this.noise;
+    this.engine = e;
+    if (!this.buffers['whine_' + key]) {
+      const f = Math.round(e.whine), f2 = f + 2, twin = e.twin;
+      this.buffers['whine_' + key] = buffer(c, 1, (t) => {
+        const a = Math.sin(2 * Math.PI * f * t) + 0.45 * Math.sin(2 * Math.PI * 2 * f * t) + 0.12 * Math.sin(2 * Math.PI * 3 * f * t + 1);
+        const b = twin ? Math.sin(2 * Math.PI * f2 * t) + 0.45 * Math.sin(2 * Math.PI * 2 * f2 * t) : 0;
+        return (twin ? 0.11 : 0.17) * (a + b) + 0.05 * noise();
+      });
+      let lp = 0, lp2 = 0;
+      this.buffers['rumble_' + key] = buffer(c, 2, () => { lp += (noise() - lp) * e.rumble; lp2 += (lp - lp2) * 0.5; return lp2 * (3.3 / Math.sqrt(e.rumble / 0.08)); });
+      if (e.prop) {
+        const fp = e.prop;
+        this.buffers['prop_' + key] = buffer(c, 1, (t) => {
+          const ph = (t * fp) % 1;                           // a blade passing: a sharp pressure pulse
+          return 0.5 * (Math.exp(-ph * 9) - 0.12) * (0.85 + 0.15 * Math.sin(2 * Math.PI * 3 * t)) + 0.04 * noise();
+        });
+      }
+    }
+    // the running loops of the old jet stop; the next update starts the new ones
+    for (const n of ['engine', 'whine', 'prop']) {
+      const l = this.loops[n];
+      if (l) { try { l.s.stop(); } catch (err) { /* already stopped */ } delete this.loops[n]; }
+    }
+    this.buffers.engine = this.buffers['rumble_' + key];
+    this.buffers.whine = this.buffers['whine_' + key];
+    this.buffers.prop = this.buffers['prop_' + key] || null;
+  }
+  // a radio transmission: the key clicks, a faint hiss while it lasts, then the squelch tail
+  radio(seconds) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain();
+    this.play('rclick', 0.5);
+    s.buffer = this.buffers.hiss; s.loop = true; g.gain.value = 0;
+    g.gain.setTargetAtTime(0.05, t + 0.03, 0.02); g.gain.setTargetAtTime(0, t + seconds, 0.02);
+    s.connect(g).connect(this.master); s.start(t); s.stop(t + seconds + 0.3);
+    this.play('squelch', 0.32, 1, seconds);
   }
   resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
-  play(name, volume = 1, rate = 1) {
-    if (!this.ctx) return;
+  play(name, volume = 1, rate = 1, delay = 0) {
+    if (!this.ctx || !this.buffers[name]) return;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
     s.buffer = this.buffers[name]; s.playbackRate.value = rate; g.gain.value = volume;
-    s.connect(g).connect(this.master); s.start();
+    s.connect(g).connect(this.master); s.start(this.ctx.currentTime + delay);
   }
   loop(name, on, volume = 1, rate = 1) {
     if (!this.ctx) return;
     let l = this.loops[name];
     if (!l && !on) return;
     if (!l) {
+      if (!this.buffers[name]) return;
       const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
       s.buffer = this.buffers[name]; s.loop = true; g.gain.value = 0;
-      s.connect(g).connect(this.master); s.start();
+      s.connect(g).connect(CABIN.has(name) ? this.cabin : this.master); s.start();
       l = this.loops[name] = { s, g };
     }
     const t = this.ctx.currentTime;
@@ -96,13 +182,19 @@ export class Sounds {
     else if (kind === 'kill' && d.killer === player && d.victim !== player) this.play('splash', 0.6);         // (a crash: no blast in the air)
     else if (kind === 'medal') this.play('medal', 0.7);
   }
-  update(player, paused, world = null, listener = null) {
+  // inside: the camera is in the cockpit (the engine is muffled, the whine comes through the airframe)
+  update(player, paused, world = null, listener = null, inside = false) {
     if (!this.ctx) return;
     if (!player || !player.alive || paused) { this.stopAll(); return; }
-    const e = player.fm.engine, e1 = Math.min(e, 1);
-    this.loop('engine', true, 0.35 + 0.35 * e1, 0.6 + 0.6 * e1);
-    this.loop('whine', true, 0.05 + 0.12 * e1, 0.7 + 0.45 * e1);
-    this.loop('afterburner', e > 1.0, 0.55);
+    this.setJet(player.spec);
+    const t = this.ctx.currentTime;
+    this.cabin.frequency.setTargetAtTime(inside ? 1800 : 9000, t, 0.08);
+    const e = player.fm.engine, e1 = Math.min(e, 1), ab = e > 1.0, en = this.engine || ENGINES.f16;
+    this.loop('engine', true, (0.35 + 0.35 * e1) * (inside ? 1.15 : 1), 0.6 + 0.6 * e1);
+    this.loop('whine', true, (0.05 + 0.12 * e1) * (en.prop ? 0.6 : 1), 0.7 + 0.45 * e1);
+    if (en.prop) this.loop('prop', true, 0.18 + 0.3 * e1, 0.75 + 0.25 * e1);
+    this.loop('afterburner', ab, inside ? 0.45 : 0.55);
+    this.loop('crackle', ab && en.crackle > 0, 0.3 * en.crackle * (inside ? 0.6 : 1));
     this.loop('gun', player.gun.firing, 0.8);
     const sp = player.selectedSpec, tone = sp && sp.guidance === IR ? player.irSeeker.tone() : 'none';
     this.loop('growl', tone === 'growl', 0.22);

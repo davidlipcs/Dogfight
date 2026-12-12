@@ -15,15 +15,18 @@ export class Voice {
     pick();
     if ('onvoiceschanged' in this.synth) this.synth.onvoiceschanged = pick;
   }
-  // key: the kind of callout; minGap: seconds before the same kind may be said again; urgent: cut the queue
+  // key: the kind of callout; minGap: seconds before the same kind may be said again; urgent: cut the queue.
+  // onSay(key, text): the game's cue sound for it (a warning tone, or the radio's click) - also without voices
   say(key, text, minGap = 4, urgent = false) {
-    if (!this.synth || !this.enabled || this.volume <= 0) return;
+    if (!this.enabled || this.volume <= 0) return;
     const now = performance.now() / 1000;
     if (now - (this.last[key] || -1e9) < minGap) return;
+    if (this.synth && !urgent && this.synth.speaking && this.synth.pending) return;      // never pile up a backlog
     this.last[key] = now;
+    if (this.onSay) this.onSay(key, text);
+    if (!this.synth) return;
     try {
       if (urgent) this.synth.cancel();
-      else if (this.synth.speaking && this.synth.pending) return;      // never pile up a backlog
       const u = new SpeechSynthesisUtterance(text);
       if (this.voice) u.voice = this.voice;
       u.lang = this.voice ? this.voice.lang : 'en-US';

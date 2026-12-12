@@ -522,6 +522,26 @@ export const BANDITS = {
 };
 export const F16C_BANDIT = BANDITS.f16;
 
+// Battle rating (War Thunder plan, stage 5.3): how strong a jet is in a fight, from its age, radar, missiles,
+// agility and stealth.  "By battle rating" the enemies come from within BR_SPREAD of the player's jet: the older
+// jets (MiG-29 9.12, MiG-31) meet each other, the 4.5th generation its peers, the stealth jets the newest ones.
+export const BR = {
+  mig29: 11.0, mig31: 11.3, f15a: 11.7, f16: 12.0, fa18: 12.3, gripen: 12.3,
+  f15: 13.0, typhoon: 13.0, rafale: 13.0, su35: 13.0, f35: 13.7, su57: 13.7, j20: 13.7, f22: 14.0,
+  t6: 10.0, t38: 10.0, t45: 10.0,
+};
+export const BR_SPREAD = 0.7;
+export const fmtBR = (k) => (BR[k] ?? 12).toFixed(1).replace('.', ',');
+// the enemy types for a jet: every one within the spread (wider when fewer than three fit)
+export function brFoes(k) {
+  const me = BR[k] ?? 12, keys = Object.keys(BANDITS).filter((x) => BR[x] !== undefined);
+  for (let s = BR_SPREAD; s <= 4; s += 0.3) {
+    const list = keys.filter((x) => Math.abs(BR[x] - me) <= s + 1e-6);
+    if (list.length >= 3) return list;
+  }
+  return keys;
+}
+
 // Station layout for `n9` AIM-9s and `n120` AIM-120s: every weapon first takes the stations only it can use,
 // then the shared ones in its order of preference.  Returns {station: weapon} and what did not fit.
 export function buildLoadout(spec, n9, n120) {

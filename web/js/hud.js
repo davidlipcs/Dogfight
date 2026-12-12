@@ -38,7 +38,7 @@ export class HUD {
   }
   // score popup under the centre ("+150 ÁGYÚ"), rises and fades
   popup(text, color = GREEN) { this.popups.push({ text, color, t: 1.8 }); this.popups = this.popups.slice(-4); }
-  showMedal(a) { this.medal = { a, t: 4.5 }; }
+  showMedal(a, head = '★ ÚJ KITÜNTETÉS') { this.medal = { a, head, t: 4.5 }; }
   // a kill: big text in the upper middle that pops in and fades (n: how many in a row, the colour warms up)
   splash(text, sub, n = 1) { this.big = { text, sub, n, t: 0 }; }
   message(text, level = 'info', duration = 2.5, key = null) {
@@ -190,6 +190,7 @@ export class HUD {
       this.text(on ? 'BULLET TIME' : b.charge >= 1 ? 'O = bullet time' : 'bullet time töltődik', x + w + 8 * u, y, on ? AMBER : DIM, 10 * u + 2);
     }
     if (game.modeLine) this.text(game.modeLine, 20 * u, 102 * u, WHITE, 11 * u + 2);
+    if (game.chal && !this.tutorial) this.challengeBox(game.chal, 20 * u, (game.bt ? 138 : 120) * u);
     let y = this.h / 2 + 70 * u;
     for (const p of this.popups) {
       const k = Math.min(1, p.t / 0.5), rise = (1.8 - p.t) * 26 * u;
@@ -230,7 +231,7 @@ export class HUD {
         g.globalAlpha = k;
         g.fillStyle = 'rgba(20,27,34,0.88)'; g.fillRect(x, top, bw, bh);
         g.strokeStyle = AMBER; g.lineWidth = 2; g.strokeRect(x, top, bw, bh);
-        this.text('★ ÚJ KITÜNTETÉS', this.w / 2, top + 18 * u, AMBER, 11 * u + 2, 'center');
+        this.text(m.head, this.w / 2, top + 18 * u, AMBER, 11 * u + 2, 'center');
         this.text(m.a.name, this.w / 2, top + 36 * u, WHITE, 18 * u + 3, 'center', 'Oswald, Impact, sans-serif');
         this.text(m.a.desc, this.w / 2, top + 54 * u, DIM, 10 * u + 2, 'center');
         g.globalAlpha = 1;
@@ -238,6 +239,20 @@ export class HUD {
     }
     if (game.meatball) this.meatballBox(game.meatball);
     if (label) this.text(label, this.w / 2, 70 * u, CYAN, 15 * u + 3, 'center', 'Oswald, Impact, sans-serif');
+  }
+
+  // the challenge of the match (challenges.js): what to do, how far, a bar of the time left
+  challengeBox(c, x, y) {
+    const u = this.u, g = this.g, left = Math.ceil(c.left), low = c.left < 20;
+    g.font = `${11 * u + 2}px ${MONO}`;
+    const w = Math.max(200 * u, g.measureText(c.text).width + 4 * u);
+    const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    g.fillStyle = 'rgba(20,27,34,0.62)'; g.fillRect(x - 6 * u, y - 10 * u, w + 12 * u, 34 * u);
+    this.text(`KIHÍVÁS${c.n > 1 ? `  ${c.have}/${c.n}` : ''}`, x, y, AMBER, 10 * u + 2);
+    this.text(clock, x + w, y, low ? RED : AMBER, 11 * u + 2, 'right');
+    this.text(c.text, x, y + 13 * u, WHITE, 11 * u + 2);
+    g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x, y + 20 * u, w, 2.5 * u);
+    g.fillStyle = low ? RED : AMBER; g.fillRect(x, y + 20 * u, w * Math.max(0, c.left / c.t), 2.5 * u);
   }
 
   flightSymbols(ac, cam, camCtl) {

@@ -70,6 +70,21 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
    böngészőben; az online barátok is látják.
 4. Teszt, dokumentáció, offline fájl, mentés, élesítés, jelentés.
 
+## 5. szakasz – Feladatok, pilóta, párosítás, hangok (2026-12-12, a felhasználó mind a négyet választotta)
+
+1. **Harci feladatok:** napi feladatok (minden nap 3 új, a dátumból sorsolva, mindenkinek ugyanaz) és meccs
+   közbeni kihívások (pl. „lőj le 3 gépet ágyúval”, „semmisíts meg egy radart”); jutalom KP, a nehezebbekért
+   feloldható festés vagy embléma. A haladás a HUD-on és a menüben látszik.
+2. **Pilóta kiképzés:** a pilóta fejlődik KP-ért, kicsi, valósághű lépésekben: G-tűrés (később szürkül el a
+   kép), éles szem (messzebbről veszi észre a gépeket), gyorsabb újratöltés (a földi személyzet gyorsabb).
+   Gépenként nem kell újra venni: a pilótáé.
+3. **Harcérték szerinti ellenfelek:** minden gépnek harcértéke van (korszak, radar, rakéták, lopakodás); a
+   menüben választható „harcérték szerint”: a régebbi gépek régebbiekkel, a modernek modernekkel találkoznak.
+4. **Valósághűbb hangok:** gépenként más hajtómű (egy vagy két hajtómű, hangszín, utánégető dörgése);
+   kabin-figyelmeztetések (rakétaindítás, alacsony magasság, kevés üzemanyag); rádióforgalom recsegő,
+   szűrt hanggal.
+5. Teszt, dokumentáció, offline fájl, mentés, élesítés, jelentés.
+
 ## Napló
 
 | Szakasz | Állapot | Megjegyzés |
@@ -78,3 +93,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 2. Visszajátszás és fotó mód | kész | felvétel (10 perc), visszajátszó idővonallal, sebességgel, 4 kamerával, gépváltással; kép és WebM videó; fotó mód (F2) |
 | 3. Új játékmenet | kész | lőszerövek; bomba, rakéta, CCIP, földi célok visszalövő légvédelemmel, Csapásmérés küldetés; Tesztrepülés; Szimulátor mód; észlelés (szem, radar, kísérő; domb és felhő takar) |
 | 4. Fejlődés és világ | kész | fejlesztési fa (2 ingyenes gép, KP: kb. 10 lelövés = 1 gép, 4 kicsi valósághű fejlesztés); időjárás (eső, vihar villámmal a felhőkben, köd; látótáv és észlelés); festésszerkesztő (szín, minta, felület, orrszám, betűk, embléma, élő 3D előnézet, online is) |
+| 5. Feladatok, pilóta, párosítás, hangok | kész | napi feladatok és meccs közbeni kihívások jutalom-festésekkel; pilóta kiképzés (G, szem, újratöltés); harcérték szerinti ellenfelek; gépenkénti hajtómű-hang, kabin-szűrő, figyelmeztetések, rádió; kabintető-fátyol javítva |

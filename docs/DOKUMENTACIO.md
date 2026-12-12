@@ -679,6 +679,37 @@ Minden módban egyformán (az Arcade-ban is).
   gépedet (a festés a szoba névsorában utazik, ellenőrzött értékekkel). Bolti festés felszerelése vagy
   vásárlása kikapcsolja a saját festést; a „Felszerelem” gomb visszakapcsolja.
 
+### 6.18 Harci feladatok (`web/js/challenges.js`; főmenü és gyorsindítás: Napi feladatok)
+
+* Minden nap 3 új feladat (könnyű 100, közepes 200, nehéz 300 KP), naponta legfeljebb egy földi. A haladás
+  mentődik (`dogfight-tasks`); a HUD jelzi, a teljesítés kitüntetés-sávot és KP-t ad.
+* A 3. feladatért jutalom is jár, sorban: szárny-, sas-, korona- és célkereszt-embléma, „Ász fekete” és
+  „Sarkvidéki” festés (Festésszerkesztő → Jutalom-festések; addig lakattal). Ha mind megvan: +150 KP.
+* Meccs közbeni kihívás (45 mp után, majd 100 mp-enként): pl. két lelövés 150 mp alatt, gépágyús vagy
+  hőkövető lelövés, 3 perc rakétatalálat nélkül, földi célok. Bal felül óra és csík; ha nincs ellenfél, az
+  óra áll, 25 mp után elmarad. Verseny, kanyon, cső, szabad repülés, párbaj és oktatás alatt nincs.
+
+### 6.19 Pilóta kiképzés (`web/js/research.js` – `PILOT_SKILLS`; Hangár → Kiképzés)
+
+* G-tűrés (+0,3 G szintenként), éles szem (+8% szemmel látott távolság), gyors újratöltés (−12% árkád
+  újratöltési idő); mind 3 szint, 250–800 KP. Minden gépre érvényes.
+
+### 6.20 Harcérték szerinti ellenfelek (`web/js/specs.js` – `BR`, `brFoes`)
+
+* Minden gépnek harcértéke van (MiG-29 11.0 … F-22 14.0, gyakorlógépek 10.0). A menüben a „Harcérték
+  szerint” bekapcsolva ±0,7 körüli gépeket hoz ellenfélnek (legalább 3 típus); kézi választás kikapcsolja.
+  A gyorsindítás mindig így párosít.
+
+### 6.21 Hangok (`web/js/audio.js`, `web/js/voice.js`, `web/js/radio.js`)
+
+* Gépenként saját hajtómű-hang (`ENGINES`: süvítés hangmagassága, iker hajtómű lebegése, dübörgés, utánégető
+  ropogása; a T-6 légcsavar-zúgása). Kabinnézetben a saját gép hangja tompább (aluláteresztő szűrő),
+  hangereje a régivel egyezik.
+* Figyelmeztetések: „Altitude”, „Missile launch”, „Over G”, „Bingo”, „Fuel low”, előttük figyelmeztető hang.
+* Rádió: gombnyomás-kattanás, sistergés, zajzár-farok minden rádiós mondatnál; az AWACS a hullám elején
+  bemondja a helyzetet, a végén „picture clean”.
+* Kabinnézetben a kabintető üvege nem látszik (belülről fehér fátyolt adott a képre).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -795,6 +826,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/weather.js` | időjárás: égbolt- és ködbeállítás (`WEATHER`, `weatherTime`), látótáv (`visibility`), eső, kabintető-cseppek, villám a felhőkben (`WeatherFx`) |
 | `js/paint.js` | saját festés: adatok és ellenőrzés (`cleanPaint`), kész minták (`PAINT_PRESETS`), mentés, festésből bőr (`paintSkin`), matricaképek (`decalCanvas`) |
 | `js/painterui.js` | a festésszerkesztő ablaka élő 3D előnézettel (`PainterUI`) |
+| `js/challenges.js` | napi feladatok és meccs közbeni kihívások, jutalmak (`Tasks`, `taskStore`, `LiveChallenges`, `REWARDS`) |
 | `js/jetpaint.js` | az álca a gép testén: a csúcspontok helye a nyugvó gépen (`bakeJetFrame`), a festés shadere (foltos, szilánk, digitális, sötét gerinc, has, kopás; `applyScheme`), ugyanez kis képként a csempékhez (`schemeTile`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
@@ -907,6 +939,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 49 | Inkább minták legyenek, ne csak színek; és ha 5 km-ig felmegyünk, legyenek felhőtornyok, mint a War Thunderben | festésszerkesztő: 16 kész minta képes csempékkel (erdei, sivatagi, téli, digitális, agresszor, tigris, bemutató sávok stb.), mintaválasztó képekkel, valódi kétszínű álca, új minták (bemutató sávok, méhsejt); felhőtornyok 1,7–5,6 km között (közepes 10, szép 26, ultra 40, alacsonyon nincs), takarnak és villámlanak; a szép szint felhőszáma javítva (70 → 120) | – |
 | 50 | Legyen realisztikusabb (a felhők) | **térfogati felhők** szép és ultra szinten (6.8 pont, `js/vclouds.js`): közös lapos alj 1,9 km-en, gomolyos karfiol-tető, árnyékos oldal és sötétebb alj a nap felől számolt fénnyel, ezüstös perem a nap ellen, foszlányos alj; a felhők árnyéka a földön (közepes szinttől); a gép, a robbanás, a füst a felhő előtt látszik, mögötte takarva; a közepes szint billboard-felhői új gomoly-atlaszt kaptak; az alacsony szint változatlan. Javítva útközben: fehér pöttysor a felhő alján (a zaj léptéke felhőn belül változott), szögletes „ablak” a felhőn és levágott távoli tornyok (a tetők fölötti ugrás túllőtt a magasabb szomszédba) | – |
 | 51 | Folytasd a tervet (valósághűbb festésminták) | **valódi légierő-festések** (6.17 pont): F-16 kétszürke, Szu-27 kék foltos, svéd szilánk, haditengerészeti szürke, MiG-29, SEA, izraeli, európai erdei, Gripen szürke; az álca a gép testére kerül (`js/jetpaint.js`), így a foltok a varratokon át folytatódnak; külön színű has; három kopásfokozat; harmadik mintaszín. Javítva útközben: a futóajtók a csukott helyzetük szerint kapják a has színét | – |
+| 52 | Folytasd a frissítési tervet (5. szakasz) | **harci feladatok** (6.18), **pilóta kiképzés** (6.19), **harcérték szerinti ellenfelek** (6.20), **valósághűbb hangok** (6.21). Javítva útközben: a kihívás doboza a rádiónapló alá került volna (a napló lejjebb csúszik), a kabintető üvege belülről fehér fátyolt adott | – |
 
 ---
 

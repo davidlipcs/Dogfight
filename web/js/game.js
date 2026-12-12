@@ -1,7 +1,7 @@
 // Browser entry point: asset loading, camera, input, game flow and the main loop (port of dogfight/game.py,
 // camera.py and controls.py).
 import { THREE, V, add, sub, mul, dot, cross, len, norm, clamp, DEG, qaxis, qmul, qlook, fwdOf, upOf, xform, rng, copy } from './util.js';
-import { AIRCRAFT, BANDITS, TRAINERS, PLAYER_MISSILES, BANDIT_MISSILES, IR, buildLoadout, loadoutLimits, PLANE_GROUPS, missilesFor, WEAPON_CLASS, agLoadout } from './specs.js';
+import { AIRCRAFT, BANDITS, TRAINERS, PLAYER_MISSILES, BANDIT_MISSILES, IR, buildLoadout, loadoutLimits, PLANE_GROUPS, missilesFor, WEAPON_CLASS, agLoadout, BR, brFoes, fmtBR } from './specs.js';
 import { Terrain } from './terrain.js';
 import { Aircraft, World } from './sim.js';
 import { BELTS } from './weapons.js';
@@ -37,6 +37,7 @@ import { MapPicker } from './mappick.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
 import { Spotter } from './spot.js';
+import { taskStore, LiveChallenges, TIERS, REWARDS, progressText, Tasks } from './challenges.js';
 
 
 // The fight happens on the far side of the map: the enemies live in the combat zone and never attack anyone
@@ -46,6 +47,8 @@ const ZONE = { x: -14000, y: 16000, r: 16000 }, ENGAGE_MARGIN = 12000, SAFE_RADI
 const TAKEOFF_HINT_NOAB = 'FELSZÁLLÁS: Shift tartva = gáz 100%-ig  ·  felemelkedési sebességnél emeld az egeret (vagy S)  ·  G = futómű';
 const TAKEOFF_HINT = 'FELSZÁLLÁS: Shift tartva = gáz 100%-ig, újra Shift = utánégető  ·  ~280 km/h-nál emeld az egeret (vagy S)  ·  G = futómű';
 const CAT_HINT = 'KATAPULT: adj teljes gázt (Shift tartva, 100%), és a katapult kilő az orr felé  ·  utána húzd az orrot (S), G = futómű';
+// the voice callouts that go out on the radio (the others are the jet's own warning system)
+const RADIO_KEYS = new Set(['fox', 'splash', 'wsplash', 'guns', 'wing', 'duel', 'trap', 'bolter', 'cat']);
 const SPLASH = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const WAVE_DELAY = 5, FIRST_WAVE_DELAY = 25, RELOAD_TIME = 10, MAX_ENEMIES = 6, MAX_ACTIVE = 4, REINFORCE_GAP = 70, THROTTLE_RATE = 0.4, MAX_AB = 1.1;
 const CHASE_DISTANCE = 26, CHASE_HEIGHT = 5.5;
@@ -376,12 +379,18 @@ class Game {
     this.pad = new Pad();
     this.career = window.dogfightCareer || new Career();
     this.voice = new Voice();
+    // the warnings come with the cockpit's tone, the radio calls with the key click and the squelch (audio.js)
+    this.voice.onSay = (key, text) => {
+      if (RADIO_KEYS.has(key)) this.sounds.radio(Math.min(5, 0.4 + text.split(/\s+/).length * 0.34));
+      else this.sounds.play('caution', 0.32);
+    };
     this.radio = new Radio(this);
     this.touch = new TouchControls((act) => this.touchTap(act));
     this.touchMode = 'auto'; this.missileCam = false; this.killCam = null; this.wingman = null;
     this.threats = new Set(); this.hitBy = new Set(); this.rumbleT = 0;
     this.hangar = window.dogfightHangar || new Hangar();
     this.research = window.dogfightResearch || new Research(this.hangar.data.earned);
+    this.tasks = taskStore(); this.live = new LiveChallenges();          // combat tasks (challenges.js)
     this.bt = { charge: 1, active: 0 }; this.race = null; this.prevPos = null; this.realFps = { n: 0, t: performance.now() };
     this.myFin = null; this.progT = 0;
     this.net = new NetSession(this);                 // playing together with a room of friends (session.js)
@@ -467,7 +476,9 @@ class Game {
     if (this.photo) this.stopPhoto(false);
     this.world = new World(this.terrain, Math.floor(Math.random() * 1e9));
     this.rnd = this.world.rnd; v.world = this.world;
+    this.live = new LiveChallenges(this.rnd);
     this.spotter.setRule(opts.tutorial ? 'easy' : opts.difficulty); this.spotter.reset();
+    this.spotter.eyeMult = opts.tutorial || opts.benchmark ? 1 : this.research.eyeMult;      // pilot training (research.js)
     this.rec.reset();
     this.state = Game.freshState();
     this.hud.messages = []; this.hud.killfeed = [];
@@ -692,6 +703,7 @@ class Game {
       const kp = this.scenario === 'test' ? 0 : KP_GROUND[u.kind] || 0;
       if (this.scenario !== 'test') { this.addScore(pts); this.research.add(kp); }
       this.hud.popup(`${this.scenario === 'test' ? '' : `+${pts} `}${u.def.name.toUpperCase()}${kp ? ` · +${kp} KP` : ''}`, 'rgba(255,140,64,0.95)');
+      this.taskNote('ground', { kind: u.kind });
       this.sounds.play('splash', 0.45);
       const gf = this.world.ground, left = st.site ? gf.primaryLeft(st.site) : 0;
       if (this.scenario === 'strike' && left > 0 && u.def.primary) this.hud.message(`CÉL MEGSEMMISÍTVE – még ${left}`, 'good', 2, 'gk');
@@ -763,11 +775,14 @@ class Game {
     if (this.wantWingman() && (!this.wingman || !this.wingman.alive)) this.spawnWingman();
     this.career.best('bestWave', st.wave);
     if (st.wave >= 5) this.medal('wave5');
+    this.taskNote('wave', { wave: st.wave, scen: this.scenario });
     if (this.scenario === 'survival') { this.career.best('bestSurvival', st.wave); if (st.wave >= 4) this.medal('survivor'); }
     const count = Math.min(this.opts.enemies + st.wave - 1, MAX_ENEMIES), now = Math.min(count, MAX_ACTIVE);
     st.reserve = count - now; st.reserveT = 0; st.spawned = 0;
     this.spawnEnemies(now, 0);
     st.waveActive = true;
+    // the AWACS calls the new group: bearing, range, height, aspect (radio.js picture)
+    if (!this.tutorial && !this.opts.benchmark) this.radio.say('awacs', this.radio.picture(), 2500);
     const toZone = Math.max(0, Math.hypot(ZONE.x - p.pos.x, ZONE.y - p.pos.y) - ZONE.r);
     this.hud.message(`${st.wave}. HULLÁM - ${count} ellenség${st.reserve ? ` (egyszerre ${now}, a többi erősítésként jön)` : ''} a harci zónában${toZone > 1000 ? ` (${(toZone / 1000).toFixed(0)} km)` : ''}`, 'warn', 5);
   }
@@ -815,9 +830,10 @@ class Game {
     this.hud.message(`${st.wave}. PÁRBAJ - ${spec.short} szemből, 9 km`, 'warn', 4);
     this.voice.say('duel', 'Bandit, nose, five miles. Fight\'s on.', 3);
   }
-  // the menu's enemy choice: any number of types, one is picked at random for every enemy
+  // the menu's enemy choice: any number of types, one is picked at random for every enemy; "by battle rating"
+  // (specs.js BR): the types near the player's jet
   enemyType(r) {
-    const list = (this.opts.enemyTypes || [this.opts.enemyType || 'f16']).filter((k) => BANDITS[k]);
+    const list = (this.opts.brMatch ? brFoes(this.opts.aircraft) : this.opts.enemyTypes || [this.opts.enemyType || 'f16']).filter((k) => BANDITS[k]);
     return list.length ? list[Math.floor(r() * list.length)] : 'f16';
   }
   enemiesAlive() { return this.world.aircraft.filter((a) => a.team !== 'blue' && a.alive); }
@@ -1177,6 +1193,7 @@ class Game {
       if (this.player.alive && !this.player.ejected && this.carrier.active !== false) this.carrierStep(dt);
       this.carrier.update(dt);
       if (!st.paused && this.player.alive && !this.player.onGround) this.career.tick(dt);
+      if (!st.paused) this.taskStep(dt);
       for (const { missile } of this.player.rwr.incoming) this.threats.add(missile);
       if (this.tutorial) this.tutorial.update(dt);
       this.gameFlow(dt);
@@ -1222,13 +1239,20 @@ class Game {
     st.walking = this.walking;
     st.hitCam = this.hitCam;
     st.modeLine = this.modeLine();
+    st.chal = this.countsTasks() ? this.live.info() : null;
+    // the challenge box sits where the radio log starts: the log moves below it while a challenge runs
+    const rl = this.radioLogEl || (this.radioLogEl = document.getElementById('radio-log'));
+    if (rl) {
+      const top = st.chal ? `${Math.round((this.hangar.modOn('bullettime') ? 168 : 150) * Math.min(innerWidth, innerHeight) / 900)}px` : '';
+      if (rl.style.top !== top) rl.style.top = top;
+    }
     st.credits = this.hangar.data.credits; st.kp = this.research.kp;
     st.meatball = this.meatball();
     st.bt = this.hangar.modOn('bullettime') ? this.bt : null;
     st.raceTarget = this.race && this.race.target ? this.race.target.c : null;
     this.hud.touchLayout = this.touchOn() && !this.inMenu;
     this.hud.update(dt, this.player, this.world, this.view.camera, this.cam, st);
-    this.sounds.update(this.player, st.paused, this.world, this.cam.position);
+    this.sounds.update(this.player, st.paused, this.world, this.cam.position, this.cam.cockpit && !this.cam.follow);
     this.feedback(dt);
     this.touch.update(this.touchOn() && !st.paused && !this.inMenu, this.player);
     // real frames per second (wall clock; the old counter used the clamped dt and read too high on slow machines)
@@ -1545,6 +1569,7 @@ class Game {
       if (this.opts.difficulty === 'hard' || this.opts.difficulty === 'ace') this.medal('veteran');
       if (st.score >= 5000) this.medal('score5k');
       this.career.save();
+      this.taskNote('kill', { weapon: d.weapon, gun: isGun(d.weapon), victim: d.victim.spec.id, streak: st.streak, diff: this.opts.difficulty, scen });
     } else if (d.killer && d.killer === this.wingman && d.victim.team !== 'blue') {
       this.addScore(50);
       this.hud.popup('+50 KÍSÉRŐ', 'rgba(115,217,255,0.95)');
@@ -1557,7 +1582,7 @@ class Game {
     const p = this.player, st = this.state;
     if (!p) return;
     if (kind === 'hit' && d.target === p) {
-      this.pad.rumble(0.9, 0.6, 260); if (d.missile) this.hitBy.add(d.missile);
+      this.pad.rumble(0.9, 0.6, 260); if (d.missile) { this.hitBy.add(d.missile); this.taskNote('missilehit'); }
       this.cam.kick = Math.max(this.cam.kick || 0, d.missile ? 0.9 : 0.22);
     }
     else if (kind === 'launch' && d.shooter === p && d.missile && d.missile.ag) this.pad.rumble(0.15, 0.3, 90);
@@ -1572,6 +1597,7 @@ class Game {
       if (this.threats.has(m) && !this.hitBy.has(m) && p.alive && !this.tutorial) {
         this.addScore(50); this.hud.popup('+50 KICSELEZVE', 'rgba(115,217,255,0.95)');
         this.medal('evade');
+        this.taskNote('evade');
       }
       this.threats.delete(m); this.hitBy.delete(m);
     } else if (kind === 'cobra' && d.target === p && !this.tutorial) this.medal('cobra');
@@ -1687,6 +1713,49 @@ class Game {
       this.career.best('bestScore', st.score); this.career.save();
     }
   }
+  // pilot training: a quicker ground crew (research.js); never in the benchmark
+  reloadMult() { return this.opts.benchmark ? 1 : this.research.reloadMult; }
+  // ---------------------------------------------------------------- combat tasks (challenges.js)
+  // only real matches count: not the tutorial, the benchmark, a test flight or the walk round the base
+  countsTasks() { return !!this.player && !this.tutorial && !this.opts.benchmark && !this.opts.lobby && this.scenario !== 'test' && !this.walking; }
+  taskNote(ev, e = {}) {
+    if (!this.countsTasks()) return;
+    for (const r of this.tasks.note(ev, e)) this.taskShow(r);
+    const r = this.live.note(ev, e);
+    if (r) this.taskShow(r);
+  }
+  // every frame in the air: the time tasks; the challenge of the match comes and goes
+  taskStep(dt) {
+    const p = this.player;
+    if (!this.countsTasks() || !p.alive || p.ejected) return;
+    if (!p.onGround) {
+      const agl = p.pos.z - this.terrain.height(p.pos.x, p.pos.y);
+      this.taskNote('time', { dt, mach: p.fm.mach, agl, kmh: p.speed * 3.6 });
+    }
+    if (['race', 'canyon', 'tube', 'free', 'duel'].includes(this.scenario) || this.opts.career) return;
+    const gf = this.world.ground;
+    const ctx = { flying: !p.onGround, air: this.enemiesAlive().length > 0, ground: !!gf && gf.units.some((u) => u.deadAt === null) };
+    const r = this.live.step(dt, ctx);
+    if (r) this.taskShow(r);
+  }
+  taskShow(r) {
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    if (r.kind === 'prog') this.hud.message(`FELADAT: ${r.text} – ${r.have}/${r.n}`, 'info', 3, 'task');
+    else if (r.kind === 'done') {
+      this.research.add(r.kp);
+      this.hud.showMedal({ name: r.text, desc: `+${r.kp} KP${r.reward ? ` · ÚJ: ${r.reward.name}` : ''}` }, `✔ NAPI FELADAT TELJESÍTVE (${r.tier.name.toUpperCase()})`);
+      this.sounds.play('medal', 0.7);
+      if (r.reward) this.hud.message(`ÚJ JUTALOM: ${r.reward.name} – Hangár → Festésszerkesztő`, 'good', 6, 'reward');
+    } else if (r.kind === 'start') {
+      this.hud.message(`KIHÍVÁS: ${r.text} – ${fmt(r.t)} alatt · +${r.kp} KP`, 'warn', 5, 'chal');
+      this.sounds.play('rwr_new', 0.25);
+    } else if (r.kind === 'lprog') this.hud.message(`KIHÍVÁS: ${r.have}/${r.n}`, 'info', 2, 'chal');
+    else if (r.kind === 'win') {
+      this.addScore(r.score); this.research.add(r.kp);
+      this.hud.popup(`KIHÍVÁS TELJESÍTVE · +${r.kp} KP`, 'rgba(255,200,64,0.95)');
+      this.sounds.play('medal', 0.55);
+    } else if (r.kind === 'fail') this.hud.message(r.why === 'hit' ? 'KIHÍVÁS ELBUKOTT – eltalált a rakéta' : 'KIHÍVÁS LEJÁRT', 'warn', 3, 'chal');
+  }
   medal(id) {
     if (this.opts.benchmark) return;
     const a = this.career.award(id);
@@ -1792,9 +1861,13 @@ class Game {
     if (st.paused || !p || !p.alive) { this.gunWas = false; return; }
     const terr = this.terrain, ahead = add(p.pos, mul(p.vel, 4)), agl = p.pos.z - terr.height(p.pos.x, p.pos.y);
     if (!p.onGround && p.fm.gearPos < 0.5 && (ahead.z < terr.height(ahead.x, ahead.y) + 60 || (agl < 150 && p.vel.z < -15))) this.voice.say('pull', 'Pull up. Pull up.', 2.5, true);
+    else if (!p.onGround && p.fm.gearPos < 0.5 && agl < 300 && p.vel.z < -8) this.voice.say('alt', 'Altitude. Altitude.', 8);     // the low altitude warning
     const lvl = p.rwr.maxLevel;
-    if (lvl >= 3) this.voice.say('missile', 'Missile. Missile.', 5, true);
-    if (p.fm.fuel > 0 && p.fm.fuel < p.spec.internalFuel * 0.12) this.voice.say('bingo', 'Bingo fuel.', 45);
+    if (lvl >= 3) this.voice.say('missile', 'Missile launch. Missile launch.', 5, true);
+    if (p.fm.gLoad > p.spec.gMax * 1.08) this.voice.say('overg', 'Over G.', 4, true);
+    const fuel = p.fm.fuel / p.spec.internalFuel;
+    if (p.fm.fuel > 0 && fuel < 0.12) this.voice.say('bingo', 'Bingo. Bingo.', 45);
+    else if (p.fm.fuel > 0 && fuel < 0.25 && !p.onGround) this.voice.say('fuel', 'Fuel low.', 120);
     if (p.fm.gearPos > 0.02 && p.fm.ias > 155) this.voice.say('gear', 'Warning. Gear.', 8);
     if (p.gun.firing && !this.gunWas) this.voice.say('guns', 'Guns, guns.', 6);
     this.gunWas = p.gun.firing;
@@ -1861,6 +1934,7 @@ class Game {
         st.waveTimer = 20;
       } else if (scen === 'duel') {
         st.duelWins++; st.duelStreak++; this.addScore(300); this.career.data.duelWins++;
+        this.taskNote('duel');
         this.hud.popup('+300 PÁRBAJ', 'rgba(255,200,64,0.95)');
         this.hud.message('PÁRBAJ MEGNYERVE - a következő ellenfél pár másodperc múlva jön', 'good', 4);
         if (st.duelStreak >= 3) this.medal('duel3');
@@ -1869,6 +1943,7 @@ class Game {
         const bonus = 100 * st.wave;
         this.addScore(bonus);
         this.hud.popup(`+${bonus} HULLÁM`, 'rgba(255,200,64,0.95)');
+        if (!this.tutorial && !this.opts.benchmark) this.radio.say('awacs', `${this.radio.callsign}, Magic, picture clean.`, 1500);
         if (scen === 'survival') { st.waveTimer = 4; this.hud.message('HULLÁM TELJESÍTVE - a következő mindjárt jön', 'good', 4); }
         else this.hud.message('HULLÁM TELJESÍTVE - leszállhatsz a bázison újrafegyverezni', 'good', 5);
       }
@@ -1883,7 +1958,7 @@ class Game {
     if (this.opts.mode === 'arcade') {
       for (const s of p.stations) {
         if (s.loaded && (!s.spec.rounds || s.rounds === s.spec.rounds)) { s.reload = undefined; continue; }
-        s.reload = (s.reload ?? RELOAD_TIME) - dt;
+        s.reload = (s.reload ?? RELOAD_TIME * this.reloadMult()) - dt;
         if (s.reload <= 0) {
           s.loaded = true; s.rounds = s.spec.rounds || 0; s.reload = undefined; p.updateStores();
           if (!p.selected || p.missileCount(p.selected) === 0) p.select(s.key);
@@ -1897,7 +1972,7 @@ class Game {
       this.cmIdle = p.cmHold ? 0 : (this.cmIdle || 0) + dt;
       const refill = (have, max, idle, key) => {
         if (have >= max || idle < 2) { this[key] = 0; return have; }
-        this[key] = (this[key] || 0) + max / RELOAD_TIME * dt;
+        this[key] = (this[key] || 0) + max / (RELOAD_TIME * this.reloadMult()) * dt;
         const n = Math.floor(this[key]); this[key] -= n;
         return Math.min(max, have + n);
       };
@@ -1916,6 +1991,7 @@ class Game {
       for (const s of p.stations) s.reload = undefined;
       this.hud.message('ÚJRAFEGYVERZÉS, TANKOLÁS, JAVÍTÁS KÉSZ', 'good', 4, 'service');
       if (!this.tutorial) this.medal('home');
+      this.taskNote('rearm');
     }
   }
 }
@@ -2047,6 +2123,14 @@ async function boot() {
     `<input type="checkbox" name="foe" id="f-${k}" value="${k}"><label for="f-${k}">${ALL[k].short}</label>`).join('')}</div>`).join('');
   $('belt-pick').innerHTML = Object.values(BELTS).map((b) => `<input type="radio" name="belt" id="b-${b.id}" value="${b.id}"${b.id === 'mixed' ? ' checked' : ''}><label for="b-${b.id}">${b.name}</label>`).join('');
   const foes = () => [...document.querySelectorAll('input[name=foe]:checked')].map((e) => e.value);
+  // by battle rating (specs.js BR): the enemies match the chosen jet, the chips are only a look at who comes
+  $('foe-br').checked = menuSaved.br !== false;
+  const showBR = () => {
+    const on = $('foe-br').checked, k = pick('plane'), list = brFoes(k);
+    $('foe-pick').classList.toggle('bymatch', on);
+    for (const el of document.querySelectorAll('#foe-pick label')) el.classList.toggle('brm', on && list.includes(el.htmlFor.slice(2)));
+    $('foe-br-hint').textContent = on ? `a géped harcértéke ${fmtBR(k)} · ellenfelek ${fmtBR(list.reduce((a, x) => (BR[x] < BR[a] ? x : a)))}–${fmtBR(list.reduce((a, x) => (BR[x] > BR[a] ? x : a)))}: ${list.map((x) => ALL[x].short).join(', ')}` : '';
+  };
   for (const k of menuSaved.foes && menuSaved.foes.length ? menuSaved.foes : [menuSaved.foe && menuSaved.foe !== 'mixed' ? menuSaved.foe : 'f16']) { const el = $('f-' + k); if (el) el.checked = true; }
   const foeHint = () => { const n = foes().length; $('foe-hint').textContent = n ? `${n} típus · kattints újra a kivételhez` : 'jelölj ki legalább egyet (különben F-16C jön)'; };
   for (const name of ['plane', 'mode', 'diff', 'scen', 'wing', 'belt', 'tarm', 'tdmg']) if (menuSaved[name] !== undefined) setPick(name, menuSaved[name]);
@@ -2063,7 +2147,7 @@ async function boot() {
   const saveMenu = () => {
     const m = { arms: menuSaved.arms || {}, place };
     for (const name of ['plane', 'mode', 'diff', 'scen', 'wing', 'belt', 'tarm', 'tdmg']) m[name] = pick(name);
-    m.foes = foes();
+    m.foes = foes(); m.br = $('foe-br').checked;
     m.enemies = $('enemies').value;
     m.assist = $('assist').checked;
     m.full = menuSaved.full;
@@ -2080,7 +2164,11 @@ async function boot() {
   for (const el of document.querySelectorAll('input[name=scen], input[name=diff], input[name=foe], input[name=wing], #enemies, #assist')) {
     el.addEventListener('change', () => { showHints(); foeHint(); saveMenu(); });
   }
-  foeHint();
+  // picking enemies by hand turns the battle rating off; the jet's rating changes who comes
+  for (const el of document.querySelectorAll('input[name=foe]')) el.addEventListener('change', () => { if ($('foe-br').checked) { $('foe-br').checked = false; showBR(); saveMenu(); } });
+  $('foe-br').addEventListener('change', () => { showBR(); saveMenu(); });
+  for (const el of document.querySelectorAll('input[name=plane]')) el.addEventListener('change', showBR);
+  foeHint(); showBR();
   showHints();
   // Loadout editor: how many AIM-9M and AIM-120A; the stations are filled like the real jet would carry them
   // (specs.js buildLoadout), the row of chips shows where each one hangs.
@@ -2096,6 +2184,20 @@ async function boot() {
   $('open-hangar').addEventListener('click', () => hangarUI.open());
   hangar.onChange(refreshShop);
   refreshShop();
+  // combat tasks (challenges.js): the day's three tasks in the menu and on the quick start screen
+  const tasks = taskStore();
+  const renderTasks = () => {
+    const list = tasks.today(), done = list.filter((t) => t.done).length, nr = tasks.nextReward();
+    const got = REWARDS.filter((r) => tasks.unlocked(r.id)).length;
+    const rows = list.map((t) => `<div class="task${t.done ? ' done' : ''}"><span class="tier ${t.tier.id}">${t.tier.name}</span><span class="tt">${t.text}</span>` +
+      `<span class="tr">${t.done ? '✔ kész' : `${progressText(t, t.have)}<br>+${t.tier.kp} KP${t.tier.id === 'hard' && nr ? ' +🎁' : ''}`}</span>` +
+      `<div class="tb"><i style="width:${Math.min(100, t.have / t.n * 100).toFixed(1)}%"></i></div></div>`).join('');
+    const html = `<div class="tasks"><div class="th"><b>🎯 Napi harci feladatok · ${done}/3</b><span>újak ${Tasks.untilTomorrow()} múlva</span></div>${rows}` +
+      `<div class="tfoot">🎁 A nehéz feladat jutalma: ${nr ? `<b>${nr.name}</b>` : '+150 KP (minden jutalom megvan)'} · feloldva ${got}/${REWARDS.length} · meccs közben kihívások is jönnek</div></div>`;
+    $('menu-tasks').innerHTML = html; $('q-tasks').innerHTML = html;
+  };
+  tasks.onChange(renderTasks); renderTasks();
+  setInterval(renderTasks, 60000);
   const plane = () => ALL[document.querySelector('input[name=plane]:checked').value];
   const defaults = (spec) => {
     const l = Object.values(spec.loadouts.default);
@@ -2166,12 +2268,12 @@ async function boot() {
     const enemies = Number($('enemies').value);
     const mode = document.querySelector('input[name=mode]:checked').value;
     const aircraft = document.querySelector('input[name=plane]:checked').value;
-    const enemyTypes = foes().length ? foes() : ['f16'];
+    const enemyTypes = foes().length ? foes() : ['f16'], brMatch = $('foe-br').checked;
     const loadout = buildLoadout(ALL[aircraft], arms['AIM-9M'], arms['AIM-120A']).layout;
     const scenario = tutorial ? 'waves' : pick('scen'), wingman = tutorial ? 0 : Number(pick('wing'));
     const opts = benchmark
       ? { airStart: true, difficulty: 'normal', enemies: 4, mode: 'arcade', aircraft, enemyTypes: ['f16', 'fa18', 'su35', 'typhoon'], loadout, tutorial: false, scenario: 'waves', wingman: 0, benchmark: true }
-      : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, loadout, tutorial, scenario, wingman,
+      : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, brMatch, loadout, tutorial, scenario, wingman,
         assist: !tutorial && $('assist').checked, belt: pick('belt'), testArm: pick('tarm'), testDamage: pick('tdmg') };
     if (over && !benchmark && !tutorial) Object.assign(opts, over);
     // research.js: you fly your own jets (test flight: any jet).  A jet that is not yours yet is one of the two
@@ -2473,7 +2575,7 @@ async function boot() {
   $('to-quick').addEventListener('click', () => { homeQuick = true; showQuick(); });
   // straight into a fight: in the air, the enemies a few kilometres ahead within seconds, easy pilots, arcade reloads
   const QUICK = { scenario: 'waves', difficulty: 'easy', mode: 'arcade', enemies: 2, wingman: 0, airStart: true, carrierStart: false, quick: true,
-    enemyTypes: ['su35', 'mig29', 'su57', 'j20', 'f16', 'typhoon'] };
+    enemyTypes: ['su35', 'mig29', 'su57', 'j20', 'f16', 'typhoon'], brMatch: true };
   $('q-play').addEventListener('click', () => { $('quick').hidden = true; start(true, false, false, QUICK); });
   $('q-friends').addEventListener('click', () => { $('net-host').click(); });
   // the room window's own start buttons: everybody in the room goes up together (the first screen of a friend

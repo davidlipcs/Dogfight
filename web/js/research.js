@@ -29,7 +29,20 @@ export const JET_MODS = [
     apply: (s) => ({ ...s, gLocG: (s.gLocG ?? 8.2) + 0.5 }) },
 ];
 
-const FRESH = () => ({ kp: 0, free: FREE_PICKS, owned: {}, mods: {}, seeded: false });
+// Pilot training (War Thunder plan, stage 5.2): the pilot gets better, not the jet, so it counts in every jet.
+// Three small steps each, about what real training gives: G tolerance (centrifuge and the anti-G straining
+// manoeuvre), lookout (spotting jets farther out), and a ground crew that rearms faster.
+export const PILOT_SKILLS = [
+  { id: 'g', name: 'G-tűrés', desc: 'centrifuga-edzés és terhelésviselő légzés (AGSM): később szürkül el a kép', step: 0.3, prices: [300, 500, 800],
+    eff: (lv) => `+${(0.3 * lv).toFixed(1).replace('.', ',')} G` },
+  { id: 'eye', name: 'Éles szem', desc: 'légtérfigyelés-gyakorlat: szemmel messzebbről veszed észre a gépeket (Normál fokozattól, ahol nem jelöl minden gépet a HUD)', step: 0.08, prices: [300, 500, 800],
+    eff: (lv) => `+${Math.round(8 * lv)}% látótáv` },
+  { id: 'crew', name: 'Gyors földi személyzet', desc: 'begyakorolt fegyvermesterek: arkád módban gyorsabban jön vissza a rakéta, a lőszer és a flare', step: 0.12, prices: [250, 400, 650],
+    eff: (lv) => `−${Math.round(12 * lv)}% újratöltési idő` },
+];
+export const PILOT_MAX = 3;
+
+const FRESH = () => ({ kp: 0, free: FREE_PICKS, owned: {}, mods: {}, pilot: {}, seeded: false });
 
 export class Research {
   // earned: the hangar's lifetime points (for the one-off credit of an old save)
@@ -73,10 +86,21 @@ export class Research {
     if (!m || !this.owns(k) || this.hasMod(k, id) || this.data.kp < m.price) return false;
     this.data.kp -= m.price; (this.data.mods[k] || (this.data.mods[k] = {}))[id] = true; this.save(); return true;
   }
-  // the jet with its modifications (a copy: the base spec stays as it is)
+  // pilot training: the level of a skill (0..3), buying the next one
+  pilotLevel(id) { return Math.max(0, Math.min(PILOT_MAX, Math.floor((this.data.pilot && this.data.pilot[id]) || 0))); }
+  buyPilot(id) {
+    const sk = PILOT_SKILLS.find((x) => x.id === id), lv = this.pilotLevel(id);
+    if (!sk || lv >= PILOT_MAX || this.data.kp < sk.prices[lv]) return false;
+    this.data.kp -= sk.prices[lv]; (this.data.pilot || (this.data.pilot = {}))[id] = lv + 1; this.save(); return true;
+  }
+  get eyeMult() { return 1 + 0.08 * this.pilotLevel('eye'); }
+  get reloadMult() { return 1 - 0.12 * this.pilotLevel('crew'); }
+  // the jet with its modifications and the pilot's G tolerance (a copy: the base spec stays as it is)
   apply(spec, k) {
     let s = spec;
     for (const m of JET_MODS) if (this.hasMod(k, m.id)) s = m.apply(s);
+    const g = 0.3 * this.pilotLevel('g');
+    if (g) s = { ...s, gLocG: (s.gLocG ?? 8.2) + g };
     return s;
   }
 }

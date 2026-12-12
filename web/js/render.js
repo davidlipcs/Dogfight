@@ -1670,7 +1670,12 @@ export class SceneView {
       if (ac === player && !v.screens) this.addInside(ac, v);
       const inside = this.cockpitView && ac === player;
       const layer = inside ? 1 : 0;
-      if (v.layer !== layer) { v.root.traverse((o) => o.layers.set(layer)); v.layer = layer; }
+      if (v.layer !== layer) {
+        v.root.traverse((o) => o.layers.set(layer)); v.layer = layer;
+        // the canopy glass seen from the pilot's seat: its tint and sky reflection lay a pale veil over the whole
+        // view (a real canopy is clear from inside), so the glass is left out in the cockpit view
+        v.root.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material.transparent) o.visible = !inside; });
+      }
       v.outside.visible = !v.broken && (!inside || !v.inside);
       const crewed = ac.alive && !ac.ejected && dist < 900;          // (further off the crew is not worth drawing)
       if (v.pilot) v.pilot.visible = !inside && crewed;

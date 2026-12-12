@@ -45,12 +45,19 @@ export const PAINT_PRESETS = [
   ['navy-wave', 'Tengerész hullám', P({ base: 0x2c3e5c, pattern: 'wave', pc: 0x6d8db5, pc2: 0x4a6a93, finish: 'satin' })],
 ];
 export const REAL_PRESETS = 10;                // the first rows: real air forces
+// the rewards of the hard daily tasks (challenges.js REWARDS): shown in their own row, locked until earned
+export const REWARD_PRESETS = [
+  ['ace-black', 'Fekete ász', P({ base: 0x2e3033, pattern: 'hill', pc: 0x1c1d20, pc2: 0x1c1d20, under: 0x46494d, finish: 'satin' })],
+  ['arctic', 'Sarkvidéki agresszor', P({ base: 0xcfd4d8, pattern: 'splinter', pc: 0x8d959c, pc2: 0x464c52, pc3: 0xb0b7bd, finish: 'matte' })],
+];
 export const PAINT_FINISH = [['matte', 'Matt'], ['satin', 'Selyemfényű'], ['gloss', 'Fényes'], ['metal', 'Fémes']];
 // how worn the paint is (render.js paintScheme): faded on top, touched-up panels, grime streaks along the airflow
 export const PAINT_WEAR = [[0, 'Új'], [1, 'Használt'], [2, 'Kopott']];
 export const EMBLEMS = [
   ['none', 'Nincs'], ['hu', 'Magyar háromszög'], ['star', 'Csillag'], ['roundel', 'Kokárda'], ['skull', 'Koponya'],
   ['bolt', 'Villám'], ['spade', 'Pikk ász'], ['wolf', 'Farkas'],
+  // the rewards of the hard daily tasks (challenges.js): every client can draw them, the editor locks them
+  ['wings', 'Pilótaszárny'], ['eagle', 'Sas'], ['crown', 'Korona'], ['target', 'Mesterlövész'],
 ];
 const FINISH = { matte: [null, 0.78], satin: [null, 0.5], gloss: [null, 0.26], metal: [0.85, 0.3] };
 
@@ -151,6 +158,46 @@ export function decalCanvas(kind, value, color, chars = 3) {
     g.lineTo(40, 100); g.closePath();
     g.lineWidth = 10; g.strokeStyle = rim(color); g.stroke(); g.fillStyle = C; g.fill();
     g.fillStyle = 'rgba(15,18,20,0.95)'; g.beginPath(); g.ellipse(14, -36, 9, 5, -0.6, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'wings') {                          // pilot's wings: a shield with a star between two wings
+    g.scale(1, 1.3); g.lineWidth = 8; g.strokeStyle = rim(color); g.fillStyle = C;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(s * 22, -24); g.quadraticCurveTo(s * 70, -52, s * 124, -50);
+      // the trailing edge: five feathers, each a little shorter towards the root
+      for (let k = 0; k < 5; k++) {
+        const x0 = s * (124 - k * 19), y0 = -50 + k * 13, x1 = s * (124 - (k + 1) * 19), y1 = -50 + (k + 1) * 13;
+        g.quadraticCurveTo(s * ((x0 + x1) / 2 * s + 4), (y0 + y1) / 2 + 14, x1, y1);
+      }
+      g.lineTo(s * 22, 18); g.closePath(); g.stroke(); g.fill();
+    }
+    g.beginPath(); g.moveTo(0, -62); g.lineTo(42, -46); g.lineTo(38, 18); g.quadraticCurveTo(26, 46, 0, 62);
+    g.quadraticCurveTo(-26, 46, -38, 18); g.lineTo(-42, -46); g.closePath(); g.stroke(); g.fill();
+    star(28, 11); g.fillStyle = 'rgba(20,30,60,0.92)'; g.fill();
+  } else if (kind === 'eagle') {                          // an eagle's head, side view, the hooked beak forward
+    g.beginPath();
+    g.moveTo(-84, 112); g.lineTo(-74, 40); g.lineTo(-96, 30); g.lineTo(-72, 4); g.lineTo(-92, -12); g.lineTo(-62, -40);
+    g.quadraticCurveTo(-46, -96, 10, -94); g.quadraticCurveTo(60, -92, 84, -62); g.quadraticCurveTo(112, -40, 104, -6);
+    g.quadraticCurveTo(96, -26, 82, -24); g.lineTo(58, -30); g.lineTo(36, -26); g.quadraticCurveTo(20, 20, 34, 60);
+    g.lineTo(44, 112); g.closePath();
+    g.lineWidth = 10; g.strokeStyle = rim(color); g.stroke(); g.fillStyle = C; g.fill();
+    g.fillStyle = 'rgba(15,18,20,0.95)';
+    g.beginPath(); g.ellipse(26, -58, 10, 8, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(4, -76); g.quadraticCurveTo(30, -84, 54, -70); g.lineTo(50, -64); g.quadraticCurveTo(30, -74, 6, -68); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(58, -30); g.quadraticCurveTo(72, -44, 90, -44); g.lineTo(88, -38); g.quadraticCurveTo(74, -38, 62, -28); g.closePath(); g.fill();
+  } else if (kind === 'crown') {                          // a crown with three points and jewels on the band
+    g.beginPath(); g.moveTo(-100, 40); g.lineTo(-112, -52); g.lineTo(-54, -4); g.lineTo(0, -82); g.lineTo(54, -4); g.lineTo(112, -52); g.lineTo(100, 40); g.closePath();
+    g.lineWidth = 10; g.strokeStyle = rim(color); g.stroke(); g.fillStyle = C; g.fill();
+    g.beginPath(); g.rect(-104, 36, 208, 40); g.stroke(); g.fill();
+    for (const [x, y] of [[-112, -64], [0, -96], [112, -64]]) { g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.stroke(); g.fill(); }
+    g.fillStyle = 'rgba(20,30,60,0.92)';
+    for (const x of [-64, 0, 64]) { g.beginPath(); g.arc(x, 56, x ? 10 : 13, 0, Math.PI * 2); g.fill(); }
+  } else if (kind === 'target') {                         // a sniper's sight: ring, crosshair, the dot in the middle
+    g.beginPath(); g.arc(0, 0, 118, 0, Math.PI * 2); g.fillStyle = 'rgba(20,30,60,0.9)'; g.fill();
+    g.strokeStyle = C; g.lineCap = 'round';
+    g.lineWidth = 14; g.beginPath(); g.arc(0, 0, 86, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 8; g.beginPath(); g.arc(0, 0, 38, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 10;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(dx * 52, dy * 52); g.lineTo(dx * 108, dy * 108); g.stroke(); }
+    g.beginPath(); g.arc(0, 0, 9, 0, Math.PI * 2); g.fillStyle = '#c8202f'; g.fill();
   }
   return c;
 }

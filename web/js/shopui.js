@@ -1,18 +1,18 @@
 // The hangar screen: the tech tree (jets and their modifications, research.js), paint, pilot outfits, mods,
 // intel on the enemy types and the save file.
 import { SKINS, PILOT_SKINS, MODS, exportSave, importSave } from './hangar.js';
-import { JET_MODS, KP_KILL, KP_GROUND, jetPrice } from './research.js';
+import { JET_MODS, KP_KILL, KP_GROUND, jetPrice, PILOT_SKILLS, PILOT_MAX } from './research.js';
 import { RARITY } from './skins.js';
 import { swatch, pilotSvg } from './skinart.js';
 import { loadPaint, savePaint, paintSkin } from './paint.js';
 import { PainterUI } from './painterui.js';
-import { AIRCRAFT, BANDITS, TRAINERS, PLANE_GROUPS } from './specs.js';
+import { AIRCRAFT, BANDITS, TRAINERS, PLANE_GROUPS, fmtBR } from './specs.js';
 
 const $ = (id) => document.getElementById(id);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const ALL_SPECS = { ...AIRCRAFT, ...TRAINERS };
 const ALL_NAMES = { f16: 'F-16C', fa18: 'F/A-18E', f15: 'F-15EX', f22: 'F-22A', f35: 'F-35A', su35: 'Szu-35', mig29: 'MiG-29', t38: 'T-38', t45: 'T-45' };
-const TABS = [['tree', 'Fejlesztési fa'], ['skins', 'Festések'], ['pilots', 'Pilóta'], ['mods', 'Módok'], ['intel', 'Hírszerzés'], ['save', 'Mentés']];
+const TABS = [['tree', 'Fejlesztési fa'], ['train', 'Kiképzés'], ['skins', 'Festések'], ['pilots', 'Pilóta'], ['mods', 'Módok'], ['intel', 'Hírszerzés'], ['save', 'Mentés']];
 
 // what to know about each enemy type, worked out from its numbers (the "reverse engineering" of the intel cards)
 const TIPS = {
@@ -79,6 +79,11 @@ export class HangarUI {
     else if (kind === 'buy-mod') { if (!h.buyMod(id)) fail(); }
     else if (kind === 'toggle-mod') h.toggleMod(id);
     else if (kind === 'free-jet' || kind === 'buy-jet' || kind === 'buy-jmod' || kind === 'fly-jet') this.research(kind, id);
+    else if (kind === 'buy-skill') {
+      const sk = PILOT_SKILLS.find((x) => x.id === id), lv = this.r.pilotLevel(id);
+      if (sk && this.r.buyPilot(id)) $('hangar-msg').textContent = `${sk.name}: ${lv + 1}. szint kész (${sk.eff(lv + 1)}).`;
+      else if (sk && lv < PILOT_MAX) $('hangar-msg').textContent = `Nincs elég KP: még ${sk.prices[lv] - this.r.kp} kell (kb. ${Math.ceil((sk.prices[lv] - this.r.kp) / KP_KILL)} lelövés).`;
+    }
     else if (kind === 'export') exportSave();
     this.render();
   }
@@ -95,7 +100,7 @@ export class HangarUI {
   // one jet card of the tree: what it is, then what you can do with it
   jetCard(k, cur) {
     const r = this.r, s = ALL_SPECS[k], st = r.status(k), kn = (n) => `${Math.round(n / 1000)} kN`;
-    const facts = `${s.engines} hajtómű, ${kn(s.thrustAb)} · ${s.gMax} G · ${Math.round(s.emptyMass).toLocaleString('hu-HU')} kg`;
+    const facts = `${s.engines} hajtómű, ${kn(s.thrustAb)} · ${s.gMax} G · ${Math.round(s.emptyMass).toLocaleString('hu-HU')} kg${s.trainer ? '' : ` · harcérték ${fmtBR(k)}`}`;
     let body;
     if (s.trainer) body = '<em>gyakorlógép – mindenkinek nyitva</em>';
     else if (st === 'free') body = `<button type="button" class="small primary" data-act="free-jet" data-id="${k}">🎁 Ezt választom (ingyen)</button>`;
@@ -125,6 +130,20 @@ export class HangarUI {
       + (r.veteranKp ? `<p class="hint">Az eddigi repüléseidért ${r.veteranKp.toLocaleString('hu-HU')} KP kezdőtőkét kaptál.</p>` : '')
       + (refund ? `<p class="hint">A régi, túl erős fejlesztéseidért (+15% tolóerő, +60 életerő…) visszakaptad a ${refund.toLocaleString('hu-HU')} kreditet.</p>` : '')
       + PLANE_GROUPS.map(([g, keys]) => `<h3 class="tree-g">${g}</h3><div class="grid">${keys.map((k) => this.jetCard(k, cur)).join('')}</div>`).join('');
+  }
+  // pilot training (research.js PILOT_SKILLS): three small steps of each skill, for every jet
+  train() {
+    const r = this.r, pips = (lv) => `<span class="pips">${[0, 1, 2].map((i) => `<i${i < lv ? ' class="on"' : ''}></i>`).join('')}</span>`;
+    return `<p class="tree-head"><b>${r.kp.toLocaleString('hu-HU')} KP</b> · a pilótád fejlődik, nem a gép: minden gépeden számít</p>`
+      + '<p class="hint">Mindenből három kicsi, valósághű lépés – nagyjából ennyit ad egy valódi kiképzés. KP-t lelövésért, földi célért, a napi harci feladatokért és a meccs közbeni kihívásokért kapsz.</p>'
+      + '<div class="grid">' + PILOT_SKILLS.map((sk) => {
+        const lv = r.pilotLevel(sk.id), price = lv < PILOT_MAX ? sk.prices[lv] : 0;
+        return `<div class="item${lv ? ' sel' : ''}"><b>${sk.name}</b>${pips(lv)}<span>${sk.desc}</span>`
+          + `<span class="owned">${lv ? `most: ${sk.eff(lv)}` : 'még nincs kiképezve'}</span>`
+          + (lv >= PILOT_MAX ? '<em>teljesen kiképezve</em>'
+            : `<div class="jc"><span class="price">${price} KP</span><button type="button" class="small${r.kp >= price ? ' primary' : ''}" data-act="buy-skill" data-id="${sk.id}">${lv + 1}. szint: ${sk.eff(lv + 1)}</button></div>`)
+          + '</div>';
+      }).join('') + '</div>';
   }
   price(n, owned) { return owned ? '<span class="owned">megvan</span>' : `<span class="price">${n.toLocaleString('hu-HU')} kr</span>`; }
   // the filter row of the skins and pilot outfits: by rarity, and "only what I own"

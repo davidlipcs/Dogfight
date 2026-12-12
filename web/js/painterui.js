@@ -3,8 +3,9 @@
 // copied into the editor's canvas right away (same shaders, same tone curve as in the air); the editor's
 // backdrop is opaque, so that corner is never seen.
 import { THREE } from './util.js';
-import { PAINT_PATTERNS, PAINT_PRESETS, REAL_PRESETS, PAINT_FINISH, PAINT_WEAR, SCHEME_KIND, EMBLEMS, DEFAULT_PAINT, cleanPaint, loadPaint, savePaint, paintSkin } from './paint.js';
+import { PAINT_PATTERNS, PAINT_PRESETS, REAL_PRESETS, REWARD_PRESETS, PAINT_FINISH, PAINT_WEAR, SCHEME_KIND, EMBLEMS, DEFAULT_PAINT, cleanPaint, loadPaint, savePaint, paintSkin } from './paint.js';
 import { schemeTile } from './jetpaint.js';
+import { taskStore, LOCKED_EMBLEMS } from './challenges.js';
 import { drawPattern, paintSeed } from './skinart.js';
 import { AIRCRAFT, TRAINERS } from './specs.js';
 
@@ -15,7 +16,14 @@ const num = (s) => parseInt(s.slice(1), 16);
 const SWATCHES = [[0x8d959c, 'Szellemszürke'], [0x5d6670, 'Sötétszürke'], [0x9aa9b6, 'Világos kékesszürke'], [0x5b6340, 'Olívzöld'],
   [0x6f7a52, 'Erdőzöld'], [0xc2a878, 'Sivatagi homok'], [0x3a4a66, 'Tengerészkék'], [0x2b2d31, 'Éjfekete'], [0xe6e8ea, 'Sarkvidéki fehér'], [0xa8323a, 'Bemutató piros']];
 
+const ALL_PRESETS = [...PAINT_PRESETS, ...REWARD_PRESETS];
 const presetTile = ([k, t]) => `<button type="button" class="pt-tile" data-preset="${k}" title="${t}"><canvas width="96" height="60"></canvas><span>${t}</span></button>`;
+// the rewards of the daily tasks (challenges.js): locked until earned
+const LOCK_HINT = 'Zárolt: a napi „Nehéz” harci feladat jutalma (főmenü → Harci feladatok)';
+const rewardTile = ([k, t]) => {
+  const own = taskStore().unlocked(k);
+  return `<button type="button" class="pt-tile${own ? '' : ' locked'}" data-preset="${k}" title="${own ? t : LOCK_HINT}"><canvas width="96" height="60"></canvas><span>${own ? '' : '🔒 '}${t}</span></button>`;
+};
 
 export class PainterUI {
   constructor(onClose) {
@@ -64,6 +72,9 @@ export class PainterUI {
   form() {
     const p = this.p, f = $('pt-form');
     const sel = (id, list, v) => `<select id="${id}">${list.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+    const tasks = taskStore();
+    const emblemSel = `<select id="pt-emblem">${EMBLEMS.map(([k, t]) => { const lock = LOCKED_EMBLEMS.includes(k) && !tasks.unlocked(k);
+      return `<option value="${k}"${k === p.emblem ? ' selected' : ''}${lock ? ' disabled' : ''}>${lock ? `🔒 ${t} (feladat-jutalom)` : t}</option>`; }).join('')}</select>`;
     const seg = (name, list, v) => `<div class="seg">${list.map(([k, t]) => `<input type="radio" name="${name}" id="${name}-${k}" value="${k}"${k === v ? ' checked' : ''}><label for="${name}-${k}">${t}</label>`).join('')}</div>`;
     f.innerHTML = `
       <label class="pt-on"><input type="checkbox" id="pt-on"${p.on ? ' checked' : ''}> Saját festés használata <span class="hint">(kikapcsolva a hangárban választott festés látszik)</span></label>
@@ -71,6 +82,8 @@ export class PainterUI {
         <div class="pt-tiles">${PAINT_PRESETS.slice(0, REAL_PRESETS).map(presetTile).join('')}</div></div>
       <div class="pt-sec"><span class="label">További álcák és bemutató festések</span>
         <div class="pt-tiles">${PAINT_PRESETS.slice(REAL_PRESETS).map(presetTile).join('')}</div></div>
+      <div class="pt-sec"><span class="label">Jutalom-festések (harci feladatokért)</span>
+        <div class="pt-tiles">${REWARD_PRESETS.map(rewardTile).join('')}</div></div>
       <div class="pt-sec"><span class="label">Minta</span>
         <div class="pt-tiles pats">${PAINT_PATTERNS.map(([k, t]) => `<button type="button" class="pt-tile" data-pat="${k}" title="${t}"><canvas width="72" height="44"></canvas><span>${t}</span></button>`).join('')}</div>
         <div class="pt-row"><span class="label">Színei</span><input type="color" id="pt-pc" value="${hex(p.pc)}" title="a minta első színe"><input type="color" id="pt-pc2" value="${hex(p.pc2)}" title="a minta második színe"><input type="color" id="pt-pc3" value="${hex(p.pc3)}" title="a minta harmadik színe (foltos, szilánk, digitális)"></div>
@@ -81,7 +94,7 @@ export class PainterUI {
       <div class="pt-row"><span class="label">Kopás</span>${seg('pt-wear', PAINT_WEAR, p.wear)}</div>
       <div class="pt-row"><span class="label">Orrszám</span><input type="text" id="pt-num" inputmode="numeric" maxlength="3" placeholder="pl. 27" value="${p.num}">
         <span class="label">Betűk</span><input type="text" id="pt-code" maxlength="2" placeholder="pl. HU" value="${p.code}"></div>
-      <div class="pt-row"><span class="label">Embléma</span>${sel('pt-emblem', EMBLEMS, p.emblem)}
+      <div class="pt-row"><span class="label">Embléma</span>${emblemSel}
         <span class="label">Matrica</span><input type="color" id="pt-dc" value="${hex(p.dc)}" title="a szám, a betűk és az embléma színe"></div>
       <p class="hint">A szám az orr két oldalára, az embléma és a betűk a függőleges vezérsíkra kerülnek. A barátaid a szobában ugyanígy látják a gépedet.</p>`;
     const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
@@ -94,7 +107,8 @@ export class PainterUI {
     };
     on('pt-on', 'change', (e) => { p.on = e.target.checked; this.changed(); });
     for (const b of f.querySelectorAll('[data-preset]')) b.addEventListener('click', () => {
-      const o = PAINT_PRESETS.find(([k]) => k === b.dataset.preset)[2];
+      if (b.classList.contains('locked')) { $('pt-msg').textContent = LOCK_HINT; return; }
+      const o = ALL_PRESETS.find(([k]) => k === b.dataset.preset)[2];
       set({ ...o, on: true }); $('pt-on').checked = true;
       const r = f.querySelector(`input[name=pt-finish][value=${o.finish}]`); if (r) r.checked = true;
     });
@@ -128,7 +142,7 @@ export class PainterUI {
     const p = this.p, f = $('pt-form');
     for (const b of f.querySelectorAll('.sw')) b.classList.toggle('on', Number(b.dataset.c) === p.base);
     for (const b of f.querySelectorAll('[data-preset]')) {
-      const o = PAINT_PRESETS.find(([k]) => k === b.dataset.preset)[2];
+      const o = ALL_PRESETS.find(([k]) => k === b.dataset.preset)[2];
       if (!b.drawn) { this.tile(b.querySelector('canvas'), o); b.drawn = true; }
       b.classList.toggle('on', o.base === p.base && o.pattern === p.pattern && o.under === p.under && (o.pattern === 'none' || (o.pc === p.pc && o.pc2 === p.pc2 && o.pc3 === p.pc3)));
     }
