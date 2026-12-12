@@ -6,7 +6,28 @@ const KEY = 'dogfight-paint';
 
 export const PAINT_PATTERNS = [
   ['none', 'Nincs'], ['camo', 'Foltos álca'], ['splinter', 'Szilánk álca'], ['digital', 'Digitális álca'],
-  ['tiger', 'Tigriscsík'], ['stripes', 'Csíkok'], ['wave', 'Hullám'], ['checker', 'Sakktábla'], ['flame', 'Lángnyelvek'],
+  ['tiger', 'Tigriscsík'], ['stripes', 'Csíkok'], ['tricolor', 'Bemutató sávok'], ['wave', 'Hullám'], ['checker', 'Sakktábla'],
+  ['hex', 'Méhsejt'], ['flame', 'Lángnyelvek'],
+];
+// ready-made schemes (the editor's first row): the colours of real camouflages and display jets, with the
+// pattern; picking one keeps the number, letters and emblem
+export const PAINT_PRESETS = [
+  ['woodland', 'Erdei álca', { base: 0x5b6340, pattern: 'camo', pc: 0x2f3a24, pc2: 0x5a4a35, finish: 'matte' }],
+  ['desert', 'Sivatagi álca', { base: 0xc2a878, pattern: 'camo', pc: 0x9c7d52, pc2: 0x6f5a3e, finish: 'matte' }],
+  ['winter', 'Téli álca', { base: 0xd3d8dc, pattern: 'splinter', pc: 0x9aa3ab, pc2: 0x6a737c, finish: 'matte' }],
+  ['splinter', 'Északi szilánk', { base: 0x6f7a52, pattern: 'splinter', pc: 0x3b4229, pc2: 0x8a7d5c, finish: 'matte' }],
+  ['digi-urban', 'Városi digitális', { base: 0xa9aeb3, pattern: 'digital', pc: 0x70767c, pc2: 0x45494e, finish: 'satin' }],
+  ['digi-sea', 'Tengeri digitális', { base: 0x9aa9b6, pattern: 'digital', pc: 0x5f7387, pc2: 0x34465c, finish: 'satin' }],
+  ['digi-forest', 'Erdei digitális', { base: 0x6f7a52, pattern: 'digital', pc: 0x3e4630, pc2: 0xa3946c, finish: 'matte' }],
+  ['aggr-blue', 'Kék agresszor', { base: 0xa6b4c2, pattern: 'splinter', pc: 0x5d7a99, pc2: 0x34506e, finish: 'satin' }],
+  ['aggr-sand', 'Homok agresszor', { base: 0xcdb994, pattern: 'splinter', pc: 0x9b7f55, pc2: 0x6b5a45, finish: 'satin' }],
+  ['tiger', 'Tigris', { base: 0xd9a23a, pattern: 'tiger', pc: 0x1e1e1e, pc2: 0x1e1e1e, finish: 'gloss' }],
+  ['display', 'Bemutató sávok', { base: 0xeef0f2, pattern: 'tricolor', pc: 0xc8102e, pc2: 0x1c3f94, finish: 'gloss' }],
+  ['flames', 'Lángnyelvek', { base: 0x232528, pattern: 'flame', pc: 0xd8572a, pc2: 0xf2b134, finish: 'gloss' }],
+  ['checker', 'Sakktábla', { base: 0xf2c230, pattern: 'checker', pc: 0x1e1e1e, pc2: 0x1e1e1e, finish: 'gloss' }],
+  ['honeycomb', 'Méhsejt', { base: 0x4a5058, pattern: 'hex', pc: 0x2b2f34, pc2: 0x2b2f34, finish: 'satin' }],
+  ['navy-wave', 'Tengerész hullám', { base: 0x2c3e5c, pattern: 'wave', pc: 0x6d8db5, pc2: 0x4a6a93, finish: 'satin' }],
+  ['ghost', 'Szellemszürke (sima)', { base: 0x8d959c, pattern: 'none', pc: 0x5a6470, pc2: 0x3d4650, finish: 'satin' }],
 ];
 export const PAINT_FINISH = [['matte', 'Matt'], ['satin', 'Selyemfényű'], ['gloss', 'Fényes'], ['metal', 'Fémes']];
 export const EMBLEMS = [
@@ -15,7 +36,7 @@ export const EMBLEMS = [
 ];
 const FINISH = { matte: [null, 0.78], satin: [null, 0.5], gloss: [null, 0.26], metal: [0.85, 0.3] };
 
-export const DEFAULT_PAINT = { on: false, base: 0x8d959c, finish: 'satin', pattern: 'none', pc: 0x5a6470, pc2: 0x3d4650,
+export const DEFAULT_PAINT = { on: false, base: 0x5b6340, finish: 'matte', pattern: 'camo', pc: 0x2f3a24, pc2: 0x5a4a35,
   num: '', code: '', emblem: 'none', dc: 0xf2f2ee };
 
 const col = (v, d) => (Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : d);

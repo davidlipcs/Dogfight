@@ -164,6 +164,17 @@
   #pt-form input[type=color] { width: 40px; height: 30px; padding: 0 2px; border: 1px solid var(--panel-edge); border-radius: 4px; background: transparent; cursor: pointer; }
   #pt-form input[type=text] { width: 64px; box-sizing: border-box; background: rgba(0,0,0,.35); color: var(--text); border: 1px solid var(--panel-edge); border-radius: 4px; padding: 6px 8px; font: 600 15px var(--display); letter-spacing: .08em; }
   .pt-sw { display: flex; flex-wrap: wrap; gap: 5px; flex-basis: 100%; }
+  .pt-sec { display: grid; gap: 6px; }
+  .pt-sec > .label { font-size: 13px; color: var(--muted); }
+  .pt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .pt-tiles.pats { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); }
+  .pt-tile { display: grid; gap: 3px; padding: 3px; border: 1px solid var(--panel-edge); border-radius: 5px; background: rgba(0,0,0,.25); cursor: pointer; text-align: center; }
+  .pt-tile canvas { width: 100%; height: auto; aspect-ratio: 96 / 60; border-radius: 3px; display: block; }
+  .pt-tiles.pats .pt-tile canvas { aspect-ratio: 72 / 44; }
+  .pt-tile span { font: 11px/1.2 var(--body); color: var(--muted); letter-spacing: 0; text-transform: none; }
+  .pt-tile.on { border-color: var(--hud); background: rgba(107,255,133,.08); }
+  .pt-tile.on span { color: var(--text); }
+  .pt-view { position: sticky; top: 0; z-index: 1; background: #141b22; padding-bottom: 6px; }
   .pt-sw .sw { width: 26px; height: 22px; padding: 0; border-radius: 4px; border: 1px solid var(--panel-edge); cursor: pointer; }
   .pt-sw .sw.on { outline: 2px solid var(--hud); outline-offset: 1px; }
   #pt-msg { min-height: 1.2em; color: var(--caution); font-size: 14px; }

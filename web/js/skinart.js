@@ -7,13 +7,16 @@ function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 // draws the pattern `kind` in colour `col` (0xRRGGBB) over a w x h canvas context
-export function drawPattern(ctx, w, h, kind, col, seed = 1, col2 = null) {
-  const r = seeded(seed), u = Math.max(w, h);
+// opts.solid (the own paint, paint.js): opaque paint as on a real jet, and the camouflages use both colours
+export function drawPattern(ctx, w, h, kind, col, seed = 1, col2 = null, opts = {}) {
+  const r = seeded(seed), u = Math.max(w, h), solid = !!opts.solid, two = solid && col2 !== null && col2 !== undefined;
+  const A = solid ? 1 : 0.78, paint = (i) => { ctx.fillStyle = rgba(two && i % 2 ? col2 : col, A); };
   ctx.save();
-  ctx.fillStyle = rgba(col, 0.78); ctx.strokeStyle = rgba(col, 0.78); ctx.lineJoin = 'round';
+  ctx.fillStyle = rgba(col, A); ctx.strokeStyle = rgba(col, A); ctx.lineJoin = 'round';
   if (kind === 'camo') {
     for (let i = 0; i < 46; i++) {
       const cx = r() * w, cy = r() * h, rad = u * (0.04 + r() * 0.09), n = 7 + Math.floor(r() * 4);
+      paint(i);
       ctx.beginPath();
       for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, d = rad * (0.55 + r() * 0.7); ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * d * 1.4, cy + Math.sin(a) * d * 0.8); }
       ctx.closePath(); ctx.fill();
@@ -21,14 +24,19 @@ export function drawPattern(ctx, w, h, kind, col, seed = 1, col2 = null) {
   } else if (kind === 'splinter') {
     for (let i = 0; i < 40; i++) {
       const cx = r() * w, cy = r() * h, s = u * (0.04 + r() * 0.1), a0 = r() * Math.PI * 2;
+      paint(i);
       ctx.beginPath();
       for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 2 + (r() - 0.5) * 0.9, d = s * (0.5 + r()); ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * d, cy + Math.sin(a) * d); }
       ctx.closePath(); ctx.fill();
     }
   } else if (kind === 'digital') {
-    const n = 42, cw = w / n, ch = h / n, grid = [];
-    for (let y = 0; y < n; y++) { grid.push([]); for (let x = 0; x < n; x++) grid[y].push(r() < 0.2 + (x > 0 && grid[y][x - 1] ? 0.35 : 0) + (y > 0 && grid[y - 1][x] ? 0.3 : 0) ? 1 : 0); }
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (grid[y][x]) ctx.fillRect(x * cw, y * ch, cw + 0.5, ch + 0.5);
+    const n = 42, cw = w / n, ch = h / n;
+    for (let pass = two ? 1 : 0; pass >= 0; pass--) {          // (two colours: a second pixel layer under the first)
+      const grid = [];
+      for (let y = 0; y < n; y++) { grid.push([]); for (let x = 0; x < n; x++) grid[y].push(r() < 0.2 + (x > 0 && grid[y][x - 1] ? 0.35 : 0) + (y > 0 && grid[y - 1][x] ? 0.3 : 0) ? 1 : 0); }
+      paint(pass);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (grid[y][x]) ctx.fillRect(x * cw, y * ch, cw + 0.5, ch + 0.5);
+    }
   } else if (kind === 'tiger') {
     ctx.lineCap = 'round';
     for (let i = 0; i < 18; i++) {
@@ -41,7 +49,7 @@ export function drawPattern(ctx, w, h, kind, col, seed = 1, col2 = null) {
   } else if (kind === 'stripes') {
     ctx.translate(w / 2, h / 2); ctx.rotate(-0.35);
     const band = u / 14;
-    for (let x = -u; x < u; x += band * 2) ctx.fillRect(x, -u, band, u * 2);
+    for (let x = -u, i = 0; x < u; x += band * 2, i++) { paint(i); ctx.fillRect(x, -u, band, u * 2); }
   } else if (kind === 'checker') {
     const n = 14, c = w / n;
     for (let y = 0; y < Math.ceil(h / c); y++) for (let x = 0; x < n; x++) if ((x + y) % 2) ctx.fillRect(x * c, y * c, c + 0.5, c + 0.5);
@@ -59,7 +67,8 @@ export function drawPattern(ctx, w, h, kind, col, seed = 1, col2 = null) {
     for (let y = 0; y < h / s + 1; y++) for (let x = 0; x < w / s + 1; x++) { ctx.beginPath(); ctx.arc(x * s + (y % 2 ? s / 2 : 0), y * s, s * 0.28, 0, Math.PI * 2); ctx.fill(); }
   } else if (kind === 'wave') {
     ctx.lineWidth = u * 0.016;
-    for (let y = -u * 0.1; y < h + u * 0.1; y += u * 0.07) {
+    for (let y = -u * 0.1, i = 0; y < h + u * 0.1; y += u * 0.07, i++) {
+      if (two) ctx.strokeStyle = rgba(i % 2 ? col2 : col, A);
       ctx.beginPath();
       for (let x = 0; x <= w; x += w / 40) ctx[x ? 'lineTo' : 'moveTo'](x, y + Math.sin(x / w * Math.PI * 6 + y * 0.02) * u * 0.02);
       ctx.stroke();
@@ -71,6 +80,13 @@ export function drawPattern(ctx, w, h, kind, col, seed = 1, col2 = null) {
       ctx.bezierCurveTo(x - wd, h - hgt * 0.5, x + wd * 0.6, h - hgt * 0.55, x + (r() - 0.5) * wd, h - hgt);
       ctx.bezierCurveTo(x + wd * 1.4, h - hgt * 0.5, x + wd * 1.2, h - hgt * 0.2, x + wd, h);
       ctx.closePath(); ctx.fill();
+      if (two) {                                              // the hot core of each tongue in the second colour
+        const k = 0.55, hh = hgt * k, ww = wd * k;
+        ctx.fillStyle = rgba(col2, A); ctx.beginPath(); ctx.moveTo(x - ww, h);
+        ctx.bezierCurveTo(x - ww, h - hh * 0.5, x + ww * 0.6, h - hh * 0.55, x, h - hh);
+        ctx.bezierCurveTo(x + ww * 1.4, h - hh * 0.5, x + ww * 1.2, h - hh * 0.2, x + ww, h);
+        ctx.closePath(); ctx.fill(); ctx.fillStyle = rgba(col, A);
+      }
     }
   } else if (kind === 'tricolor') {
     // livery bands of real display-team jets: broad diagonal bands in two colours with a thin white line between
@@ -103,9 +119,11 @@ export function patterned(img, skin, max = 2048) {
 // brightness counts as "no change", so the colour comes out as chosen; thin things (panel lines, rivets, edges)
 // stay, squeezed to a few per cent, broad ones (shading, stains) at 30%, so the factory's letters and insignia
 // fade to a shadow instead of showing through.
+// the own paint's pattern always falls the same way (a new number or colour does not reshuffle it, friends see it alike)
+export const paintSeed = (pattern) => hash('paint:' + pattern);
 function repaint(ctx, img, w, h, skin) {
   ctx.fillStyle = hex(skin.repaint); ctx.fillRect(0, 0, w, h);
-  if (skin.pattern) drawPattern(ctx, w, h, skin.pattern, skin.pcolor, hash(skin.id), skin.pcolor2);
+  if (skin.pattern) drawPattern(ctx, w, h, skin.pattern, skin.pcolor, paintSeed(skin.pattern), skin.pcolor2, { solid: true });
   const col = ctx.getImageData(0, 0, w, h), c = col.data;
   const tex = document.createElement('canvas'); tex.width = w; tex.height = h;
   const tx = tex.getContext('2d'); tx.drawImage(img, 0, 0, w, h);
@@ -145,7 +163,7 @@ export function swatch(skin, size = 72) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = hex(skin.color); ctx.fillRect(0, 0, size, size);
-  if (skin.pattern) drawPattern(ctx, size, size, skin.pattern, skin.pcolor, hash(skin.id), skin.pcolor2);
+  if (skin.pattern) drawPattern(ctx, size, size, skin.pattern, skin.pcolor, skin.repaint != null ? paintSeed(skin.pattern) : hash(skin.id), skin.pcolor2, { solid: skin.repaint != null });
   const shine = ctx.createLinearGradient(0, 0, size, size);
   const m = skin.metal === null || skin.metal === undefined ? 0.15 : skin.metal;
   shine.addColorStop(0, `rgba(255,255,255,${0.1 + m * 0.35})`); shine.addColorStop(0.5, 'rgba(255,255,255,0)'); shine.addColorStop(1, 'rgba(0,0,0,0.35)');

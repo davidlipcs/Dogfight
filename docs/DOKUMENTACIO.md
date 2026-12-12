@@ -471,6 +471,12 @@ Az F-16 képernyői a régi modell négy képernyő-négyszögére kerülnek (0�
   kétüléseseken (F-15EX, F-15 ACTIVE, MiG-31, T-38, T-45, T-6) a hátsó ülésen is; 900 m-en túl nem rajzolódik.
 * A reptéren 2 F-16 és 2 Super Hornet parkol.
 * 102 × 102 km-es sziget LOD-terepen, légibázis, felhők, tenger, füst, robbanás, flare, nyomjelzők.
+* **Felhőtornyok** (`render.js` `buildTowers`): gomolyfelhő-tornyok 1,7–2,3 km-es aljjal és 4,2–5,6 km-es
+  karfiolszerű tetővel, így 5 km körül repülve a felhők között, mellettük és felettük lehet manőverezni.
+  Az aljuk sötétebb, a tetejük napos; belerepülve puha fehér pára (nem villanás), viharban szürkék.
+  Darabszám: közepes 10, szép 26, ultra 40; az alacsony szinten nincs (ott a felhők sincsenek kirajzolva).
+  A tornyok takarnak az észlelésben (6.14) és villámlanak viharban (6.16). Javítva: a szép szinten eddig
+  csak 70 felhőcsoport jelent meg a beállított 120 helyett.
 * **Effektek** (`web/js/fx.js`, `web/js/wreck.js`):
   * **Részecskék:** kamera felé forduló négyszögek egy kódból rajzolt textúra-atlasszal: gomolygó füst, lángok, izzás, csillag-villanás, foszlány. Három réteg van: a füst normál keveréssel és köddel; a tűzgömb lángjai szintén normál keveréssel (így sűrűn sem égnek ki fehérre, sárga-narancs maradnak); a villanás és az izzás összeadó keveréssel. A tűz és a villanás eltűnik, mielőtt kitöltené a képet, a füst pedig elvékonyodik, ha a kamera benne van. **Nincs teljes képernyős villanás és nincs lökéshullám-gyűrű.**
   * **Csíkok:** a nyomjelzők vastag, fényes csíkok (mindig legalább 2 képpont szélesek), a robbanás izzó szilánkjai repülnek, esnek és kihűlnek, a rakéta hajtóművének lángcsíkja és füstje folyamatos.
@@ -632,8 +638,12 @@ Minden módban egyformán (az Arcade-ban is).
 
 ### 6.17 Festésszerkesztő (`web/js/paint.js`, `web/js/painterui.js`; Hangár → Festések → Saját festés)
 
-* **Saját festés**: alapszín (bármilyen szín, gyorsválasztó valódi légierő-színekkel), minta (foltos álca,
-  szilánk, digitális, tigris, csíkos, hullám, kockás, láng) két színnel, felület (matt, selyemfényű, fényes,
+* **Kész minták** képes csempékként (egy kattintás, a matricák megmaradnak): erdei, sivatagi és téli álca,
+  északi szilánk, városi, tengeri és erdei digitális, kék és homok agresszor, tigris, bemutató sávok,
+  lángnyelvek, sakktábla, méhsejt, tengerész hullám, szellemszürke (sima). Az alapértelmezett az erdei álca.
+* **Saját festés**: alapszín (bármilyen szín, gyorsválasztó valódi légierő-színekkel), minta képes
+  csempékről (foltos álca, szilánk, digitális, tigris, csíkos, hullám, kockás, láng, bemutató sávok,
+  méhsejt) két saját színnel: az álca valódi kétszínű, fedő festés (a csempék a választott színekkel rajzolódnak), felület (matt, selyemfényű, fényes,
   fémes), **orrszám** (max. 3 számjegy, az orr két oldalán), **betűk** (max. 2, a függőleges vezérsíkon) és
   **embléma** (magyar háromszög, csillag, kokárda, koponya, villám, pikk, farkas) saját matricaszínnel.
 * Élő 3D előnézet a kiválasztott gépen (egérrel vagy ujjal forgatható); a festés minden gépedre kerül.
@@ -746,7 +756,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/weapons.js` | IR kereső, radar, RWR, rakéták, gépágyú, DLZ, flare / chaff |
 | `js/sim.js` | `Aircraft` (fegyverzet, kiszolgálás, szenzorok), `World` (fix lépésköz, események) |
 | `js/ai.js` | instruktor, játékos pilóta, AI pilóta harci zónával |
-| `js/render.js` | modellek (`Models.typeInfo`: gépenkénti pontok és effektek), kormányfelületek, terep, reptér, effektek, kabin-menet |
+| `js/render.js` | modellek (`Models.typeInfo`: gépenkénti pontok és effektek), kormányfelületek, terep, reptér, felhők és felhőtornyok (`buildTowers`), effektek, kabin-menet |
 | `js/atmo.js` | légkör: pixelenkénti ég (napkorong, napfény körüli fény, fátyolfelhők, magasabban mélyebb kék), a köd cseréje (a magassággal ritkul, a horizonton az ég színét veszi fel), az ég tükröződése a fényes felületeken (`SkyEnvironment`), megvilágított felhők (`litCloudMaterial`) |
 | `js/post.js` | utófeldolgozás (`Post`): HDR kép élsimítással, ragyogás (bloom) a fényforrásokon, napszakonkénti színkorrekció (`GRADES`), vignetta; alacsony minőségen ki van kapcsolva |
 | `js/fx.js` | effektmotor: textúra-atlasz, részecskék (`Billboards`), fénycsíkok (`Streaks`), szilánkok (`Debris`), fényvillanások; a robbanás, a találat és a becsapódás receptje |
@@ -757,7 +767,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/spot.js` | észlelés: ki látja az ellenséges gépet (szem, radar, kísérő; domb és felhő takar), mennyi ideig marad jelölve (`Spotter`, `SPOT_RULES`) |
 | `js/research.js` | fejlesztési fa: KP, 2 ingyenes gép, gép kifejlesztése, gépenkénti fejlesztések (`Research`, `JET_MODS`, `KP_KILL`, `KP_GROUND`) |
 | `js/weather.js` | időjárás: égbolt- és ködbeállítás (`WEATHER`, `weatherTime`), látótáv (`visibility`), eső, kabintető-cseppek, villám a felhőkben (`WeatherFx`) |
-| `js/paint.js` | saját festés: adatok és ellenőrzés (`cleanPaint`), mentés, festésből bőr (`paintSkin`), matricaképek (`decalCanvas`) |
+| `js/paint.js` | saját festés: adatok és ellenőrzés (`cleanPaint`), kész minták (`PAINT_PRESETS`), mentés, festésből bőr (`paintSkin`), matricaképek (`decalCanvas`) |
 | `js/painterui.js` | a festésszerkesztő ablaka élő 3D előnézettel (`PainterUI`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
@@ -867,6 +877,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 46 | (a War Thunder-terv 2. szakasza) | **Visszajátszás és fotó mód** (6.10 pont): az utolsó 10 perc felvétele, visszajátszás idővonallal, 0,25×–4× sebességgel, követő, kabin, szabad és mozi kamerával, bármelyik gépre váltva; kép (PNG) és videó (WebM, hanggal) mentése; fotó mód szabad kamerával (F2), érintőképernyőn is | – |
 | 47 | (a War Thunder-terv 3. szakasza) | **Új játékmenet** (6.11–6.14 pont): lőszerövek (általános, nyomjelzős, páncéltörő, gyújtó, rejtett); földi támadás: Mk 82 bomba és Hydra rakéta, CCIP célzó, harckocsioszlop, teherautók, hangárok, radar, visszalövő légvédelmi ágyú és rakéta, új küldetés: Csapásmérés; Tesztrepülés lőtérrel, céldrónokkal, végtelen lőszerrel, kikapcsolható sérüléssel; Szimulátor mód (csak kabin, nincs ellenségjelölő, nincs egeres instruktor); észlelés: jelölő csak a látható gépen, a domb és a felhő takar, a radar és a kísérő megosztja | – |
 | 48 | (a War Thunder-terv 4. szakasza) | **Fejlődés és világ** (6.15–6.17 pont): fejlesztési fa 2 ingyenes géppel, kutatóponttal (kb. 10 lelövés = 1 gép) és kicsi, valósághű gépenkénti fejlesztésekkel (a régi túl erős fejlesztések ára visszajár); időjárás: eső (kabintető-cseppekkel), vihar (villám a felhőkben, mennydörgés), köd, a látótáv és az észlelés is változik; festésszerkesztő: saját szín, álcaminta, fényesség, orrszám, betűk, embléma, élő 3D előnézet, online is látszik | – |
+| 49 | Inkább minták legyenek, ne csak színek; és ha 5 km-ig felmegyünk, legyenek felhőtornyok, mint a War Thunderben | festésszerkesztő: 16 kész minta képes csempékkel (erdei, sivatagi, téli, digitális, agresszor, tigris, bemutató sávok stb.), mintaválasztó képekkel, valódi kétszínű álca, új minták (bemutató sávok, méhsejt); felhőtornyok 1,7–5,6 km között (közepes 10, szép 26, ultra 40, alacsonyon nincs), takarnak és villámlanak; a szép szint felhőszáma javítva (70 → 120) | – |
 
 ---
 

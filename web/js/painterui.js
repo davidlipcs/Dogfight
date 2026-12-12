@@ -3,7 +3,8 @@
 // copied into the editor's canvas right away (same shaders, same tone curve as in the air); the editor's
 // backdrop is opaque, so that corner is never seen.
 import { THREE } from './util.js';
-import { PAINT_PATTERNS, PAINT_FINISH, EMBLEMS, DEFAULT_PAINT, cleanPaint, loadPaint, savePaint, paintSkin } from './paint.js';
+import { PAINT_PATTERNS, PAINT_PRESETS, PAINT_FINISH, EMBLEMS, DEFAULT_PAINT, cleanPaint, loadPaint, savePaint, paintSkin } from './paint.js';
+import { drawPattern, paintSeed } from './skinart.js';
 import { AIRCRAFT, TRAINERS } from './specs.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,10 +64,13 @@ export class PainterUI {
     const seg = (name, list, v) => `<div class="seg">${list.map(([k, t]) => `<input type="radio" name="${name}" id="${name}-${k}" value="${k}"${k === v ? ' checked' : ''}><label for="${name}-${k}">${t}</label>`).join('')}</div>`;
     f.innerHTML = `
       <label class="pt-on"><input type="checkbox" id="pt-on"${p.on ? ' checked' : ''}> Saját festés használata <span class="hint">(kikapcsolva a hangárban választott festés látszik)</span></label>
+      <div class="pt-sec"><span class="label">Kész minták</span>
+        <div class="pt-tiles">${PAINT_PRESETS.map(([k, t]) => `<button type="button" class="pt-tile" data-preset="${k}" title="${t}"><canvas width="96" height="60"></canvas><span>${t}</span></button>`).join('')}</div></div>
+      <div class="pt-sec"><span class="label">Minta</span>
+        <div class="pt-tiles pats">${PAINT_PATTERNS.map(([k, t]) => `<button type="button" class="pt-tile" data-pat="${k}" title="${t}"><canvas width="72" height="44"></canvas><span>${t}</span></button>`).join('')}</div>
+        <div class="pt-row"><span class="label">Színei</span><input type="color" id="pt-pc" value="${hex(p.pc)}" title="a minta első színe"><input type="color" id="pt-pc2" value="${hex(p.pc2)}" title="a minta második színe"></div></div>
       <div class="pt-row"><span class="label">Alapszín</span><input type="color" id="pt-base" value="${hex(p.base)}">
-        <div class="pt-sw">${SWATCHES.map(([c, t]) => `<button type="button" class="sw${c === p.base ? ' on' : ''}" data-c="${c}" title="${t}" style="background:${hex(c)}"></button>`).join('')}</div></div>
-      <div class="pt-row"><span class="label">Minta</span>${sel('pt-pattern', PAINT_PATTERNS, p.pattern)}
-        <input type="color" id="pt-pc" value="${hex(p.pc)}" title="a minta színe"><input type="color" id="pt-pc2" value="${hex(p.pc2)}" title="második szín (csíkoknál)"></div>
+        <div class="pt-sw">${SWATCHES.map(([c, t]) => `<button type="button" class="sw" data-c="${c}" title="${t}" style="background:${hex(c)}"></button>`).join('')}</div></div>
       <div class="pt-row"><span class="label">Felület</span>${seg('pt-finish', PAINT_FINISH, p.finish)}</div>
       <div class="pt-row"><span class="label">Orrszám</span><input type="text" id="pt-num" inputmode="numeric" maxlength="3" placeholder="pl. 27" value="${p.num}">
         <span class="label">Betűk</span><input type="text" id="pt-code" maxlength="2" placeholder="pl. HU" value="${p.code}"></div>
@@ -74,20 +78,47 @@ export class PainterUI {
         <span class="label">Matrica</span><input type="color" id="pt-dc" value="${hex(p.dc)}" title="a szám, a betűk és az embléma színe"></div>
       <p class="hint">A szám az orr két oldalára, az embléma és a betűk a függőleges vezérsíkra kerülnek. A barátaid a szobában ugyanígy látják a gépedet.</p>`;
     const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+    // a colour picker changes: the form shows it, the preview follows
+    const set = (o) => { Object.assign(p, o); for (const [id, k] of [['pt-base', 'base'], ['pt-pc', 'pc'], ['pt-pc2', 'pc2']]) $(id).value = hex(p[k]); this.marks(); this.changed(); };
     on('pt-on', 'change', (e) => { p.on = e.target.checked; this.changed(); });
-    on('pt-base', 'input', (e) => { p.base = num(e.target.value); this.marks(); this.changed(); });
-    for (const b of f.querySelectorAll('.sw')) b.addEventListener('click', () => { p.base = Number(b.dataset.c); $('pt-base').value = hex(p.base); this.marks(); this.changed(); });
-    on('pt-pattern', 'change', (e) => { p.pattern = e.target.value; this.changed(); });
-    on('pt-pc', 'input', (e) => { p.pc = num(e.target.value); this.changed(); });
-    on('pt-pc2', 'input', (e) => { p.pc2 = num(e.target.value); this.changed(); });
-    for (const el of f.querySelectorAll('input[name=pt-finish]')) el.addEventListener('change', () => { p.finish = el.value; this.changed(); });
+    for (const b of f.querySelectorAll('[data-preset]')) b.addEventListener('click', () => {
+      const o = PAINT_PRESETS.find(([k]) => k === b.dataset.preset)[2];
+      set({ ...o, on: true }); $('pt-on').checked = true;
+      const r = f.querySelector(`input[name=pt-finish][value=${o.finish}]`); if (r) r.checked = true;
+    });
+    for (const b of f.querySelectorAll('[data-pat]')) b.addEventListener('click', () => set({ pattern: b.dataset.pat }));
+    on('pt-base', 'input', (e) => set({ base: num(e.target.value) }));
+    for (const b of f.querySelectorAll('.sw')) b.addEventListener('click', () => set({ base: Number(b.dataset.c) }));
+    on('pt-pc', 'input', (e) => set({ pc: num(e.target.value) }));
+    on('pt-pc2', 'input', (e) => set({ pc2: num(e.target.value) }));
+    for (const el of f.querySelectorAll('input[name=pt-finish]')) el.addEventListener('change', () => { p.finish = el.value; this.marks(); this.changed(); });
     on('pt-num', 'input', (e) => { e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 3); p.num = e.target.value; this.changed(); });
     on('pt-code', 'input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2); p.code = e.target.value; this.changed(); });
     on('pt-emblem', 'change', (e) => { p.emblem = e.target.value; this.changed(); });
     on('pt-dc', 'input', (e) => { p.dc = num(e.target.value); this.changed(); });
     for (const el of f.querySelectorAll('input, select, button')) el.addEventListener('keydown', (e) => e.stopPropagation());
+    this.marks();
   }
-  marks() { for (const b of $('pt-form').querySelectorAll('.sw')) b.classList.toggle('on', Number(b.dataset.c) === this.p.base); }
+  // a tile: the base colour with the pattern over it, as it falls on the jet (paintSeed)
+  tile(cv, o) {
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = hex(o.base); ctx.fillRect(0, 0, cv.width, cv.height);
+    if (o.pattern && o.pattern !== 'none') drawPattern(ctx, cv.width, cv.height, o.pattern, o.pc, paintSeed(o.pattern), o.pc2, { solid: true });
+  }
+  // the tiles and swatches that match the paint now are marked; the pattern tiles show the current colours
+  marks() {
+    const p = this.p, f = $('pt-form');
+    for (const b of f.querySelectorAll('.sw')) b.classList.toggle('on', Number(b.dataset.c) === p.base);
+    for (const b of f.querySelectorAll('[data-preset]')) {
+      const o = PAINT_PRESETS.find(([k]) => k === b.dataset.preset)[2];
+      if (!b.drawn) { this.tile(b.querySelector('canvas'), o); b.drawn = true; }
+      b.classList.toggle('on', o.base === p.base && o.pattern === p.pattern && (o.pattern === 'none' || (o.pc === p.pc && o.pc2 === p.pc2)));
+    }
+    for (const b of f.querySelectorAll('[data-pat]')) {
+      this.tile(b.querySelector('canvas'), { base: p.base, pattern: b.dataset.pat, pc: p.pc, pc2: p.pc2 });
+      b.classList.toggle('on', b.dataset.pat === p.pattern);
+    }
+  }
   // ---- the preview: rebuilt a moment after the last change (repainting the textures takes a little while)
   changed() {
     Object.assign(this.p, cleanPaint(this.p));            // in place: the form's handlers hold this object

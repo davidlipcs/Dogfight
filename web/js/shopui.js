@@ -141,7 +141,7 @@ export class HangarUI {
     const p = loadPaint(), ps = paintSkin({ ...p, on: true }), mine = p.on;
     const card = `<div class="item paint-own${mine ? ' sel' : ''}"><img class="swatch" alt="" src="${swatch({ ...ps, color: p.base, pattern: p.pattern === 'none' ? null : p.pattern })}" style="width:56px;height:56px;border-radius:6px;object-fit:cover">`
       + `<div><b>Saját festés</b><span>Saját alapszín, álcaminta, fényesség, orrszám, betűk és embléma – ingyen, minden gépeden. A barátaid online ugyanígy látják.</span></div>`
-      + `<div class="acts">${mine ? '<em>felszerelve</em><button type="button" class="small" data-act="paint-off">Kikapcsolom</button>' : (p.num || p.code || p.emblem !== 'none' || p.pattern !== 'none' || p.base !== 0x8d959c) ? '<button type="button" class="small" data-act="paint-on">Felszerelem</button>' : ''}`
+      + `<div class="acts">${mine ? '<em>felszerelve</em><button type="button" class="small" data-act="paint-off">Kikapcsolom</button>' : '<button type="button" class="small" data-act="paint-on">Felszerelem</button>'}`
       + `<button type="button" class="small primary" data-act="paint-edit">Szerkesztő megnyitása</button></div></div>`;
     return `<p class="hint">A festés a te gépedre kerül (minden típusra). Az ellenség marad gyári szürke. ${SKINS.length} festés van.</p>` + `<div class="grid">${card}</div>` + this.filters('skins', SKINS, d.skins) + '<div class="grid">' + list.map((s) => {
       const own = !!d.skins[s.id], on = d.skin === s.id && !mine;

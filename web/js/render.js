@@ -749,6 +749,7 @@ const PIECE = {
 const WRECK = [[0.42, 0.44, 0.46], [0.3, 0.31, 0.33], [0.2, 0.2, 0.21], [0.12, 0.12, 0.12]];
 
 const CLOUDS = { low: 0, medium: 70, high: 120, ultra: 200 };   // cloud groups per quality
+const TOWERS = { low: 0, medium: 10, high: 26, ultra: 40 };      // cumulus towers up to 4-5.6 km per quality
 
 // --------------------------------------------------------------------- decals
 // Rays against one model's triangles (in the model's own frame: +Y nose, +Z up), sorted into slices along its
@@ -931,6 +932,7 @@ export class SceneView {
     this.envGen = new SkyEnvironment(renderer, this.atmo);
     this.atmo.set(TIMES.day, SUN_DIR);
     this.models.useEnv(this.envGen.capture());     // reflections of this sky on the jets, the canopy, the sea
+    this.quality = 'high';                         // (before the clouds: their number goes by it)
     this.buildSea(); this.buildTerrain(); this.buildClouds(); this.buildAirfield();
     this.weather = 'clear';
     this.weatherFx = new WeatherFx(scene);         // rain, canopy drops, lightning in the clouds (weather.js)
@@ -947,7 +949,7 @@ export class SceneView {
     this.post.setQuality(q);
     this.weatherFx.set(this.weather, q);
     this.atmo.setCirrusQuality(q !== 'low');
-    if (this.clouds && was !== q && this.cloudCount !== CLOUDS[q]) { this.scene.remove(this.clouds); this.buildClouds(); if (this.timeOfDay) this.setTimeOfDay(this.timeOfDay); }
+    if (this.clouds && (this.cloudCount !== CLOUDS[q] || this.towerCount !== TOWERS[q])) { this.scene.remove(this.clouds); this.buildClouds(); if (this.timeOfDay) this.setTimeOfDay(this.timeOfDay); }
     if (this.clouds) this.clouds.visible = q !== 'low';
     const sh = { high: [2048, 70], ultra: [4096, 130] }[q], sun = this.sunLight;
     sun.castShadow = !!sh;
@@ -1162,7 +1164,7 @@ export class SceneView {
     // every puff is one instance of a camera-facing quad, lit like a volume (atmo.js litCloudMaterial): three
     // draw calls (one per opacity) for all the clouds
     const opac = [0.8, 0.9, 0.97];
-    CLOUD.base.value.set(2350, 3800);                // their bases are darker than their tops
+    CLOUD.base.value.set(2000, 4600);                // their bases are darker than their tops
     const mats = this.cloudMats = opac.map((o) => litCloudMaterial(tex, o));
     const puffs = [[], [], []];
     this.cloudBlobs = [];                            // their dense cores: what hides a jet from the eye (spot.js)
@@ -1183,7 +1185,65 @@ export class SceneView {
       im.count = list.length; im.frustumCulled = false; im.renderOrder = 1;
       this.clouds.add(im);
     });
+    this.buildTowers(tex, r, lim);
     this.scene.add(this.clouds);
+  }
+  // Cumulus towers (like War Thunder's): a flat, darker base at 1.7-2.3 km, a column of puffs narrowing upward and
+  // a bubbling dome at 4-5.6 km, so a jet climbing to 5 km flies among them.  One instanced mesh; the puffs are big
+  // and stand one behind the other, so they are drawn far to near, sorted again as the camera moves (sortTowers).
+  buildTowers(tex, r, lim) {
+    const n = this.towerCount = TOWERS[this.quality] || 0;
+    this.towerMesh = null;
+    if (!n) return;
+    const a = this.terrain.airfield, list = [], cl = (v) => Math.max(-lim, Math.min(lim, v));
+    for (let k = 0; k < n; k++) {
+      // a third of them around the air base and the fighting area to its north, the rest anywhere
+      const near = k < Math.ceil(n * 0.35);
+      const cx = near ? cl(a.x + r.uniform(-14000, 14000)) : r.uniform(-lim, lim), cy = near ? cl(a.y + r.uniform(-6000, 26000)) : r.uniform(-lim, lim);
+      const base = r.uniform(1700, 2300), top = r.uniform(4200, 5600), H = top - base, W = r.uniform(900, 1500) * (H / 3000);
+      const layers = 8 + Math.floor(r() * 4);
+      for (let l = 0; l < layers; l++) {
+        const f = l / (layers - 1), z = base + W * 0.25 + f * (H * 0.88 - W * 0.25);
+        const rad = W * (0.82 + 0.18 * Math.min(1, f / 0.2)) * (1 - 0.6 * f * f);       // wide low down, a narrower dome on top
+        const m = 3 + Math.round(5 * rad / W);
+        for (let i = 0; i < m; i++) {
+          const ang = r() * Math.PI * 2, rr = rad * Math.sqrt(r()) * 0.75;
+          list.push(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, z + r.uniform(-0.04, 0.04) * H, rad * r.uniform(1.0, 1.6));
+        }
+        if (l % 2 === 0) this.cloudBlobs.push({ x: cx, y: cy, z, r: rad * 0.8 });   // (hides a jet from the eye, spot.js)
+      }
+      for (let i = 0; i < 6; i++) {                   // the cauliflower top
+        const ang = r() * Math.PI * 2, e = r() * W * 0.32;
+        list.push(cx + Math.cos(ang) * e, cy + Math.sin(ang) * e, top - H * 0.1 + r.uniform(0, 0.06) * H, W * r.uniform(0.55, 0.85));
+      }
+      for (let i = 0; i < 5; i++) {                   // the wide flat skirt at the base
+        const ang = (i / 5 + r() * 0.2) * Math.PI * 2;
+        list.push(cx + Math.cos(ang) * W * 0.7, cy + Math.sin(ang) * W * 0.7, base + W * 0.22, W * r.uniform(1.0, 1.35));
+      }
+    }
+    const mat = litCloudMaterial(tex, 0.93);
+    this.cloudMats.push(mat);
+    const cnt = list.length / 4, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, cnt);
+    im.frustumCulled = false; im.renderOrder = 1;
+    this.towerPuffs = new Float32Array(list); this.towerOrder = new Uint32Array(cnt).map((_, i) => i); this.towerDist = new Float32Array(cnt);
+    this.towerMesh = im; this.towerSortAt = null;
+    this.sortTowers(new THREE.Vector3(a.x, a.y, 1000));
+    this.clouds.add(im);
+  }
+  // far to near from where the camera is (again when it has moved 150 m)
+  sortTowers(c) {
+    const P = this.towerPuffs, o = this.towerOrder, d = this.towerDist, n = o.length;
+    if (this.towerSortAt && this.towerSortAt.distanceToSquared(c) < 150 * 150) return;
+    this.towerSortAt = c.clone();
+    for (let i = 0; i < n; i++) { const x = P[i * 4] - c.x, y = P[i * 4 + 1] - c.y, z = P[i * 4 + 2] - c.z; d[i] = x * x + y * y + z * z; }
+    o.sort((i, j) => d[j] - d[i]);
+    const A = this.towerMesh.instanceMatrix.array;
+    for (let k = 0; k < n; k++) {
+      const i = o[k] * 4, s = P[i + 3], b = k * 16;
+      A[b] = s; A[b + 1] = 0; A[b + 2] = 0; A[b + 3] = 0; A[b + 4] = 0; A[b + 5] = s; A[b + 6] = 0; A[b + 7] = 0;
+      A[b + 8] = 0; A[b + 9] = 0; A[b + 10] = s; A[b + 11] = 0; A[b + 12] = P[i]; A[b + 13] = P[i + 1]; A[b + 14] = P[i + 2]; A[b + 15] = 1;
+    }
+    this.towerMesh.instanceMatrix.needsUpdate = true;
   }
   buildAirfield() {
     const a = this.terrain.airfield, g = new THREE.Group();
@@ -1679,6 +1739,7 @@ export class SceneView {
     this.atmo.update(cam, now / 1000);
     FOG.cam.x = cam.position.x; FOG.cam.y = cam.position.y; FOG.cam.z = cam.position.z;
     CLOUD.cam.value.copy(cam.position);
+    if (this.towerMesh && this.clouds.visible) this.sortTowers(cam.position);
     const sd = this.sunDir || SUN_DIR;
     CLOUD.sunWorld.value.copy(sd);
     CLOUD.sunView.value.copy(sd).transformDirection(cam.matrixWorldInverse);
