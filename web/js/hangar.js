@@ -1,5 +1,5 @@
-// Hangar: credits earned in the air (1 point = 1 credit) and what they buy - a new jet, paint schemes,
-// engine-room upgrades and mods.  Kept in this browser like the career; the whole save (settings, menu,
+// Hangar: credits earned in the air (1 point = 1 credit) and what they buy - paint schemes, pilot outfits and
+// mods (the jets and their modifications come from research points: research.js).  Kept in this browser like the career; the whole save (settings, menu,
 // career, hangar) can be downloaded to a file and loaded back on another device.
 import { AIR_SKINS, REAL_SKINS, PILOT_SKINS } from './skins.js';
 const KEY = 'dogfight-hangar';
@@ -23,7 +23,7 @@ export const SKINS = [
 // the pilot's flight outfits (helmet, suit, visor): 100 of them (skins.js); the default is no outfit at all
 export { PILOT_SKINS };
 
-// engine room: each level costs more; what a level gives is in `per`
+// the old engine room (no longer sold; kept for the refund of what was bought): each level cost more
 export const UPGRADES = [
   { id: 'engine', name: 'Hajtómű-tuning', desc: '+5% tolóerő szintenként', per: 0.05, prices: [600, 1400, 3000] },
   { id: 'armor', name: 'Páncélzat', desc: '+20 életerő szintenként', per: 20, prices: [500, 1200, 2500] },
@@ -57,6 +57,14 @@ export class Hangar {
     }
     if (this.data.pilot && !PILOT_SKINS.some((s) => s.id === this.data.pilot)) this.data.pilot = null;
     if (this.data.planes && this.data.planes.f15a && !this.data.refunded) { this.data.credits += 3000; this.data.refunded = true; this.save(); }
+    // the old engine-room levels (+15% thrust, +60 HP...) were too much for a real jet: the jets now get small,
+    // realistic modifications in the tech tree (research.js); whoever bought levels gets the credits back
+    const ups = this.data.upgrades || {};
+    if (Object.keys(ups).length) {
+      let paid = 0;
+      for (const u of UPGRADES) paid += u.prices.slice(0, ups[u.id] || 0).reduce((a, b) => a + b, 0);
+      this.data.credits += paid; this.data.upRefund = (this.data.upRefund || 0) + paid; this.data.upgrades = {}; this.save();
+    }
   }
   save() {
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* private mode */ }
@@ -83,11 +91,6 @@ export class Hangar {
   get pilotSkin() { return PILOT_SKINS.find((s) => s.id === this.data.pilot) || null; }
   equipSkin(id) { if (this.data.skins[id]) { this.data.skin = id; this.save(); } }
   level(id) { return this.data.upgrades[id] || 0; }
-  buyUpgrade(id) {
-    const u = UPGRADES.find((x) => x.id === id), lv = this.level(id);
-    if (!u || lv >= u.prices.length || !this.spend(u.prices[lv])) return false;
-    this.data.upgrades[id] = lv + 1; this.save(); return true;
-  }
   buyMod(id) {
     const m = MODS.find((x) => x.id === id);
     if (!m || this.data.mods[id] || !this.spend(m.price)) return false;

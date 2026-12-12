@@ -18,6 +18,7 @@ import { Career, ACHIEVEMENTS, killPoints, weaponLabel, isGun, formatTime } from
 import { Voice } from './voice.js';
 import { TouchControls, touchDevice } from './touch.js';
 import { Hangar } from './hangar.js';
+import { Research, KP_KILL, KP_GROUND, jetPrice } from './research.js';
 import { HangarUI } from './shopui.js';
 import { Music } from './music.js';
 import { keyEditor, buildMap } from './keys.js';
@@ -374,6 +375,7 @@ class Game {
     this.touchMode = 'auto'; this.missileCam = false; this.killCam = null; this.wingman = null;
     this.threats = new Set(); this.hitBy = new Set(); this.rumbleT = 0;
     this.hangar = window.dogfightHangar || new Hangar();
+    this.research = window.dogfightResearch || new Research(this.hangar.data.earned);
     this.bt = { charge: 1, active: 0 }; this.race = null; this.prevPos = null; this.realFps = { n: 0, t: performance.now() };
     this.myFin = null; this.progT = 0;
     this.net = new NetSession(this);                 // playing together with a room of friends (session.js)
@@ -590,7 +592,7 @@ class Game {
     }
     // the hangar: engine-room upgrades, the paint scheme and the mods ride on the player's jet
     const hg = this.hangar, base = AIRCRAFT[this.opts.aircraft] || TRAINERS[this.opts.aircraft] || AIRCRAFT.f16;
-    const spec = this.opts.benchmark ? base : hg.upgraded(base);
+    const spec = this.opts.benchmark ? base : this.research.apply(hg.upgraded(base), this.opts.aircraft);   // research.js modifications
     const ac = new Aircraft(spec, `Te (${spec.callsign} 1)`, 'blue', pos, heading, speed, { isPlayer: true, livery: 'viper', lockAssist: true,
       missiles: missilesFor(spec, false), loadout: spec.trainer ? 'default' : this.agWanted() ? agLoadout(spec) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
       outfit: hg.pilotSkin, skin: hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
@@ -681,8 +683,9 @@ class Game {
     if (d.killer === p) {
       const st = this.state, mult = { easy: 0.6, normal: 1, hard: 1.5, ace: 2 }[this.opts.difficulty] || 1, pts = Math.round(u.def.score * mult);
       st.groundKills = (st.groundKills || 0) + 1;
-      if (this.scenario !== 'test') this.addScore(pts);
-      this.hud.popup(`${this.scenario === 'test' ? '' : `+${pts} `}${u.def.name.toUpperCase()}`, 'rgba(255,140,64,0.95)');
+      const kp = this.scenario === 'test' ? 0 : KP_GROUND[u.kind] || 0;
+      if (this.scenario !== 'test') { this.addScore(pts); this.research.add(kp); }
+      this.hud.popup(`${this.scenario === 'test' ? '' : `+${pts} `}${u.def.name.toUpperCase()}${kp ? ` · +${kp} KP` : ''}`, 'rgba(255,140,64,0.95)');
       this.sounds.play('splash', 0.45);
       const gf = this.world.ground, left = st.site ? gf.primaryLeft(st.site) : 0;
       if (this.scenario === 'strike' && left > 0 && u.def.primary) this.hud.message(`CÉL MEGSEMMISÍTVE – még ${left}`, 'good', 2, 'gk');
@@ -1212,7 +1215,7 @@ class Game {
     st.walking = this.walking;
     st.hitCam = this.hitCam;
     st.modeLine = this.modeLine();
-    st.credits = this.hangar.data.credits;
+    st.credits = this.hangar.data.credits; st.kp = this.research.kp;
     st.meatball = this.meatball();
     st.bt = this.hangar.modOn('bullettime') ? this.bt : null;
     st.raceTarget = this.race && this.race.target ? this.race.target.c : null;
@@ -1506,11 +1509,12 @@ class Game {
     } else if (d.killer === p) {
       st.kills++;
       d = { ...d, weapon: WEAPON_CLASS[d.weapon] || d.weapon };          // IRIS-T, R-73... count as AIM-9M etc.
-      if (this.tutorial || this.opts.benchmark) return;
+      if (this.tutorial || this.opts.benchmark || this.scenario === 'test') return;
       st.streak++;
       const pts = killPoints(d.weapon, this.opts.difficulty, st.streak);
       this.addScore(pts);
-      this.hud.popup(`+${pts} ${weaponLabel(d.weapon)}${st.streak > 1 ? ` ×${st.streak}` : ''}`);
+      this.research.add(KP_KILL);                                  // research points: ~10 kills buy a new jet
+      this.hud.popup(`+${pts} ${weaponLabel(d.weapon)}${st.streak > 1 ? ` ×${st.streak}` : ''} · +${KP_KILL} KP`);
       // the big splash in the middle: kills within 10 s of each other count up (double, triple, unstoppable)
       const now = performance.now() / 1000;
       this.multi = now - (this.lastKillT ?? -99) < 10 ? (this.multi || 0) + 1 : 1;
@@ -1968,6 +1972,7 @@ async function boot() {
   };
   addEventListener('pointerdown', () => { if (music.ctx && music.ctx.state !== 'running') music.ctx.resume(); syncMusic(); }, { once: true });
   const hangar = window.dogfightHangar = new Hangar();
+  const research = window.dogfightResearch = new Research(hangar.data.earned);
   try { Object.assign(settings, JSON.parse(localStorage.getItem('dogfight-settings') || '{}')); } catch (e) { /* private mode */ }
   const applySettings = () => {
     for (const el of document.querySelectorAll('[data-key]')) {
@@ -2073,10 +2078,12 @@ async function boot() {
   // (specs.js buildLoadout), the row of chips shows where each one hangs.
   const arms = { 'AIM-9M': 0, 'AIM-120A': 0 };
   // hangar (shop): credits and paint
-  const hangarUI = new HangarUI(hangar, career, () => refreshShop());
+  const hangarUI = new HangarUI(hangar, career, () => refreshShop(), research,
+    (k) => { setPick('plane', k); const el = $('p-' + k); if (el) el.dispatchEvent(new Event('change')); });
   const refreshShop = () => {
-    $('menu-credits').textContent = `${hangar.data.credits.toLocaleString('hu-HU')} kredit · festés: ${hangar.skin.name}`;
+    $('menu-credits').textContent = `${hangar.data.credits.toLocaleString('hu-HU')} kredit · ${research.kp.toLocaleString('hu-HU')} KP · festés: ${hangar.skin.name}`;
   };
+  research.onChange(() => refreshShop());
   $('open-hangar').addEventListener('click', () => hangarUI.open());
   hangar.onChange(refreshShop);
   refreshShop();
@@ -2084,6 +2091,17 @@ async function boot() {
   const defaults = (spec) => {
     const l = Object.values(spec.loadouts.default);
     arms['AIM-9M'] = l.filter((k) => k === 'AIM-9M').length; arms['AIM-120A'] = l.filter((k) => k === 'AIM-120A').length;
+  };
+  // research.js: which jets are yours (the chips get a lock, the hint says how to get the jet)
+  const lockHint = (k) => {
+    const st = research.status(k);
+    if (st === 'own') return '';
+    if (st === 'free') return `🎁 ingyenes választás: az első felszállással a tiéd lesz (még ${research.free} ingyenes gép) · `;
+    const enough = research.kp >= jetPrice(k);
+    return `🔒 zárolt: ${jetPrice(k)} KP (${enough ? 'van elég KP-d!' : `neked ${research.kp}`}) – Hangár → Fejlesztési fa · tesztrepülésben kipróbálható · `;
+  };
+  const lockMarks = () => {
+    for (const el of document.querySelectorAll('#plane-pick label')) el.classList.toggle('locked', research.status(el.htmlFor.slice(2)) === 'locked');
   };
   const showLoadout = () => {
     const spec = plane(), lim = loadoutLimits(spec);
@@ -2107,13 +2125,14 @@ async function boot() {
     const mass = Object.values(layout).reduce((m, k) => m + (k === 'AIM-9M' ? 86 : 152), 0);
     $('loadout-hint').textContent = `${arms['AIM-9M'] + arms['AIM-120A']} rakéta · ${mass} kg`;
     $('brand').textContent = spec.callsign;
-    $('plane-hint').textContent = {
+    $('plane-hint').textContent = lockHint(spec.id) + ({
       fa18: '2 × F414 · 196 kN · nagy állásszög, lassabb energia',
       f22: '2 × F119 · 312 kN · a legjobb légi harcos: 10 G, villámgyors lock, a rakéták nehezen követik',
       f15: '2 × F110 · 263 kN · 9 G, nagy tolóerő, akár 12 rakéta, APG-82',
       f15a: '2 × F100-229 · 258 kN · TVC (Tab), kacsaszárny, Cobra',
       f16: '1 × F110 · 132 kN · 9 G, jobb tolóerő/tömeg',
-    }[spec.id] || `${spec.name} · ${spec.engines} hajtómű, ${Math.round(spec.thrustAb / 1000)} kN · ${spec.gMax} G${spec.trainer ? ' · gyakorlógép, fegyver nélkül' : ''}`;
+    }[spec.id] || `${spec.name} · ${spec.engines} hajtómű, ${Math.round(spec.thrustAb / 1000)} kN · ${spec.gMax} G${spec.trainer ? ' · gyakorlógép, fegyver nélkül' : ''}`);
+    lockMarks();
   };
   const restoreArms = (spec) => { const a = menuSaved.arms && menuSaved.arms[spec.id]; if (a) Object.assign(arms, a); else defaults(spec); };
   for (const el of document.querySelectorAll('input[name=plane]')) el.addEventListener('change', () => { restoreArms(plane()); showLoadout(); saveMenu(); });
@@ -2122,6 +2141,7 @@ async function boot() {
   }
   $('ld-default').addEventListener('click', () => { defaults(plane()); showLoadout(); saveMenu(); });
   restoreArms(plane()); showLoadout();
+  research.onChange(() => { showLoadout(); if (!$('quick').hidden) qPlanes(); });
   // The main menu starts a match, and the game can come back to it any time (Esc -> Főmenü), during a match
   // or after it: from there the match continues (Folytatás) or a new one starts on the same scene.
   let fromPeer = false;
@@ -2145,6 +2165,27 @@ async function boot() {
       : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, loadout, tutorial, scenario, wingman,
         assist: !tutorial && $('assist').checked, belt: pick('belt'), testArm: pick('tarm'), testDamage: pick('tdmg') };
     if (over && !benchmark && !tutorial) Object.assign(opts, over);
+    // research.js: you fly your own jets (test flight: any jet).  A jet that is not yours yet is one of the two
+    // free picks while you have one; a match the room starts takes your first own jet instead of a locked one.
+    let jetNote = null;
+    if (!tutorial && !benchmark && opts.scenario !== 'test' && !research.owns(opts.aircraft)) {
+      const name = ALL[opts.aircraft].short;
+      if (research.pickFree(opts.aircraft)) jetNote = `${name}: a tiéd! (ingyenes választás${research.free ? `, még ${research.free} maradt` : ''})`;
+      else if (fromPeer) {
+        const k = research.ownedList()[0] || 'f16';
+        setPick('plane', k); restoreArms(ALL[k]); showLoadout();
+        opts.aircraft = k; opts.loadout = buildLoadout(ALL[k], arms['AIM-9M'], arms['AIM-120A']).layout;
+        jetNote = `${name} még zárolt – a saját ${ALL[k].short} gépeddel repülsz`;
+      } else {
+        const p = jetPrice(opts.aircraft);
+        quickNote = research.kp >= p ? `🔒 A(z) ${name} még zárolt, de van elég KP-d (${research.kp}): fejleszd ki a Hangárban (Fejlesztési fa).`
+          : `🔒 A(z) ${name} még zárolt: ${p} KP kell (neked ${research.kp}, kb. ${Math.ceil((p - research.kp) / KP_KILL)} lelövés hiányzik). Válassz saját gépet, vagy próbáld ki tesztrepülésben.`;
+        $('menuerr').textContent = quickNote;
+        showLobbyMenu(); qPlanes();
+        return;
+      }
+    }
+    $('menuerr').textContent = ''; quickNote = '';
     // the canyon run needs a canyon: the Grand Canyon, unless a world place is chosen
     if (opts.scenario === 'canyon' && placeKey(place) === 'island') { place = PLACES.find((q) => q.id === 'grandcanyon') || place; showPlace(); }
     saveMenu();
@@ -2164,6 +2205,7 @@ async function boot() {
       if (!game) return;
     }
     applySettings();
+    if (jetNote) setTimeout(() => window.game && window.game.hud.message(jetNote, 'info', 4, 'jet'), 600);
     if (fresh && placeKey(place) !== 'island') { goPlace(game, opts); return; }
     game.resume();
   };
@@ -2390,12 +2432,13 @@ async function boot() {
   };
   // ---- the quick start screen (friends mode): two big buttons over the air base, four keys, the jet; the full
   // menu is one click away (and can be the first screen again: "legközelebb rögtön a teljes menü")
-  let homeQuick = !menuSaved.full;
+  let homeQuick = !menuSaved.full, quickNote = '';
   const QUICK_PLANES = ['f16', 'f22', 'f35', 'su57', 'mig29', 'gripen', 'rafale', 'typhoon'];
   const qPlanes = () => {
     const cur = pick('plane'), list = QUICK_PLANES.filter((k) => ALL[k]);
     if (!list.includes(cur)) list.push(cur);
-    $('q-planes').innerHTML = list.map((k) => `<button type="button" data-k="${k}" class="${k === cur ? 'on' : ''}">${ALL[k].short}</button>`).join('');
+    $('q-planes').innerHTML = list.map((k) => `<button type="button" data-k="${k}" class="${k === cur ? 'on' : ''}${research.status(k) === 'locked' ? ' locked' : ''}">${ALL[k].short}</button>`).join('')
+      + `<span class="hint qfree">${quickNote || (research.free > 0 ? `az első ${research.free === 2 ? 'két' : 'egy'} gép, amivel felszállsz, ingyen a tiéd` : `${research.kp} KP · 1 lelövés = ${KP_KILL} KP, új gép ${jetPrice('f16')} KP`)}</span>`;
   };
   $('q-planes').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-k]');

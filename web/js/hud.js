@@ -180,7 +180,7 @@ export class HUD {
     const u = this.u, fs = 12 * u + 3;
     if (game.score !== undefined && !this.tutorial) {
       const streak = game.streak > 1 ? `   SOROZAT ${game.streak}` : '';
-      this.text(`PONT ${game.score}${streak}   KREDIT ${game.credits}`, 20 * u, 82 * u, AMBER, fs);
+      this.text(`PONT ${game.score}${streak}   KREDIT ${game.credits}   KP ${game.kp ?? 0}`, 20 * u, 82 * u, AMBER, fs);
     }
     if (game.bt) {                                         // bullet time (hangar mod): charge bar
       const x = 20 * u, y = 122 * u, w = 120 * u, b = game.bt, on = b.active > 0;

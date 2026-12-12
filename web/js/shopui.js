@@ -1,13 +1,16 @@
-// The hangar screen: jets, paint, engine-room upgrades, mods, intel on the enemy types and the save file.
-import { SKINS, PILOT_SKINS, UPGRADES, MODS, PLANES, exportSave, importSave } from './hangar.js';
+// The hangar screen: the tech tree (jets and their modifications, research.js), paint, pilot outfits, mods,
+// intel on the enemy types and the save file.
+import { SKINS, PILOT_SKINS, MODS, exportSave, importSave } from './hangar.js';
+import { JET_MODS, KP_KILL, KP_GROUND, jetPrice } from './research.js';
 import { RARITY } from './skins.js';
 import { swatch, pilotSvg } from './skinart.js';
 import { AIRCRAFT, BANDITS, TRAINERS, PLANE_GROUPS } from './specs.js';
 
 const $ = (id) => document.getElementById(id);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const ALL_SPECS = { ...AIRCRAFT, ...TRAINERS };
 const ALL_NAMES = { f16: 'F-16C', fa18: 'F/A-18E', f15: 'F-15EX', f22: 'F-22A', f35: 'F-35A', su35: 'Szu-35', mig29: 'MiG-29', t38: 'T-38', t45: 'T-45' };
-const TABS = [['planes', 'Gépek'], ['skins', 'Festések'], ['pilots', 'Pilóta'], ['upgrades', 'Fejlesztések'], ['mods', 'Módok'], ['intel', 'Hírszerzés'], ['save', 'Mentés']];
+const TABS = [['tree', 'Fejlesztési fa'], ['skins', 'Festések'], ['pilots', 'Pilóta'], ['mods', 'Módok'], ['intel', 'Hírszerzés'], ['save', 'Mentés']];
 
 // what to know about each enemy type, worked out from its numbers (the "reverse engineering" of the intel cards)
 const TIPS = {
@@ -28,17 +31,19 @@ const TIPS = {
 };
 
 export class HangarUI {
-  constructor(hangar, career, onChange) {
-    this.h = hangar; this.career = career; this.onChange = onChange; this.tab = 'planes'; this.flt = { skins: 'all', pilots: 'all' }; this.own = { skins: false, pilots: false };
+  // research: research.js (KP, own jets, modifications); onPick(k): a jet was taken, the menu selects it
+  constructor(hangar, career, onChange, research, onPick) {
+    this.h = hangar; this.career = career; this.onChange = onChange; this.r = research; this.onPick = onPick; this.tab = 'tree'; this.flt = { skins: 'all', pilots: 'all' }; this.own = { skins: false, pilots: false };
     $('hangar-close').addEventListener('click', () => this.close());
     $('hangar').addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); });
     hangar.onChange(() => this.render());
+    research.onChange(() => { if (!$('hangar').hidden) this.render(); });
   }
   open(tab) { if (tab) this.tab = tab; $('menu').hidden = true; $('hangar').hidden = false; this.render(); $('hangar-close').focus(); }
   close() { $('hangar').hidden = true; $('menu').hidden = false; if (this.onChange) this.onChange(); }
   render() {
     const d = this.h.data;
-    $('hangar-credits').textContent = `${d.credits.toLocaleString('hu-HU')} kredit`;
+    $('hangar-credits').textContent = `${d.credits.toLocaleString('hu-HU')} kredit · ${this.r.kp.toLocaleString('hu-HU')} KP`;
     $('hangar-tabs').innerHTML = TABS.map(([id, name]) => `<button type="button" class="tab${id === this.tab ? ' on' : ''}" data-tab="${id}">${name}</button>`).join('');
     for (const b of $('hangar-tabs').querySelectorAll('button')) b.onclick = () => { this.tab = b.dataset.tab; this.render(); };
     const body = $('hangar-body');
@@ -62,20 +67,57 @@ export class HangarUI {
     else if (kind === 'equip-pilot') h.equipPilot(id === '-' ? null : id);
     else if (kind === 'flt') { const [t, v] = id.split(':'); this.flt[t] = v; }
     else if (kind === 'own') { this.own[id] = !this.own[id]; }
-    else if (kind === 'buy-up') { if (!h.buyUpgrade(id)) fail(); }
     else if (kind === 'buy-mod') { if (!h.buyMod(id)) fail(); }
     else if (kind === 'toggle-mod') h.toggleMod(id);
-    else if (kind === 'buy-plane') { if (!h.buyPlane(id)) fail(); }
+    else if (kind === 'free-jet' || kind === 'buy-jet' || kind === 'buy-jmod' || kind === 'fly-jet') this.research(kind, id);
     else if (kind === 'export') exportSave();
     this.render();
   }
-  price(n, owned) { return owned ? '<span class="owned">megvan</span>' : `<span class="price">${n.toLocaleString('hu-HU')} kr</span>`; }
-  planes() {
-    const all = { ...AIRCRAFT, ...TRAINERS };
-    return '<p class="hint">Minden gép ingyenes – a főmenüben, a „Saját gép” sorban választod ki. Itt az adataik.</p><div class="grid">' +
-      PLANE_GROUPS.map(([g, keys]) => keys.map((k) => { const s = all[k];
-        return `<div class="item"><b>${s.name}</b><span>${g} · ${s.engines} hajtómű, ${Math.round(s.thrustAb / 1000)} kN · ${s.gMax} G · ${Math.round(s.emptyMass).toLocaleString('hu-HU')} kg</span>${this.price(0, true)}</div>`; }).join('')).join('') + '</div>';
+  // the tech tree's buttons
+  research(kind, id) {
+    const r = this.r, msg = (t) => { $('hangar-msg').textContent = t; };
+    const [k, m] = id.split(':'), name = ALL_SPECS[k] ? ALL_SPECS[k].short : k;
+    const short = (p) => msg(`Nincs elég KP: még ${p - r.kp} kell (kb. ${Math.ceil((p - r.kp) / KP_KILL)} lelövés).`);
+    if (kind === 'free-jet') { if (r.pickFree(k)) { msg(`${name}: a tiéd! ${r.free ? `Még ${r.free} gépet választhatsz ingyen.` : 'Elhasználtad az ingyenes választásokat – a többi gépet KP-ért fejlesztheted ki.'}`); if (this.onPick) this.onPick(k); } }
+    else if (kind === 'buy-jet') { if (r.buy(k)) { msg(`${name} kifejlesztve – a tiéd!`); if (this.onPick) this.onPick(k); } else short(jetPrice(k)); }
+    else if (kind === 'buy-jmod') { const mod = JET_MODS.find((x) => x.id === m); if (r.buyMod(k, m)) msg(`${name}: ${mod.name} beépítve.`); else if (mod) short(mod.price); }
+    else if (kind === 'fly-jet') { if (this.onPick) this.onPick(k); msg(`${name} kiválasztva – a menüben indíthatsz.`); }
   }
+  // one jet card of the tree: what it is, then what you can do with it
+  jetCard(k, cur) {
+    const r = this.r, s = ALL_SPECS[k], st = r.status(k), kn = (n) => `${Math.round(n / 1000)} kN`;
+    const facts = `${s.engines} hajtómű, ${kn(s.thrustAb)} · ${s.gMax} G · ${Math.round(s.emptyMass).toLocaleString('hu-HU')} kg`;
+    let body;
+    if (s.trainer) body = '<em>gyakorlógép – mindenkinek nyitva</em>';
+    else if (st === 'free') body = `<button type="button" class="small primary" data-act="free-jet" data-id="${k}">🎁 Ezt választom (ingyen)</button>`;
+    else if (st === 'locked') {
+      const p = jetPrice(k), f = Math.min(1, r.kp / p);
+      body = `<span class="kpbar"><i style="width:${Math.round(f * 100)}%"></i></span><span class="price">${p.toLocaleString('hu-HU')} KP</span>`
+        + `<button type="button" class="small${f >= 1 ? ' primary' : ''}" data-act="buy-jet" data-id="${k}">Kifejlesztem</button>`;
+    } else {
+      // the modifications: one step each, with what it means on this very jet
+      const eff = { engine: `${kn(s.thrustAb)} → ${kn(s.thrustAb * 1.04)}`, radar: s.radar ? `${Math.round(s.radar.searchRange / 1000)} → ${Math.round(s.radar.searchRange * 1.12 / 1000)} km` : '',
+        ew: `${s.cm.flares} → ${Math.round(s.cm.flares * 1.5)} flare`, gsuit: `${(s.gLocG ?? 8.2).toFixed(1)} → ${((s.gLocG ?? 8.2) + 0.5).toFixed(1)} G` };
+      body = '<span class="owned">✓ a tiéd</span><div class="jmods">' + JET_MODS.map((m) => {
+        const has = r.hasMod(k, m.id);
+        return `<div class="jmod${has ? ' on' : ''}"><div><b>${m.name}</b><span>${m.desc}${eff[m.id] ? ` · <i>${eff[m.id]}</i>` : ''}</span></div>`
+          + (has ? '<em>beépítve</em>' : `<div class="jc"><span class="price">${m.price} KP</span><button type="button" class="small" data-act="buy-jmod" data-id="${k}:${m.id}">Beépítem</button></div>`) + '</div>';
+      }).join('') + '</div>'
+        + (k === cur ? '<em>ezzel repülsz</em>' : `<button type="button" class="small" data-act="fly-jet" data-id="${k}">Ezzel repülök</button>`);
+    }
+    return `<div class="item${st === 'locked' ? ' locked' : ''}${k === cur ? ' sel' : ''}"><b>${s.name}</b><span>${facts}</span>${body}</div>`;
+  }
+  tree() {
+    const r = this.r, cur = (document.querySelector('input[name=plane]:checked') || {}).value;
+    const ground = Object.entries(KP_GROUND).map(([, v]) => v), refund = this.h.data.upRefund;
+    return `<p class="tree-head"><b>${r.kp.toLocaleString('hu-HU')} KP</b> · ${r.free ? `<b>${r.free}</b> gépet választhatsz ingyen` : 'az ingyenes gépeidet már kiválasztottad'}</p>`
+      + `<p class="hint">Kutatópont (KP): 1 lelövés = ${KP_KILL} KP, földi cél ${Math.min(...ground)}–${Math.max(...ground)} KP. Egy új gép ${jetPrice('f16')} KP (kb. 10 lelövés). `
+      + 'A fejlesztések kicsik és valósághűek, mint a valódi gépeken: mindegyiket egyszer lehet beépíteni. Tesztrepülésben bármelyik gépet kipróbálhatod.</p>'
+      + (r.veteranKp ? `<p class="hint">Az eddigi repüléseidért ${r.veteranKp.toLocaleString('hu-HU')} KP kezdőtőkét kaptál.</p>` : '')
+      + (refund ? `<p class="hint">A régi, túl erős fejlesztéseidért (+15% tolóerő, +60 életerő…) visszakaptad a ${refund.toLocaleString('hu-HU')} kreditet.</p>` : '')
+      + PLANE_GROUPS.map(([g, keys]) => `<h3 class="tree-g">${g}</h3><div class="grid">${keys.map((k) => this.jetCard(k, cur)).join('')}</div>`).join('');
+  }
+  price(n, owned) { return owned ? '<span class="owned">megvan</span>' : `<span class="price">${n.toLocaleString('hu-HU')} kr</span>`; }
   // the filter row of the skins and pilot outfits: by rarity, and "only what I own"
   filters(tab, list, owned) {
     const total = list.length, have = list.filter((x) => owned[x.id]).length;
@@ -104,14 +146,6 @@ export class HangarUI {
         : `<button type="button" class="small primary" data-act="buy-pilot" data-id="${s.id}">Megveszem</button>`;
       return `<div class="item big${on ? ' sel' : ''}" style="display:grid;grid-template-columns:120px 1fr;gap:6px 12px"><img alt="" src="${pilotSvg(s)}" style="width:120px;height:140px;border-radius:8px;grid-row:span 4"><div><b>${s.name}</b> <span class="rar rar-${s.rarity}">${RARITY[s.rarity]}</span></div><span>${s.desc}</span><span style="display:flex;align-items:center;gap:8px"><i style="width:18px;height:18px;border-radius:50%;background:${hex(s.visor)};border:1px solid #fff6;display:inline-block"></i>${glass(s)}</span><div>${this.price(s.price, own)} ${btn}</div></div>`;
     }).join('') + '</div>';
-  }
-  upgrades() {
-    return '<div class="grid">' + UPGRADES.map((u) => {
-      const lv = this.h.level(u.id), max = lv >= u.prices.length;
-      const pips = u.prices.map((_, i) => `<i class="pip${i < lv ? ' on' : ''}"></i>`).join('');
-      return `<div class="item"><b>${u.name}</b><span>${u.desc}</span><span class="pips">${pips}</span>` +
-        (max ? '<em>maximum szint</em>' : `${this.price(u.prices[lv], false)}<button type="button" class="small primary" data-act="buy-up" data-id="${u.id}">${lv + 1}. szint</button>`) + '</div>';
-    }).join('') + '</div><p class="hint">A fejlesztések a te gépedre hatnak, minden módban (az oktatás és a teljesítményteszt kivétel).</p>';
   }
   mods() {
     return '<div class="grid">' + MODS.map((m) => {
