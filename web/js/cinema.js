@@ -17,13 +17,13 @@ const RED = ['su35', 'su57', 'mig29', 'mig31', 'j20'];
 
 // flies along a straight line (origin o, horizontal unit direction d) at an altitude and a speed
 class LinePilot {
-  constructor(ac, o, d, alt, speed) { this.ac = ac; this.o = o; this.d = d; this.alt = alt; this.speed = speed; this.fire = false; ac.pilot = this; }
+  constructor(ac, o, d, alt, speed, g = 0.4) { this.ac = ac; this.o = o; this.d = d; this.alt = alt; this.speed = speed; this.g = g; this.fire = false; ac.pilot = this; }
   think() {}
   fly() {
     const ac = this.ac, fm = ac.fm, c = ac.controls, p = ac.pos;
     const along = (p.x - this.o.x) * this.d.x + (p.y - this.o.y) * this.d.y;
     const to = V(this.o.x + this.d.x * (along + 700), this.o.y + this.d.y * (along + 700), this.alt);
-    steerTowards(fm, norm(sub(to, p)), c, 0.4, 1);
+    steerTowards(fm, norm(sub(to, p)), c, this.g, 1);
     c.throttle = clamp(0.8 + (this.speed - fm.speed) * 0.03, 0.35, ac.spec.noAB ? 1 : MAX_AB);
     ac.trigger = this.fire;
   }
@@ -80,7 +80,8 @@ export class Cinema {
   next() {
     this.clear();
     if (!this.order.length) {
-      this.order = ['takeoff', 'missile', 'guns', 'pass', 'orbit'];
+      this.order = ['takeoff', 'missile', 'guns', 'pass', 'flares', 'orbit'];
+      if (this.g.carrier && this.g.carrier.active !== false) this.order.push('catapult');
       for (let i = this.order.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.order[i], this.order[j]] = [this.order[j], this.order[i]]; }
       if (this.first === undefined) { this.first = true; this.order.splice(this.order.indexOf('orbit'), 1); this.order.unshift('orbit'); }
       else if (this.order[0] === 'orbit') this.order.push(this.order.shift());
@@ -102,10 +103,10 @@ export class Cinema {
       len: 18,
       step() {},
       camera: (t) => {
-        if (t < 10.5 || !a.alive) return { eye, at: add(a.pos, V(0, 0, 0.8)), fov: clamp(2 * Math.atan(40 / len(sub(a.pos, eye))) / DEG, 9, 50) };
+        if (t < 10.5 || !a.alive) return { jet: a, eye, at: add(a.pos, V(0, 0, 0.8)), fov: clamp(2 * Math.atan(40 / len(sub(a.pos, eye))) / DEG, 9, 50) };
         // then behind it, low, as it climbs away
         const back = norm(V(a.vel.x, a.vel.y, 0));
-        return { eye: add(a.pos, add(mul(back, -42), V(side * 9, 0, 5))), at: add(a.pos, mul(norm(a.vel), 60)), fov: 50 };
+        return { jet: a, eye: add(a.pos, add(mul(back, -42), V(side * 9, 0, 5))), at: add(a.pos, mul(norm(a.vel), 60)), fov: 50 };
       },
     };
   }
@@ -138,8 +139,8 @@ export class Cinema {
       camera: (t) => {
         const ref = W.alive ? W : A, fwd = norm(ref.vel);
         // behind the shooter, the jet a little below the middle and the target far ahead; then behind the wingman
-        if (t < 3.2) { const f2 = norm(A.vel); return { eye: add(A.pos, add(mul(f2, -32), add(mul(side, -5), V(0, 0, 5)))), at: add(A.pos, mul(f2, 90)), fov: 46 }; }
-        return { eye: add(ref.pos, add(mul(fwd, -28), add(mul(side, 4), V(0, 0, 4)))), at: add(ref.pos, mul(fwd, 80)), fov: 52 };
+        if (t < 3.2) { const f2 = norm(A.vel); return { jet: A, eye: add(A.pos, add(mul(f2, -32), add(mul(side, -5), V(0, 0, 5)))), at: add(A.pos, mul(f2, 90)), fov: 46 }; }
+        return { jet: ref, eye: add(ref.pos, add(mul(fwd, -28), add(mul(side, 4), V(0, 0, 4)))), at: add(ref.pos, mul(fwd, 80)), fov: 52 };
       },
     };
   }
@@ -163,9 +164,75 @@ export class Cinema {
       },
       camera: (t) => {
         // beside the victim, a little ahead and above; after the break-up the camera stays where it was
-        if (T.alive && t < 5.2) return { eye: add(T.pos, add(mul(side, 34), add(mul(d, 26), V(0, 0, 6)))), at: add(T.pos, mul(d, -40)), fov: 50 };
+        if (T.alive && t < 5.2) return { jet: T, eye: add(T.pos, add(mul(side, 34), add(mul(d, 26), V(0, 0, 6)))), at: add(T.pos, mul(d, -40)), fov: 50 };
         if (!fixed) fixed = add(T.pos, add(mul(side, 34), add(mul(d, 26), V(0, 0, 6))));
-        return { eye: fixed, at: add(T.pos, V(0, 0, 30)), fov: 50 };
+        return { jet: A, eye: fixed, at: add(T.pos, V(0, 0, 30)), fov: 50 };
+      },
+    };
+  }
+
+  // a missile from behind: the jet breaks hard and pumps out flares, the missile goes for a flare and misses
+  flares() {
+    const f = this.field, r = this.r, h = r() * 360, d = hdgVec(h), e = f.elevation, side = V(d.y, -d.x, 0);
+    const alt = e + 650 + r() * 250, o = add(V(f.x, f.y, 0), mul(hdgVec(h - 90), 3000));
+    const B = this.spawn(AIRCRAFT[this.mine] ? this.mine : pick(BLUE, r), 'blue', V(o.x, o.y, alt), h, 260);
+    const R = this.spawn(pick(RED, r), 'red', add(V(o.x, o.y, alt + 30), mul(d, -1500)), h, 290);
+    const bp = new LinePilot(B, V(o.x, o.y, 0), d, alt, 260);
+    new LinePilot(R, V(o.x, o.y, 0), d, alt + 30, 290);
+    const g = this.g, turn = r() < 0.5 ? 1 : -1;
+    let m = null;
+    return {
+      len: 13,
+      step: (t) => {
+        if (!m && t > 0.6) {
+          const st = R.stations.find((s) => s.loaded && !s.spec.ag && s.spec.guidance === 'IR');
+          if (st) m = R.release(st, B, null, g.world, 0);
+        }
+        if (t > 1.7 && bp.d === d) {                       // the break: a hard turn across the missile's path, flares
+          const nd = hdgVec(h + turn * 60);
+          bp.o = V(B.pos.x, B.pos.y, 0); bp.d = nd; bp.g = 1; bp.speed = 300;
+        }
+        B.cmHold = t > 1.7 && t < 5;
+        // the flare wins (the film must not lose its hero)
+        if (m && m.alive && m.seeker && m.seeker.target === B && g.world.flares.length && m.pos.distanceTo(B.pos) < 700) m.seeker.target = g.world.flares[g.world.flares.length - 1];
+        if (B.hp < B.spec.hp) B.hp = B.spec.hp;
+      },
+      camera: (t) => {
+        // ahead of the jet, over its shoulder, looking back at it and at the smoke trail coming up behind
+        const fwd = norm(B.vel), sd = norm(V(fwd.y, -fwd.x, 0));
+        return { jet: B, eye: add(B.pos, add(mul(fwd, 38), add(mul(sd, -turn * 14), V(0, 0, 5)))), at: add(B.pos, mul(fwd, -70)), fov: 56 };
+      },
+    };
+  }
+
+  // the carrier: the jet on the bow catapult, burner lit, the shuttle throws it off the deck, the climb over the sea
+  catapult() {
+    const cv = this.g.carrier, [x, y, hdg] = cv.catapult(0), key = AIRCRAFT[this.mine] ? this.mine : pick(BLUE, this.r);
+    const a = this.spawn(key, 'blue', V(x, y, 30), hdg, 0);
+    a.fm.placeOnGround(x, y, this.g.terrain.height(x, y), hdg);
+    a.fm.engine = MAX_AB;
+    const d = hdgVec(hdg), vRot = (a.spec.rotateIas || 60) + 6;
+    let shot = false;
+    a.pilot = { think() {}, fly() {
+      const fm = a.fm, c = a.controls;
+      c.throttle = MAX_AB; c.roll = 0; c.yaw = 0; c.brakes = !shot; fm.parkBrake = !shot;
+      if (fm.onGround) c.pitch = fm.ias > vRot ? 0.5 : 0;
+      else { steerTowards(fm, norm(add(d, V(0, 0, 0.22))), c, 0.5, 1); if (fm.gearDown && a.pos.z > 60) a.toggleGear(); }
+    } };
+    const eye = cv.world(26, 150, 19.5 + 3.2), back = cv.world(-30, -60, 19.5 + 14);
+    return {
+      len: 13,
+      step: (t) => {
+        const fm = a.fm;
+        if (!shot) fm.vel.set(0, 0, 0);                    // held by the hold-back bar until the shuttle fires
+        if (!shot && t > 2.4) { shot = true; fm.catapultAcc = 30; }
+        if (fm.catapultAcc && (!fm.onGround || a.speed > 88)) fm.catapultAcc = 0;
+      },
+      camera: (t) => {
+        if (t < 2.4) return { jet: a, eye: back, at: add(a.pos, V(0, 0, 1)), fov: 30 };
+        if (t < 6.5) return { jet: a, eye, at: add(a.pos, V(0, 0, 1)), fov: clamp(2 * Math.atan(30 / len(sub(a.pos, eye))) / DEG, 12, 60) };
+        const bk = norm(V(a.vel.x, a.vel.y, 0), d);
+        return { jet: a, eye: add(a.pos, add(mul(bk, -45), V(8, 0, 4))), at: add(a.pos, mul(bk, 60)), fov: 50 };
       },
     };
   }
@@ -187,7 +254,7 @@ export class Cinema {
       len: 13,
       step: (t) => { for (const a of jets) a.controls.throttle = t > 3 ? MAX_AB : a.controls.throttle; },
       // a long lens while they are far, opening up as they roar past
-      camera: () => ({ eye, at: add(jets[0].pos, V(0, 0, -4)), fov: clamp(2 * Math.atan(55 / len(sub(jets[0].pos, eye))) / DEG, 8, 60) }),
+      camera: () => ({ jet: jets[0], eye, at: add(jets[0].pos, V(0, 0, -4)), fov: clamp(2 * Math.atan(55 / len(sub(jets[0].pos, eye))) / DEG, 8, 60) }),
     };
   }
 }

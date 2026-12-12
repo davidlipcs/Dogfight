@@ -85,6 +85,13 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
    szűrt hanggal.
 5. Teszt, dokumentáció, offline fájl, mentés, élesítés, jelentés.
 
+## 6. szakasz – Menü-film 2.0, történet, telefon, barátok (2026-12-12, a felhasználó mind a négyet választotta)
+
+1. **Menü-film 2.0:** hang a jelenetekhez, flare-es kitérés, katapultos indítás az anyahajóról.
+2. **Történet-küldetések:** egymásra épülő küldetések eligazítással, átvezető jelenettel, 1–3 csillaggal.
+3. **Telefon:** állítható érintéses irányítás, giroszkópos kormányzás, rezgés, automatikus felbontás, energiatakarékos mód.
+4. **Barátos extrák:** eredménytábla a szobában, dobogó a meccs végén, visszajátszás mentése fájlba és megnyitása.
+
 ## Napló
 
 | Szakasz | Állapot | Megjegyzés |
@@ -94,3 +101,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 3. Új játékmenet | kész | lőszerövek; bomba, rakéta, CCIP, földi célok visszalövő légvédelemmel, Csapásmérés küldetés; Tesztrepülés; Szimulátor mód; észlelés (szem, radar, kísérő; domb és felhő takar) |
 | 4. Fejlődés és világ | kész | fejlesztési fa (2 ingyenes gép, KP: kb. 10 lelövés = 1 gép, 4 kicsi valósághű fejlesztés); időjárás (eső, vihar villámmal a felhőkben, köd; látótáv és észlelés); festésszerkesztő (szín, minta, felület, orrszám, betűk, embléma, élő 3D előnézet, online is) |
 | 5. Feladatok, pilóta, párosítás, hangok | kész | napi feladatok és meccs közbeni kihívások jutalom-festésekkel; pilóta kiképzés (G, szem, újratöltés); harcérték szerinti ellenfelek; gépenkénti hajtómű-hang, kabin-szűrő, figyelmeztetések, rádió; kabintető-fátyol javítva |
+| 6.1 Menü-film 2.0 | kész | hang a filmhez (távolság, Doppler), flare-es kitérés, katapultos indítás az anyahajóról; az esti jelenet kimaradt (akadás) |

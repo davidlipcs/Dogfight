@@ -734,6 +734,11 @@ Minden módban egyformán (az Arcade-ban is).
 * Új gépet választva újra a bemutató jön. A jelenetek eseményei csak a megjelenítőhöz mennek: nincs pont,
   lelövés-lista, feladat. Ha a menü bezárul (indul a meccs vagy a séta), a jelenet gépei eltűnnek.
 * Széles képernyőn a téma a két kártya közötti résbe kerül (a kamera kissé elfordul).
+* **Menü-film 2.0:** két új jelenet:
+  * **Flare-es kitérés** (13 mp): hátulról rakétát lőnek a gépedre; éles forduló, flare-ek, a rakéta egy flare-t követ és elmegy mellette.
+  * **Katapultos indítás az anyahajóról** (13 mp): utánégető, a fékező rúd tart, a katapult ledobja a gépet a hajó orráról, utána emelkedés a tenger fölött. Ha a térképen nincs tenger, ez a jelenet kimarad.
+* **Hang a filmhez** (`audio.js` `film`, `filmEvent`): a képen látható gép hajtóműve hallatszik a kamera helyéről, távolsággal halkul, Doppler-hatással. Hallatszanak az elhúzó gépek, a rakéták suhogása, az indítás, a találat és a robbanás is. Fele olyan hangos, mint a meccs, és csak a böngésző hangengedélye után szól.
+* Az esti utánégetős jelenet kimaradt: a napszak váltása a menüben az égbolt-tükröződés újraszámolásával jár, ez akadást okozna.
 
 ---
 
@@ -970,6 +975,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 53 | Legyen menőbb a főmenü | **főmenü-bemutató** (6.22): élő 3D gépbemutató a repülőtéren, gép adatlap csíkokkal, pilóta kártya ranggal | – |
 | 54 | Legyenek jelenetek a menü mögött (felszállás, lelövés + füst, katapultálás) | **főmenü-film** (6.23): magától játszott jelenetek valódi szimulációval | – |
 | 55 | A torony üzeneteiből telefonon 1, gépen 3 legyen egyszerre | a rádiónapló telefonon csak a legutolsó, gépen a 3 legutolsó üzenetet mutatja (`radio.js` `render`) | – |
+| 56 | 6.1 Menü-film 2.0 | flare-es kitérés és katapultos indítás jelenet, hang a menü-filmhez (6.23) | – |
 
 ---
 

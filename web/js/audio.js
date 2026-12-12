@@ -1,7 +1,7 @@
 // Procedural WebAudio sounds (port of dogfight/audio.py): engine, afterburner, gun, Sidewinder growl /
 // lock tone, RWR tones, launch, hits and explosions.  Created on the first click (browser autoplay rules).
 import { IR } from './specs.js';
-import { len, sub, dot, norm } from './util.js';
+import { V, len, sub, mul, dot, norm } from './util.js';
 
 const RATE = 22050;
 
@@ -181,6 +181,48 @@ export class Sounds {
     }
     else if (kind === 'kill' && d.killer === player && d.victim !== player) this.play('splash', 0.6);         // (a crash: no blast in the air)
     else if (kind === 'medal') this.play('medal', 0.7);
+  }
+  // the main menu's film (cinema.js): the jet on screen is heard from the camera, quieter with distance, its pitch
+  // shifted as it closes or goes away; other jets pass by, missiles whoosh.  Half as loud as a match.
+  film(jet, world, ear, dt) {
+    if (!this.ctx) return;
+    const pe = this.filmEar || ear, ev = dt > 0 ? mul(sub(ear, pe), 1 / dt) : V();
+    this.filmEar = ear.clone ? ear.clone() : V(ear.x, ear.y, ear.z);
+    if (!jet || !jet.alive) { this.stopAll(); return; }
+    this.setJet(jet.spec);
+    this.cabin.frequency.setTargetAtTime(9000, this.ctx.currentTime, 0.08);
+    const d = len(sub(jet.pos, ear)), k = 0.5 * Math.min(1, 70 / (d + 20)), los = norm(sub(jet.pos, ear), V(0, 1, 0));
+    const dop = Math.max(0.6, Math.min(1.6, 1 + -dot(sub(jet.vel, ev), los) / 340));
+    const e = jet.fm.engine, e1 = Math.min(e, 1), ab = e > 1.0, en = this.engine || ENGINES.f16;
+    this.loop('engine', true, (0.35 + 0.35 * e1) * k, (0.6 + 0.6 * e1) * dop);
+    this.loop('whine', true, (0.05 + 0.12 * e1) * k * (en.prop ? 0.6 : 1), (0.7 + 0.45 * e1) * dop);
+    if (en.prop) this.loop('prop', true, (0.18 + 0.3 * e1) * k, (0.75 + 0.25 * e1) * dop); else this.loop('prop', false);
+    this.loop('afterburner', ab, 0.55 * k, dop);
+    this.loop('crackle', ab && en.crackle > 0, 0.3 * en.crackle * k);
+    this.loop('gun', jet.gun.firing, 0.8 * k);
+    let best = null, bd = 700;
+    for (const a of world.aircraft) { if (a === jet || !a.alive || a.isPlayer) continue; const dd = len(sub(a.pos, ear)); if (dd < bd) { bd = dd; best = a; } }
+    if (best) {
+      const l2 = norm(sub(best.pos, ear)), closing = -dot(sub(best.vel, ev), l2), kk = 1 - bd / 700;
+      this.loop('flyby', true, 0.4 * kk * kk * (best.trigger ? 1.3 : 1), Math.max(0.55, Math.min(1.7, 1 + closing / 420)));
+      this.loop('gun', jet.gun.firing || (best.gun.firing && bd < 500), 0.8 * Math.max(k, best.gun.firing ? 0.5 * kk : 0));
+    } else this.loop('flyby', false);
+    let md = 500;
+    for (const m of world.missiles) if (m.alive) md = Math.min(md, len(sub(m.pos, ear)));
+    this.loop('whoosh', md < 500, 0.4 * (1 - md / 500) ** 2, 1.4);
+    for (const n of ['growl', 'lock_tone', 'rwr_launch', 'rwr_lock', 'wind']) this.loop(n, false);
+  }
+  // the film's events: launches, hits and blasts heard from the camera
+  filmEvent(kind, d, ear) {
+    if (!this.ctx) return;
+    const at = kind === 'launch' ? d.shooter && d.shooter.pos : kind === 'hit' ? d.target && d.target.pos : null;
+    if (at) {
+      const k = 0.5 * Math.min(1, 120 / (len(sub(at, ear)) + 40));
+      if (kind === 'launch') this.play('launch', 0.9 * k);
+      else if (!d.missile) { const now = performance.now(); if (now - (this.clankT || 0) > 40) { this.clankT = now; this.play('clank', k, 0.9 + 0.2 * Math.random()); } }
+      return;
+    }
+    if (kind === 'explosion' || kind === 'kill') this.handleEvent(kind, kind === 'kill' ? { ...d, killer: null } : d, { pos: ear });
   }
   // inside: the camera is in the cockpit (the engine is muffled, the whine comes through the airframe)
   update(player, paused, world = null, listener = null, inside = false) {

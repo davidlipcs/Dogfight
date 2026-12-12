@@ -1211,7 +1211,7 @@ class Game {
     else if (this.cinema && this.cinema.scene) this.cinema.stop();
     st.cinema = film;
     for (const [kind, d] of this.world.drainEvents()) {
-      if (film) { this.view.handleEvent(kind, d); continue; }
+      if (film) { this.view.handleEvent(kind, d); this.sounds.filmEvent(kind, d, this.cam.position); continue; }
       this.rec.event(kind, d, this.world);
       this.view.handleEvent(kind, d);
       this.hud.handleEvent(kind, d, this.player);
@@ -1261,7 +1261,8 @@ class Game {
     st.raceTarget = this.race && this.race.target ? this.race.target.c : null;
     this.hud.touchLayout = this.touchOn() && !this.inMenu;
     this.hud.update(dt, this.player, this.world, this.view.camera, this.cam, st);
-    this.sounds.update(this.player, st.paused, this.world, this.cam.position, this.cam.cockpit && !this.cam.follow);
+    if (film) this.sounds.film(this.cinema.cam && this.cinema.cam.jet, this.world, this.cam.position, dt);
+    else this.sounds.update(this.player, st.paused, this.world, this.cam.position, this.cam.cockpit && !this.cam.follow);
     this.feedback(dt);
     this.touch.update(this.touchOn() && !st.paused && !this.inMenu, this.player);
     // real frames per second (wall clock; the old counter used the clamped dt and read too high on slow machines)
