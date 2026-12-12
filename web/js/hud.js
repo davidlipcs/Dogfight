@@ -108,7 +108,7 @@ export class HUD {
     if (game.walking) {                                   // on foot: no flight symbols, just the messages
       let my = this.h / 2 - 130 * this.u;
       for (const m of this.messages) { this.text(m.text, this.w / 2, my, m.color, 16 * this.u + 3, 'center'); my += 22 * this.u + 4; }
-      this.circle(this.w / 2, this.h / 2, 2 * this.u, 'rgba(255,255,255,0.7)');
+      if (!game.cinema) this.circle(this.w / 2, this.h / 2, 2 * this.u, 'rgba(255,255,255,0.7)');
       return;
     }
     if (player && player.alive && camCtl.cockpit && camCtl.panelLook) {

@@ -4,7 +4,7 @@
 // Used by the lobby (the entry view: walk along the line-up and pick your jet) and by the sorties of the career
 // (walk to the jet with your kit, and back to the ops building after the landing).
 // All positions are metres from the middle of the air base (the field), x east, y north.
-import { THREE, V, clamp, DEG } from './util.js';
+import { THREE, V, sub, clamp, DEG } from './util.js';
 import { APRON, TAXIWAY_OFFSET, TAXIWAY_WIDTH } from './terrain.js';
 import { AIRCRAFT, TRAINERS, PLANE_GROUPS } from './specs.js';
 
@@ -245,6 +245,17 @@ export class Walker {
   // menu); a new pick glides over to the next jet of the line.  On a wide screen the jet sits right of the middle
   // (the menu covers the left).  Without a jet (focus null): the old slow look round the line-up.
   idle(dt) {
+    // the main menu's film (cinema.js) points the camera while a scene plays
+    const shot = this.g.cinema && this.g.cinema.cam;
+    this.fov = shot ? shot.fov : 0;
+    if (shot) {
+      const e = shot.eye, d = sub(shot.at, e);
+      this.pos.set(e.x, e.y, e.z - EYE); this.bob = 0;
+      // on a wide screen the menu cards cover the left and the right: the subject goes into the gap between them
+      const wide = innerWidth > 980 && innerWidth > innerHeight * 1.2, half = Math.tan(shot.fov * DEG / 2) * innerWidth / innerHeight;
+      this.yaw = Math.atan2(-d.x, d.y) + (wide ? Math.atan(0.17 * half) : 0); this.pitch = Math.atan2(d.z, Math.hypot(d.x, d.y));
+      return;
+    }
     const f = this.base.field, fc = this.focus;
     if (!fc) {
       this.orbit += dt * 0.07;

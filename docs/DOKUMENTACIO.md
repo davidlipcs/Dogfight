@@ -721,6 +721,20 @@ Minden módban egyformán (az Arcade-ban is).
 * Jobbra lent a gép adatlapja: ország, generáció, szerep, harcérték; tolóerő/tömeg, terhelhetőség, orsózás,
   radar és lopakodás csíkokkal; fegyverzet, hajtóművek, hossz. Telefonon a menü a régi.
 
+### 6.23 Főmenü-film (`web/js/cinema.js`)
+
+* A menü mögött a játék magától játszik jeleneteket, valódi repülésmodellel, rakétával, ágyúval, széteséssel,
+  füsttel és katapultálással. Sorrend: a kiválasztott gép bemutatása (9 mp), majd véletlen sorrendben:
+  * **Felszállás** (18 mp): a kiválasztott gép utánégetővel gurul a kifutón, a kamera a fűben áll mellette
+    teleobjektívvel; elemelkedés, futómű be, aztán a kamera mögé ül.
+  * **Rakétás lelövés** (15 mp): a kiválasztott gép (vagy egy nyugati gép) rakétát lő egy orosz/kínai gépre;
+    az szétesik, a pilóta katapultál, a kísérő gép átrepül a tűzgömbön és a füstön (a kamera mögötte).
+  * **Ágyús lelövés** (14 mp): a kamera az áldozat mellett repül, jönnek a nyomjelzők, szétesés, katapultálás.
+  * **Alacsony áthúzás** (13 mp): három gép ék alakban 70–100 m-en a kifutó fölött, utánégetővel.
+* Új gépet választva újra a bemutató jön. A jelenetek eseményei csak a megjelenítőhöz mennek: nincs pont,
+  lelövés-lista, feladat. Ha a menü bezárul (indul a meccs vagy a séta), a jelenet gépei eltűnnek.
+* Széles képernyőn a téma a két kártya közötti résbe kerül (a kamera kissé elfordul).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -839,6 +853,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/painterui.js` | a festésszerkesztő ablaka élő 3D előnézettel (`PainterUI`) |
 | `js/challenges.js` | napi feladatok és meccs közbeni kihívások, jutalmak (`Tasks`, `taskStore`, `LiveChallenges`, `REWARDS`) |
 | `js/showcase.js` | a főmenü pilóta kártyája és gép adatlapja, rangok (`pilotCard`, `jetCard`, `RANKS`) |
+| `js/cinema.js` | a főmenü filmje: jelenetek (felszállás, rakétás és ágyús lelövés, áthúzás), kamera (`Cinema`, `LinePilot`, `ChasePilot`) |
 | `js/jetpaint.js` | az álca a gép testén: a csúcspontok helye a nyugvó gépen (`bakeJetFrame`), a festés shadere (foltos, szilánk, digitális, sötét gerinc, has, kopás; `applyScheme`), ugyanez kis képként a csempékhez (`schemeTile`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
@@ -953,6 +968,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 51 | Folytasd a tervet (valósághűbb festésminták) | **valódi légierő-festések** (6.17 pont): F-16 kétszürke, Szu-27 kék foltos, svéd szilánk, haditengerészeti szürke, MiG-29, SEA, izraeli, európai erdei, Gripen szürke; az álca a gép testére kerül (`js/jetpaint.js`), így a foltok a varratokon át folytatódnak; külön színű has; három kopásfokozat; harmadik mintaszín. Javítva útközben: a futóajtók a csukott helyzetük szerint kapják a has színét | – |
 | 52 | Folytasd a frissítési tervet (5. szakasz) | **harci feladatok** (6.18), **pilóta kiképzés** (6.19), **harcérték szerinti ellenfelek** (6.20), **valósághűbb hangok** (6.21). Javítva útközben: a kihívás doboza a rádiónapló alá került volna (a napló lejjebb csúszik), a kabintető üvege belülről fehér fátyolt adott | – |
 | 53 | Legyen menőbb a főmenü | **főmenü-bemutató** (6.22): élő 3D gépbemutató a repülőtéren, gép adatlap csíkokkal, pilóta kártya ranggal | – |
+| 54 | Legyenek jelenetek a menü mögött (felszállás, lelövés + füst, katapultálás) | **főmenü-film** (6.23): magától játszott jelenetek valódi szimulációval | – |
 
 ---
 

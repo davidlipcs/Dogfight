@@ -37,6 +37,7 @@ import { MapPicker } from './mappick.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
 import { pilotCard, jetCard } from './showcase.js';
+import { Cinema } from './cinema.js';
 import { Spotter } from './spot.js';
 import { taskStore, LiveChallenges, TIERS, REWARDS, progressText, Tasks } from './challenges.js';
 
@@ -146,7 +147,8 @@ class FlightCamera {
     const view = qmul(qaxis(V(0, 0, 1), w.yaw), qaxis(V(1, 0, 0), w.pitch));
     this.position = w.eye; cam.position.copy(this.position);
     cam.quaternion.copy(qmul(view, CAM_FIX));
-    this.fov += (this.baseFov - this.fov) * Math.min(1, dt * 8);
+    if (w.fov) this.fov = w.fov;                       // the menu film's lens (cinema.js): a cut, no zoom
+    else this.fov += (this.baseFov - this.fov) * Math.min(1, dt * 8);
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     if (cam.view && cam.view.enabled) cam.clearViewOffset();
     this.shift = 0;
@@ -1203,7 +1205,13 @@ class Game {
         if (this.autoRespawn <= 0 && this.player && (!this.player.alive || this.player.ejected)) this.respawn();
       }
     } else this.input.takeDelta();
+    // the main menu over the lobby: the film plays behind it (cinema.js); its events reach only the renderer
+    const film = this.inMenu && this.opts.lobby && this.walking && st.paused && !online;
+    if (film) (this.cinema || (this.cinema = new Cinema(this))).step(dt);
+    else if (this.cinema && this.cinema.scene) this.cinema.stop();
+    st.cinema = film;
     for (const [kind, d] of this.world.drainEvents()) {
+      if (film) { this.view.handleEvent(kind, d); continue; }
       this.rec.event(kind, d, this.world);
       this.view.handleEvent(kind, d);
       this.hud.handleEvent(kind, d, this.player);
@@ -1216,7 +1224,7 @@ class Game {
     }
     if (this.walking && this.inMenu) this.base.walker.idle(dt);     // the lobby behind the menu: a slow look round
     this.base.update(dt);
-    const sdt = st.paused ? 0 : dt;
+    const sdt = st.paused && !film ? 0 : dt;
     this.updateFollow(sdt);
     this.cam.update(sdt, this.player);
     this.view.cockpitView = this.cam.cockpit && this.player.alive && !this.cam.follow;
@@ -2571,7 +2579,7 @@ async function boot() {
     $('q-pilot').innerHTML = pilotCard({ name: netName(), career, kp: research.kp, tasks: taskStore() });
     $('q-jet').innerHTML = jetCard(k, s, research.status(k));
     const g = window.game, lob = g && g.opts && g.opts.lobby && g.tutorial;
-    if (lob && g.inMenu && lob.setup && lob.mine !== k) lob.setup(k);
+    if (lob && g.inMenu && lob.setup && lob.mine !== k) { lob.setup(k); if (g.cinema) g.cinema.hold(); }
   };
   for (const el of document.querySelectorAll('input[name=plane]')) el.addEventListener('change', showcase);
   const showQuick = () => {
