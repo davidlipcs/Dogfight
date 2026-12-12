@@ -32,6 +32,7 @@
   html, body { height: 100%; }
   body { background: var(--ink); color: var(--text); font-family: var(--body); overflow: hidden; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #rainfx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
   #visorfx { position: fixed; inset: 0; pointer-events: none; display: none; mix-blend-mode: multiply; transition: background-color .4s; }
   #hud { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #fps { position: fixed; right: 12px; bottom: 6px; font: 11px var(--mono); color: var(--muted); pointer-events: none; }
@@ -381,6 +382,7 @@
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <div id="visorfx"></div>
+<canvas id="rainfx"></canvas>
 <canvas id="hud"></canvas>
 <div id="fps"></div>
 <div id="tutorial" hidden></div>
@@ -567,6 +569,16 @@
               <input type="radio" name="tod" id="t-over" value="overcast" data-key="tod"><label for="t-over">Borús</label>
               <input type="radio" name="tod" id="t-night" value="night" data-key="tod"><label for="t-night">Éjszaka</label>
             </div>
+          </div>
+          <div class="row">
+            <span class="label">Időjárás</span>
+            <div class="seg" role="radiogroup" aria-label="Időjárás">
+              <input type="radio" name="weather" id="w-clear" value="clear" data-key="weather" checked><label for="w-clear">Tiszta</label>
+              <input type="radio" name="weather" id="w-rain" value="rain" data-key="weather"><label for="w-rain">Eső</label>
+              <input type="radio" name="weather" id="w-storm" value="storm" data-key="weather"><label for="w-storm">Vihar</label>
+              <input type="radio" name="weather" id="w-fog" value="fog" data-key="weather"><label for="w-fog">Köd</label>
+            </div>
+            <span class="hint">esőben, viharban és ködben rövidebb a látótáv: az ellenség is később lát meg</span>
           </div>
           <div class="row">
             <span class="label">Érintés</span>
@@ -787,6 +799,15 @@
           <input type="radio" name="p-tod" id="pt-sunset" value="sunset" data-key="tod"><label for="pt-sunset">Naplemente</label>
           <input type="radio" name="p-tod" id="pt-over" value="overcast" data-key="tod"><label for="pt-over">Borús</label>
           <input type="radio" name="p-tod" id="pt-night" value="night" data-key="tod"><label for="pt-night">Éjszaka</label>
+        </div>
+      </div>
+      <div class="row">
+        <span class="label">Időjárás</span>
+        <div class="seg" role="radiogroup" aria-label="Időjárás">
+          <input type="radio" name="p-weather" id="pw-clear" value="clear" data-key="weather"><label for="pw-clear">Tiszta</label>
+          <input type="radio" name="p-weather" id="pw-rain" value="rain" data-key="weather"><label for="pw-rain">Eső</label>
+          <input type="radio" name="p-weather" id="pw-storm" value="storm" data-key="weather"><label for="pw-storm">Vihar</label>
+          <input type="radio" name="p-weather" id="pw-fog" value="fog" data-key="weather"><label for="pw-fog">Köd</label>
         </div>
       </div>
     </div>

@@ -12,6 +12,7 @@ import { addHole, clearHoles, tearOff, mendAll, updateCut, splitOf, PIECES } fro
 import { Sky, SkyEnvironment, FOG, CLOUD, litCloudMaterial, cloudPuffTexture } from './atmo.js';
 import { Post } from './post.js';
 import { GroundView, storeModel, STORE_MODELS } from './ground.js';
+import { WeatherFx, weatherTime, visibility, WEATHER } from './weather.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.45, 0.55, 0.70).normalize();
 const HORIZON = new THREE.Color(0.72, 0.81, 0.90);
@@ -738,6 +739,8 @@ export class SceneView {
     this.atmo.set(TIMES.day, SUN_DIR);
     this.models.useEnv(this.envGen.capture());     // reflections of this sky on the jets, the canopy, the sea
     this.buildSea(); this.buildTerrain(); this.buildClouds(); this.buildAirfield();
+    this.weather = 'clear';
+    this.weatherFx = new WeatherFx(scene);         // rain, canopy drops, lightning in the clouds (weather.js)
     this.warmup = true;            // first update(): compile every shader once, so nothing stalls later
     this.time = 0; this.cockpitView = false; this.quality = 'high';
     this.setQuality('high');
@@ -749,6 +752,7 @@ export class SceneView {
     this.quality = q;
     this.fx.setQuality(q);
     this.post.setQuality(q);
+    this.weatherFx.set(this.weather, q);
     this.atmo.setCirrusQuality(q !== 'low');
     if (this.clouds && was !== q && this.cloudCount !== CLOUDS[q]) { this.scene.remove(this.clouds); this.buildClouds(); if (this.timeOfDay) this.setTimeOfDay(this.timeOfDay); }
     if (this.clouds) this.clouds.visible = q !== 'low';
@@ -760,8 +764,17 @@ export class SceneView {
     if (this.seaMat) { this.seaMat.normalMap = q === 'low' ? null : this.waterTex; this.seaMat.needsUpdate = true; }
     if (this.sunDir && was !== q) this.setTimeOfDay(this.timeOfDay);   // (the sun's glow depends on the bloom)
   }
+  // the weather (weather.js): clear, rain, storm, fog - it changes the time of day's light and haze
+  setWeather(key) {
+    this.weather = WEATHER[key] ? key : 'clear';
+    this.weatherFx.set(this.weather, this.quality);
+    this.setTimeOfDay(this.timeOfDay || 'day');
+  }
+  // how far the eye reaches at this height through the drawn haze (m)
+  visibility(alt) { return visibility(this.scene.fog.density, this.hazeH || 3200, alt); }
   setTimeOfDay(name) {
-    const t = TIMES[name] || TIMES.day;
+    const t = weatherTime(TIMES[name] || TIMES.day, this.weather);
+    this.hazeH = t.haze || 3200;
     this.timeOfDay = TIMES[name] ? name : 'day';
     const dir = new THREE.Vector3(...t.sun).normalize();
     this.sunDir = dir;
@@ -789,7 +802,8 @@ export class SceneView {
     const tintOf = (hex, k) => { const c = new THREE.Color(hex), m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), k); };
     CLOUD.sunCol.value.copy(tintOf(t.sunCol, 0.35));
     CLOUD.ambient.value.copy(tintOf(t.sky, 0.55));
-    this.post.setGrade(this.timeOfDay);
+    this.post.setGrade(this.weather !== 'clear' && this.timeOfDay === 'day' ? 'overcast' : this.timeOfDay);
+    this.weatherFx.setLight(hor);
     if (this.envGen) this.envGen.capture();        // the reflections follow the new sky
     this.renderer.toneMappingExposure = t.exposure;
   }
@@ -1482,10 +1496,11 @@ export class SceneView {
       s.target.position.copy(f); s.position.copy(this.sunDir || SUN_DIR).multiplyScalar(1500).add(f);
       s.target.updateMatrixWorld();
     }
+    this.weatherFx.update(dt, cam, this.clouds && this.clouds.visible ? this.cloudBlobs : null, this.cockpitView);
     r.autoClear = true;
     r.render(this.scene, cam);
     if (this.cockpitView) this.renderCockpit(r, cam);
-    if (this.pip) this.renderPip(r, post);
+    if (this.pip) { this.weatherFx.hide(true); this.renderPip(r, post); this.weatherFx.hide(false); }
     if (post) { r.toneMapping = tm; this.post.end(); }
   }
   // The hit camera: a small picture of the jet the player has just hit (game.js sets this.pip, hud.js draws the

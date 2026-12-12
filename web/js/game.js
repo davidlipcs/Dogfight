@@ -366,6 +366,11 @@ class Game {
     this.base = new Base(this);
     this.hud = new HUD($('hud'));
     this.sounds = new Sounds(0.7);
+    // a storm's lightning (weather.js): the thunder comes after the light, at the speed of sound
+    this.view.weatherFx.onBolt = (dist) => {
+      if (dist > 16000) return;
+      setTimeout(() => { if (!this.state.paused) this.sounds.play('explosion', Math.max(0.12, 0.7 * (1 - dist / 16000)), 0.32 + Math.random() * 0.12); }, dist / 343 * 1000);
+    };
     this.input = new Input(canvas);
     this.pad = new Pad();
     this.career = window.dogfightCareer || new Career();
@@ -1204,7 +1209,8 @@ class Game {
     // spotting (spot.js): who sees which enemy; the drawn clouds hide them (none on the low preset)
     const sp = this.spotter, vw = this.view;
     sp.clouds = vw.clouds && vw.clouds.visible ? vw.cloudBlobs || [] : [];
-    sp.setLight(vw.timeOfDay); sp.update(sdt, this.world, this.player);
+    sp.setLight(vw.timeOfDay, vw.weather); sp.visAt = (alt) => vw.visibility(alt);       // weather.js: the haze limits the eye
+    sp.update(sdt, this.world, this.player);
     nav.spot = sp; this.hud.spot = sp; this.hud.simMode = this.simMode;
     this.hud.nav = this.race || this.scenario === 'free' ? null : nav; this.hud.tutorial = !!this.tutorial;     // race: no combat-zone marks
     const vis = this.view.visuals.get(this.player);
@@ -1815,6 +1821,7 @@ class Game {
     // Ultra: rendered at 1.5x the screen's pixels (supersampling) - for strong graphics cards
     this.renderer.setPixelRatio(s.quality === 'ultra' ? Math.min(3, dpr * 1.5) : Math.min(dpr, pr));
     this.view.setQuality(s.quality);
+    if (this.view.weather !== (s.weather || 'clear')) this.view.setWeather(s.weather || 'clear');
     if (this.view.timeOfDay !== s.tod) this.view.setTimeOfDay(s.tod);
     this.resize();
   }
@@ -1962,7 +1969,7 @@ async function boot() {
   // Settings: mouse (aim and cockpit stick sensitivity 5..200 %, inverted Y), sound, voice, graphics quality,
   // field of view, time of day, touch controls and rumble.  Every control carries data-key; the main menu and
   // the pause screen show the same values; all of it is remembered in this browser.
-  const settings = { googleKey: '', aim: 60, stick: 60, invert: false, volume: 70, voice: true, quality: 'high', fov: 70, tod: 'day', touch: 'auto', rumble: true,
+  const settings = { googleKey: '', aim: 60, stick: 60, invert: false, volume: 70, voice: true, quality: 'high', fov: 70, tod: 'day', weather: 'clear', touch: 'auto', rumble: true,
     music: 'off', musicVol: 50, keys: {} };
   // music (console-sound): starts on the first click (browsers keep audio silent until the player acts)
   const music = window.dogfightMusic = new Music();

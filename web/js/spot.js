@@ -4,6 +4,7 @@
 // drops out of sight stays marked for a few seconds (memory).  The harder the level, the shorter the eyes, the
 // shorter the memory and the less is shared; on Easy everything stays marked, like before.
 import { len, sub, clamp } from './util.js';
+import { WEATHER } from './weather.js';
 
 // eye: how far a 12 m jet is picked out in daylight (m); radar: 'contact' = anything on the scope, 'lock' =
 // only the locked target; wing: the wingman's (and online teammates') sightings are shared; memory: seconds
@@ -20,7 +21,8 @@ export class Spotter {
   constructor(difficulty = 'normal') { this.setRule(difficulty); this.seen = new Map(); this.timer = 0; this.light = 1; this.clouds = []; }
   setRule(difficulty) { this.rule = SPOT_RULES[difficulty] || SPOT_RULES.normal; }
   reset() { this.seen.clear(); this.timer = 0; }
-  setLight(tod) { this.light = LIGHT[tod] ?? 1; }
+  // the light (time of day, a dark storm sky); visAt(alt): how far the haze lets the eye see (weather.js)
+  setLight(tod, weather) { this.light = (LIGHT[tod] ?? 1) * ((WEATHER[weather] && WEATHER[weather].eye) ?? 1); }
   // clouds: [{x, y, z, r}] - the dense cores of the clouds that are drawn (none on the low preset)
   update(dt, world, player) {
     if (this.rule.all || !player) return;
@@ -44,6 +46,7 @@ export class Spotter {
     const span = (t.spec && t.spec.wingSpan) || 10;
     const ab = t.controls && t.controls.throttle > 1.01 ? 1.35 : 1;          // the afterburner flame and its smoke
     if (d > this.rule.eye * clamp(span / 12, 0.6, 1.4) * ab * this.light) return false;
+    if (this.visAt && d > this.visAt((o.pos.z + t.pos.z) / 2) * 0.8) return false;   // lost in the rain or the fog
     if (!world.terrain.lineOfSight(o.pos, t.pos, clamp(Math.round(d / 350), 8, 40))) return false;
     return !this.cloudBetween(o.pos, t.pos);
   }

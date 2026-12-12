@@ -230,6 +230,7 @@ export class Sky {
     u.groundCol.value.setHex(t.ground).lerp(new THREE.Color(t.sea), 0.5).multiplyScalar(0.8);
     FOG.sun.x = dir.x; FOG.sun.y = dir.y; FOG.sun.z = dir.z; FOG.sun.w = t.glowK;
     FOG.glow.x = t.glow[0]; FOG.glow.y = t.glow[1]; FOG.glow.z = t.glow[2];
+    FOG.glow.w = 1 / (t.haze || 3200);                  // the haze's scale height (weather.js makes it deeper)
   }
   setCirrusQuality(on) {
     const want = on ? 1 : undefined;
@@ -295,14 +296,18 @@ export const CLOUD = {
   ambient: { value: new THREE.Color(0.7, 0.75, 0.82) },
   base: { value: new THREE.Vector2(2500, 3400) },     // cloud base and top heights (m)
   cam: { value: new THREE.Vector3() },                 // camera position (cameraPosition is not set for Basic)
+  // lightning inside a cloud (weather.js): where (xyz) and how bright (w), and how far the glow reaches
+  flash: { value: new THREE.Vector4(0, 0, 0, 0) },
+  flashR: { value: 1000 },
 };
 export function litCloudMaterial(tex, opacity) {
   const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity, depthWrite: false });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { cSunV: CLOUD.sunView, cSunW: CLOUD.sunWorld, cSunCol: CLOUD.sunCol, cAmb: CLOUD.ambient, cBase: CLOUD.base, cCam: CLOUD.cam });
+    Object.assign(sh.uniforms, { cSunV: CLOUD.sunView, cSunW: CLOUD.sunWorld, cSunCol: CLOUD.sunCol, cAmb: CLOUD.ambient, cBase: CLOUD.base, cCam: CLOUD.cam,
+      cFlash: CLOUD.flash, cFlashR: CLOUD.flashR });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      uniform vec3 cCam;
-      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear;`)
+      uniform vec3 cCam; uniform vec4 cFlash; uniform float cFlashR;
+      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear; varying float vFlash;`)
       .replace('#include <project_vertex>', `
       vec4 cW = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
       vec4 mvPosition = viewMatrix * cW;
@@ -312,10 +317,11 @@ export function litCloudMaterial(tex, opacity) {
       vQ = position.xy * 2.0;
       vZ = cW.z + (vec4(position.xy * sz, 0.0, 0.0) * viewMatrix).z;
       vV = normalize(cW.xyz - cCam);
-      vNear = smoothstep(0.2 * sz, 0.85 * sz, -mvPosition.z);`);
+      vNear = smoothstep(0.2 * sz, 0.85 * sz, -mvPosition.z);
+      vFlash = cFlash.w * (1.0 - smoothstep(0.25 * cFlashR, cFlashR, distance(cW.xyz, cFlash.xyz)));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec3 cSunV; uniform vec3 cSunW; uniform vec3 cSunCol; uniform vec3 cAmb; uniform vec2 cBase;
-      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear;`)
+      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear; varying float vFlash;`)
       .replace('#include <map_fragment>', `
       vec4 cTex = texture2D(map, vUv);
       diffuseColor.a *= cTex.a;`)
@@ -331,6 +337,7 @@ export function litCloudMaterial(tex, opacity) {
       float rim = behind * (1.0 - diffuseColor.a) * 1.6;
       vec3 lit = diffuseColor.rgb;                          // the cloud colour of the time of day
       vec3 col = lit * (amb * 0.62 + cSunCol * (diff * 0.58 + rim));
+      col += vec3(0.62, 0.66, 0.8) * vFlash * mix(0.55, 1.0, self);   // lightning inside the cloud (not on the screen)
       gl_FragColor = vec4(col, diffuseColor.a * vNear);`);
   };
   m.customProgramCacheKey = () => 'lit-cloud';
