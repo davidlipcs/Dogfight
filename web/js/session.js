@@ -49,6 +49,7 @@ export class NetSession {
   reset() {
     this.humans = new Map(); this.enemies = new Map(); this.local = new Map(); this.nextEnemy = 1;
     this.t = { snap: 0, en: 0, st: 0 }; this.seq = 0; this.enSeq = 0; this.prog = new Map(); this.score = [0, 0];
+    this.board = new Map();                        // the room's table: player id -> { k: kills, d: deaths } (every machine counts what it sees)
   }
   get world() { return this.game.world; }
   // this match is played together with the room
@@ -100,7 +101,7 @@ export class NetSession {
   }
   clear() {
     for (const g of this.ghosts()) this.drop(g);
-    this.humans.clear(); this.enemies.clear();
+    this.humans.clear(); this.enemies.clear(); this.board.clear();
   }
   // a packet applied to the ghost (the death itself comes with the "kill" message, which names the killer)
   applyState(g, m) {
@@ -216,7 +217,24 @@ export class NetSession {
     // only the jet's own machine (the host for its AI) may say it died
     const cause = ['pilot', 'wing', 'tail', 'fire'].includes(m.c) ? m.c : null;
     if (victim && victim.ghost && (victim.human ? m.v === from : from === 'p0')) this.ghostDies(victim, killer, typeof m.w === 'string' ? m.w.slice(0, 24) : 'crash', cause);
+    if (m.v === from && typeof m.k !== 'object') this.bump(m.v, typeof m.k === 'string' ? m.k : null);     // (only the victim's own machine speaks for it)
     if (this.pvp && this.host && m.v === from) this.tally(m.v, m.k);
+  }
+  // the table: a death of a player, and the kill of another player (an AI's death or kill is not counted)
+  bump(victimId, killerId) {
+    this.boardAt = performance.now();
+    const isH = (id) => typeof id === 'string' && (id === room.myId || room.members.has(id));
+    const row = (id) => { let r = this.board.get(id); if (!r) this.board.set(id, r = { k: 0, d: 0 }); return r; };
+    if (isH(victimId)) row(victimId).d++;
+    if (isH(killerId) && killerId !== victimId) row(killerId).k++;
+  }
+  // the rows of the table, the best first (kills, then fewer deaths); the first three carry a medal
+  rows() {
+    const me = room.myId, list = [];
+    const add = (id, name, tm) => { const r = this.board.get(id) || { k: 0, d: 0 }; list.push({ id, name, k: r.k, d: r.d, me: id === me, tm }); };
+    add(me, (room.members.get(me) || {}).n || 'Te', (room.members.get(me) || {}).tm);
+    for (const m of room.members.values()) if (m.id !== me) add(m.id, m.n, m.tm);
+    return list.sort((a, b) => b.k - a.k || a.d - b.d);
   }
   // team fight: a kill of the other team scores for the killer's team (the host counts, the others are told)
   tally(victimId, killerId) {
@@ -240,6 +258,7 @@ export class NetSession {
       if (v !== p && !this.isMyAI(v)) return;
       const vid = this.idOf(v), kid = k ? this.idOf(k) : null;
       room.send({ t: 'kill', v: vid, k: kid, w: d.weapon, c: d.cause || null });
+      if (v === p) this.bump(vid, kid);
       if (this.pvp && this.host) this.tally(vid, kid);
     }
   }

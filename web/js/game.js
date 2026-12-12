@@ -10,7 +10,7 @@ import { GroundForces, UNITS } from './ground.js';
 import { Models, SceneView } from './render.js';
 import { parseGLB } from './glb.js';
 import { HUD, pipRect } from './hud.js';
-import { Recorder, Replay, FreeCam, CAMS } from './replay.js';
+import { Recorder, Replay, FreeCam, CAMS, packReplay, unpackReplay, replayFileOk } from './replay.js';
 import { CockpitDisplays } from './mfd.js';
 import { Tutorial } from './tutorial.js';
 import { Sounds } from './audio.js';
@@ -715,8 +715,21 @@ class Game {
   }
   // ---------------------------------------------------------------- playing together (net.js, session.js)
   // the ghosts and the shared enemies (session.js); once a second the race progress
+  // the room's scoreboard (kills / deaths per pilot): held key, a few seconds after a kill, when down or paused
+  drawBoard() {
+    const el = this.boardEl || (this.boardEl = $('scoreboard')), p = this.player;
+    const on = this.net.active && !this.inMenu && !this.replay && (this.input.key('Backquote') || this.state.paused || (p && (!p.alive || p.ejected)) ||
+      performance.now() - (this.net.boardAt || -1e9) < 4000);
+    if (!on) { if (!el.hidden) el.hidden = true; return; }
+    const rows = this.net.rows(), med = ['🥇', '🥈', '🥉'];
+    const html = `<h3>Eredménytábla</h3><div class="r h"><span></span><span>pilóta</span><b>lelőtt</b><b>halál</b></div>` +
+      rows.map((r, i) => `<div class="r${r.me ? ' me' : ''}"><span>${med[i] || i + 1 + '.'}</span><span class="t${r.tm}">${r.name.replace(/[<>&]/g, '')}</span><b>${r.k}</b><b>${r.d}</b></div>`).join('');
+    if (html !== this.boardHtml) { this.boardHtml = html; el.innerHTML = html; }
+    el.hidden = false;
+  }
   netStep(dt) {
     this.net.step(dt);
+    this.drawBoard();
     if (!this.net.active || !this.race) return;
     this.progT += dt;
     if (this.progT >= 1) { this.progT = 0; room.send(this.progress()); }
@@ -1285,9 +1298,9 @@ class Game {
   // ------------------------------------------------------------ replay (replay.js)
   // The live scene steps aside (its jets, missiles, wrecks and parachutes are hidden and kept), the recorded
   // match plays in the same view; leaving brings the live scene back as it was.
-  startReplay() {
+  startReplay(rec = this.rec) {
     if (this.replay || !this.player) return;
-    if (this.rec.length < 3) { this.hud.message('Még nincs mit visszajátszani – repülj egy kicsit', 'info', 2.5, 'replay'); return; }
+    if (rec.length < 3) { this.hud.message('Még nincs mit visszajátszani – repülj egy kicsit', 'info', 2.5, 'replay'); return; }
     if (this.photo) this.stopPhoto(false);
     const v = this.view;
     this.liveScene = { visuals: v.visuals, missileVis: v.missileVis, wrecks: v.wrecks.list, chutes: v.chutes, world: v.world, chute: this.chute };
@@ -1299,7 +1312,7 @@ class Game {
     v.visuals = new Map(); v.missileVis = new Map(); v.wrecks.list = []; v.chutes = [];
     v.fx.clear(); v.pip = null;
     this.rec.paused = true;
-    this.replay = new Replay(this.rec, v, this.sounds);
+    this.replay = new Replay(rec, v, this.sounds);
     this.replay.world.ground = this.world.ground || null;          // (drawn at the replay's time: ground.js place)
     v.world = this.replay.world;
     this.state.paused = true;
@@ -1310,6 +1323,25 @@ class Game {
     this.touch.update(false, this.player); this.input.dragLook = true;
     $('replay').hidden = false;
     this.replayUI(true);
+  }
+  // the recording as a file for a friend (.dfreplay) and back
+  async saveReplayFile() {
+    const rec = this.replay ? this.replay.rec : this.rec;
+    if (!replayFileOk()) { this.hud.message('Ez a böngésző nem tud fájlt tömöríteni', 'warn', 3, 'replay'); return; }
+    try {
+      const blob = await packReplay(rec), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `dogfight-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.dfreplay`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this.hud.message(`Mentve (${(blob.size / 1048576).toFixed(1)} MB) – küldd el a barátodnak`, 'good', 3, 'replay');
+    } catch (e) { this.hud.message('A mentés nem sikerült', 'warn', 3, 'replay'); }
+  }
+  async openReplayFile(file) {
+    if (!file || !this.player) return;
+    try {
+      const rec = await unpackReplay(file);
+      if (rec.length < 1) throw new Error('üres');
+      this.startReplay(rec);
+    } catch (e) { this.hud.message('Ezt a fájlt nem tudom megnyitni', 'warn', 3, 'replay'); }
   }
   stopReplay(toPause = true) {
     if (!this.replay) return;
@@ -1391,6 +1423,7 @@ class Game {
       $('rp-prev').onclick = () => this.replay && this.replay.cycle(-1);
       $('rp-next').onclick = () => this.replay && this.replay.cycle(1);
       $('rp-exit').onclick = () => this.stopReplay();
+      $('rp-save').onclick = () => this.saveReplayFile();
       $('rp-shot').onclick = () => { this.shotWanted = true; };
       $('rp-video').onclick = () => (this.videoRec ? this.stopVideo() : this.startVideo());
       const tl = $('rp-time');
@@ -2647,6 +2680,8 @@ async function boot() {
   $('to-menu').addEventListener('click', (e) => { e.stopPropagation(); showMenu(); });
   $('resume').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.resume(); });
   $('help-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.toggleHelp(); });
+  $('replay-open').addEventListener('click', (e) => { e.stopPropagation(); $('replay-file').click(); });
+  $('replay-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && window.game) window.game.openReplayFile(f); });
   $('replay-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.startReplay(); });
   $('photo-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.startPhoto(); });
   // the ammunition belt (weapons.js BELTS): its row and what it does

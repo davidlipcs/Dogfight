@@ -7,6 +7,7 @@
 import { THREE, V, G, add, mul, xform } from './util.js';
 import { Aircraft } from './sim.js';
 import { Flare, Chaff } from './weapons.js';
+import { AIRCRAFT, BANDITS, MISSILES, BANDIT_MISSILES } from './specs.js';
 
 const HZ = 15, KEEP = 600;
 // one jet in one frame: [id, pos 3, quat 4, vel 3, pitch, roll, yaw, engine, throttle, gear, alpha, flaps,
@@ -95,6 +96,66 @@ export class Recorder {
     else if (kind === 'chaff' && d.chaff) e = { pos: arr(d.chaff.pos), vel: arr(d.chaff.vel), life: d.chaff.life };
     if (e) { e.t = t; e.k = kind; this.events.push(e); }
   }
+}
+
+// ------------------------------------------------------------------ the replay as a file (.dfreplay)
+// For sending a flight to a friend: a small JSON header (the jets, missiles, events) and the frames' Float32
+// data in one gzip. Specs go by name (they are code, not data); the same game version opens it.
+const FILE_MAGIC = 'DFREPLAY1';
+const nameOf = (table, obj) => { for (const k in table) if (table[k] === obj) return k; return null; };
+const plain = (o) => { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return undefined; } };
+const specKey = (sp) => { let k = nameOf(AIRCRAFT, sp); if (k) return 'a:' + k; k = nameOf(BANDITS, sp); return k ? 'b:' + k : 'a:f16'; };
+const specOf = (key) => { const [t, k] = String(key).split(':'); return (t === 'b' ? BANDITS[k] : AIRCRAFT[k]) || AIRCRAFT.f16; };
+const missKey = (tbl) => (tbl === BANDIT_MISSILES ? 'b' : 'p');
+const missTable = (k) => (k === 'b' ? BANDIT_MISSILES : MISSILES);
+const misSpecKey = (sp) => { let k = nameOf(MISSILES, sp); if (k) return 'p:' + k; k = nameOf(BANDIT_MISSILES, sp); return k ? 'b:' + k : null; };
+
+const gz = async (bytes, mode) => {
+  const s = new Blob([bytes]).stream().pipeThrough(mode === 'c' ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+};
+export const replayFileOk = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+
+export async function packReplay(rec) {
+  const head = {
+    m: FILE_MAGIC,
+    acs: rec.acs.map((a) => ({ spec: specKey(a.spec), name: a.name, team: a.team, isPlayer: !!a.isPlayer, livery: plain(a.livery), skin: plain(a.skin),
+      outfit: plain(a.outfit), tracerColor: a.tracerColor, loadout: plain(a.loadout), missiles: missKey(a.missiles), belt: plain(a.belt) })),
+    mis: [...rec.mis].map(([id, m]) => [id, { spec: misSpecKey(m.spec) || m.spec.name, shooter: m.shooter }]),
+    events: rec.events,
+    frames: rec.frames.map((f) => [f.t, f.a.length, f.m.length]),
+  };
+  const hb = new TextEncoder().encode(JSON.stringify(head));
+  let n = 0; for (const f of rec.frames) n += f.a.length + f.m.length;
+  const buf = new ArrayBuffer(4 + hb.length + (4 - ((4 + hb.length) % 4)) % 4 + n * 4);
+  const dv = new DataView(buf); dv.setUint32(0, hb.length, true);
+  new Uint8Array(buf, 4, hb.length).set(hb);
+  const off = 4 + hb.length + (4 - ((4 + hb.length) % 4)) % 4, fl = new Float32Array(buf, off, n);
+  let o = 0; for (const f of rec.frames) { fl.set(f.a, o); o += f.a.length; fl.set(f.m, o); o += f.m.length; }
+  return new Blob([await gz(new Uint8Array(buf), 'c')], { type: 'application/octet-stream' });
+}
+
+export async function unpackReplay(blob) {
+  const bytes = await gz(new Uint8Array(await blob.arrayBuffer()), 'd');
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), hl = dv.getUint32(0, true);
+  if (hl <= 0 || hl > bytes.length - 4) throw new Error('nem visszajátszás-fájl');
+  const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + hl)));
+  if (!head || head.m !== FILE_MAGIC || !Array.isArray(head.frames) || !Array.isArray(head.acs)) throw new Error('nem visszajátszás-fájl');
+  const off = 4 + hl + (4 - ((4 + hl) % 4)) % 4, rec = new Recorder();
+  const fl = new Float32Array(bytes.buffer.slice(bytes.byteOffset + off, bytes.byteOffset + bytes.byteLength));
+  let o = 0;
+  for (const [t, na, nm] of head.frames) {
+    if (o + na + nm > fl.length) throw new Error('sérült fájl');
+    rec.frames.push({ t, a: fl.slice(o, o + na), m: fl.slice(o + na, o + na + nm) }); o += na + nm;
+  }
+  rec.acs = head.acs.map((a) => ({ ...a, spec: specOf(a.spec), missiles: missTable(a.missiles), dmv: -1 }));
+  for (const [id, m] of head.mis) {
+    const [t, k] = String(m.spec).split(':'), spec = (t === 'b' ? BANDIT_MISSILES : MISSILES)[k] || MISSILES['AIM-9M'];
+    rec.mis.set(id, { spec, shooter: m.shooter });
+  }
+  rec.events = head.events || [];
+  rec.paused = true;
+  return rec;
 }
 
 // ------------------------------------------------------------------ playback

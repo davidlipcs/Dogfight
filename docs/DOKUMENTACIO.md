@@ -764,6 +764,18 @@ Minden módban egyformán (az Arcade-ban is).
   a pixelarány 10 %-ot csökken (a választott érték 60 %-áig); ha 57 fölött van, lassan visszanő. Csak repülés közben,
   a menüben, szüneten és a teljesítményteszten nem. Az alacsony fokozat nem lassult (mérés: 78 → 73 ms).
 
+### 6.26 Barátos extrák: eredménytábla és visszajátszás-fájl (`web/js/session.js`, `web/js/replay.js`)
+
+* **Eredménytábla a szobában:** minden pilótának lelövés / halál (`NetSession.board`, `bump`, `rows`). Mindenki
+  gépe ugyanazt a `kill` üzenetet látja, ezért a host nem számol külön, és az online protokoll nem változott.
+  Megjelenik: a **`** billentyű tartásakor (átállítható), szüneten, ha kiestél, és 4 másodpercig minden lelövés
+  után (telefonon is). Az első három pilóta 🥇🥈🥉 jelet kap (dobogó); a csapat színe kék / piros, a saját sor kiemelt.
+  Automatikus meccsvég nincs, ezért a dobogó mindig a mostani állást mutatja.
+* **Visszajátszás fájlban** (`.dfreplay`): a visszajátszó **Fájl** gombja elmenti a felvételt (JSON-fejléc + a
+  Float32 képkockák, gzip; pár KB percenként), a szünet-menü **Fájl megnyitása** gombja lejátssza a barát fájlját a
+  meglévő `Replay`-jel. A gépek és rakéták név szerint kerülnek a fájlba, ezért ugyanaz a játékverzió nyitja meg.
+  A saját felvételed közben nem változik.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -873,7 +885,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/fx.js` | effektmotor: textúra-atlasz, részecskék (`Billboards`), fénycsíkok (`Streaks`), szilánkok (`Debris`), fényvillanások; a robbanás, a találat és a becsapódás receptje |
 | `js/damage.js` | sérülésmodell: részek (`partAt`, `partCentre`), `DamageModel` (találat, tűz, szivárgás, terhelés, hatás a repülésre, hálózati csomag), sebességhatár (`vneOf`) |
 | `js/damagefx.js` | látható sérülés: lyukak (instanced matricák), a leszakadt rész levágása shaderrel, a leszakadó darab |
-| `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja) |
+| `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja), fájlba mentés / megnyitás (`packReplay`, `unpackReplay`) |
 | `js/ground.js` | földi támadás: bombák és rakéták röppályája (`Ordnance`, `stepBallistic`, `impactPoint`), földi egységek és légvédelem (`GroundForces`, `UNITS`), modelljeik és rajzuk (`GroundView`, `storeModel`) |
 | `js/spot.js` | észlelés: ki látja az ellenséges gépet (szem, radar, kísérő; domb és felhő takar), mennyi ideig marad jelölve (`Spotter`, `SPOT_RULES`) |
 | `js/research.js` | fejlesztési fa: KP, 2 ingyenes gép, gép kifejlesztése, gépenkénti fejlesztések (`Research`, `JET_MODS`, `KP_KILL`, `KP_GROUND`) |
@@ -893,7 +905,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/game.js` | kamera, bemenet (egér-botkormány), játékmenet (zóna, hullámok, kiszolgálás), betöltés, menü |
 | `js/tutorial.js` | az oktatás leckéi, céldrónok, rakéta-gyakorlat |
 | `js/net.js` | online szoba: PeerJS szobakód, kódmásolós kapcsolat, továbbítás a nyitón át, `NetPilot` (ghost), csomag |
-| `js/session.js` | a közös meccs: ghostok, közös ellenség, gépágyú-sebzés, rakéta-másolatok, lelövések, csapatpontok |
+| `js/session.js` | a közös meccs: ghostok, közös ellenség, gépágyú-sebzés, rakéta-másolatok, lelövések, csapatpontok, eredménytábla |
 | `js/peerjs.min.js` | PeerJS 1.5.5 (MIT, `peerjs.LICENSE`), csak szobanyitáskor töltődik be |
 
 ### 8.2 Megfeleltetés a Python változattal
@@ -1003,6 +1015,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 56 | 6.1 Menü-film 2.0 | flare-es kitérés és katapultos indítás jelenet, hang a menü-filmhez (6.23) | – |
 | 57 | 6.2 Történet-küldetések | **történet-mód** (6.24): 8 bevetés, eligazítás átvezető jelenettel, 1–3 csillag, KP | – |
 | 58 | 6.3 Telefonos irányítás és FPS | méret, balkezes, giroszkóp, rezgés, energiatakarékos mód, automatikus felbontás (6.25) | – |
+| 59 | 6.4 Barátos extrák | szobai eredménytábla dobogóval, visszajátszás mentése és megnyitása fájlból (6.26) | – |
 
 ---
 

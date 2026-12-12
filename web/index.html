@@ -493,6 +493,13 @@
   .sc-bar span { color: var(--muted); }
   .sc-bar b { font: 600 12px var(--mono); color: var(--text); text-align: right; }
   .sc-arms { font-size: 12px; color: var(--muted); border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; margin-top: 2px; }
+#scoreboard{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:30;min-width:260px;max-width:92vw;padding:10px 14px;border-radius:12px;background:rgba(8,14,22,.82);border:1px solid rgba(255,255,255,.14);color:#e8f0f8;font:14px system-ui,sans-serif;pointer-events:none}
+#scoreboard h3{margin:0 0 6px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.7;font-weight:600}
+#scoreboard .r{display:grid;grid-template-columns:28px 1fr 44px 44px;gap:6px;padding:3px 4px;border-radius:6px}
+#scoreboard .r.me{background:rgba(115,217,255,.16)}
+#scoreboard .r.h{opacity:.55;font-size:12px}
+#scoreboard .r b{text-align:right;font-variant-numeric:tabular-nums}
+#scoreboard .t0{color:#8fd0ff}#scoreboard .t1{color:#ff9a8a}
 </style>
 <style>[hidden]{display:none!important} body{margin:0}</style>
 </head>
@@ -906,7 +913,7 @@
   <span class="grp" id="rp-speeds"></span>
   <span class="grp" id="rp-cams"></span>
   <span class="grp"><button id="rp-prev" title="Shift+Tab">◀ gép</button><button id="rp-next" title="Tab">gép ▶</button></span>
-  <span class="grp"><button id="rp-shot" title="Enter">Kép</button><button id="rp-video" class="rec">● Videó</button><button id="rp-exit">Kilépés</button></span>
+  <span class="grp"><button id="rp-save" title="Fájlba mentés: elküldheted a barátodnak">Fájl</button><button id="rp-shot" title="Enter">Kép</button><button id="rp-video" class="rec">● Videó</button><button id="rp-exit">Kilépés</button></span>
   <div class="hint">Szóköz: szünet · ←/→: 5 mp · ↑/↓: sebesség · C: kamera · Tab: másik gép · Szabad kamera: egérhúzás, WASD, Q/E, görgő · Enter: kép · Esc: kilépés</div>
 </div>
 <div id="photo" class="rbar" hidden>
@@ -915,6 +922,7 @@
   <span class="grp"><button id="ph-hud">Kijelzők: ki</button><button id="ph-shot" class="primary">Kép mentése</button><button id="ph-exit">Vissza</button></span>
   <div class="hint">Egérhúzás: nézelődés · W/S/A/D: mozgás · Q/E: le/fel · Shift: gyorsabban · görgő: zoom · Enter: kép mentése · Esc: vissza · érintőképernyőn: 1 ujj nézelődés, 2 ujj mozgás</div>
 </div>
+<div id="scoreboard" hidden></div>
 <div id="pause" class="screen dim" hidden>
   <div class="card">
     <div class="eyebrow">Szünet</div>
@@ -966,6 +974,7 @@
       <button class="primary" id="resume">Folytatás</button>
       <button id="to-menu">Főmenü</button>
       <button id="replay-btn">Visszajátszás</button>
+      <button id="replay-open" title="Barát visszajátszás-fájlja (.dfreplay)">Fájl megnyitása</button><input type="file" id="replay-file" accept=".dfreplay" hidden>
       <button id="photo-btn">Fotó mód</button>
       <button id="help-btn">Súgó</button>
       <button id="fullscreen">Teljes képernyő</button>
