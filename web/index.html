@@ -397,6 +397,8 @@
           <input type="radio" name="scen" id="s-waves" value="waves" checked><label for="s-waves">Hullámok</label>
           <input type="radio" name="scen" id="s-duel" value="duel"><label for="s-duel">Párbaj 1v1</label>
           <input type="radio" name="scen" id="s-surv" value="survival"><label for="s-surv">Túlélés</label>
+          <input type="radio" name="scen" id="s-strike" value="strike"><label for="s-strike">Csapásmérés</label>
+          <input type="radio" name="scen" id="s-test" value="test"><label for="s-test">Tesztrepülés</label>
           <input type="radio" name="scen" id="s-race" value="race"><label for="s-race">Gyűrűverseny</label>
           <input type="radio" name="scen" id="s-canyon" value="canyon"><label for="s-canyon">Kanyonfutam</label>
           <input type="radio" name="scen" id="s-tube" value="tube"><label for="s-tube">Alagútfutam</label>
@@ -438,6 +440,23 @@
         <span class="label">Ellenfél</span>
         <div id="foe-pick" class="pick chips" aria-label="Ellenfelek (több is választható)"></div>
         <span class="hint" id="foe-hint"></span>
+      </div>
+      <div class="row" id="test-row" hidden>
+        <span class="label">Tesztrepülés</span>
+        <div class="seg" role="radiogroup" aria-label="Fegyverzet a tesztrepüléshez">
+          <input type="radio" name="tarm" id="ta-ag" value="ag" checked><label for="ta-ag">Bomba + rakéta</label>
+          <input type="radio" name="tarm" id="ta-aa" value="aa"><label for="ta-aa">Légiharc</label>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Sérülés a tesztrepülésben">
+          <input type="radio" name="tdmg" id="td-on" value="on" checked><label for="td-on">Sérülés be</label>
+          <input type="radio" name="tdmg" id="td-off" value="off"><label for="td-off">Sérülés ki</label>
+        </div>
+        <span class="hint">végtelen lőszer és üzemanyag, 3 céldrón és egy lőtér (nem lőnek vissza)</span>
+      </div>
+      <div class="row">
+        <span class="label">Lőszer</span>
+        <div class="seg" role="radiogroup" aria-label="Lőszeröv" id="belt-pick"></div>
+        <span class="hint" id="belt-hint"></span>
       </div>
       <div class="row">
         <span class="label">Játékmód</span>

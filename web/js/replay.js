@@ -31,7 +31,7 @@ export class Recorder {
     if (i === undefined) {
       i = this.acs.length; this.ids.set(ac, i);
       this.acs.push({ ac, spec: ac.spec, name: ac.name, team: ac.team, isPlayer: ac.isPlayer, livery: ac.livery, skin: ac.skin,
-        outfit: ac.outfit, tracerColor: ac.tracerColor, loadout: ac.loadout, missiles: ac.missiles, dmv: -1 });
+        outfit: ac.outfit, tracerColor: ac.tracerColor, loadout: ac.loadout, missiles: ac.missiles, belt: ac.gun && ac.gun.belt, dmv: -1 });
     }
     return i;
   }
@@ -60,7 +60,7 @@ export class Recorder {
     const ms = world.missiles, m = new Float32Array(ms.length * MK);
     ms.forEach((mi, k) => {
       const o = k * MK;
-      if (!this.mis.has(mi.id)) this.mis.set(mi.id, { spec: mi.spec, shooter: mi.shooter ? this.idOf(mi.shooter) : -1 });
+      if (!this.mis.has(mi.id)) this.mis.set(mi.id, { spec: mi.spec, shooter: mi.shooter && mi.shooter.fm ? this.idOf(mi.shooter) : -1 });
       m[o] = mi.id; m[o + 1] = mi.pos.x; m[o + 2] = mi.pos.y; m[o + 3] = mi.pos.z;
       m[o + 4] = mi.dir.x; m[o + 5] = mi.dir.y; m[o + 6] = mi.dir.z;
       m[o + 7] = mi.vel.x; m[o + 8] = mi.vel.y; m[o + 9] = mi.vel.z; m[o + 10] = mi.burning ? 1 : 0;
@@ -132,7 +132,7 @@ export class Replay {
     p.replayId = id; p.wasPlayer = a.isPlayer; p.pilot = null;
     p.bayLevel = 0; p.bayOpen = () => p.bayLevel;
     Object.defineProperty(p, 'bayOpenAny', { get: () => p.bayLevel });
-    p.gunAcc = 0;
+    p.gunAcc = 0; if (a.belt) p.gun.belt = a.belt;
     this.puppets.set(id, p);
     return p;
   }
@@ -254,7 +254,8 @@ export class Replay {
       const muzzle = add(p.pos, xform(p.quat, p.spec.gunPos ? V(...p.spec.gunPos) : V(0, 4, 0)));
       for (let i = 0; i < n; i++) {
         p.gun.count = (p.gun.count || 0) + 1;
-        if (p.gun.count % 2) continue;                   // only the tracers are seen
+        const tr = p.gun.belt ? p.gun.belt.tracer : 2;
+        if (!tr || p.gun.count % tr) continue;            // only the tracers are seen
         const vel = add(p.vel, mul(p.forward, sp.muzzle));
         W.bullets.push({ pos: add(muzzle, mul(vel, dt * i / Math.max(1, n))), vel, age: 0, owner: p, alive: true, tracer: true, spec: sp });
       }

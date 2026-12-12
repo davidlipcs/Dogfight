@@ -78,7 +78,8 @@ export class Sounds {
   stopAll() { for (const k of Object.keys(this.loops)) this.loop(k, false); }
   handleEvent(kind, d, player) {
     if (!this.ctx || !player) return;
-    if (kind === 'launch' && d.shooter === player) this.play('launch', 0.8);
+    if (kind === 'launch' && d.shooter === player) this.play('launch', d.missile && d.missile.ag ? 0.35 : 0.8);
+    else if (kind === 'ghit' && d.shooter === player) this.play('hit', 0.3);
     else if (kind === 'explosion') {
       const dist = len(sub(d.pos, player.pos));
       if (dist < 12000) this.play('explosion', Math.max(0.15, 1 - dist / 12000), 0.8 + 0.3 * Math.random());

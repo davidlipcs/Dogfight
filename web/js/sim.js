@@ -2,9 +2,10 @@
 import { V, add, sub, mul, len, copy, norm, qheading, xform, rng, DEG } from './util.js';
 import { toLocal } from './util.js';
 import { FlightModel, Controls } from './flight.js';
-import { AIM9M, IR, ARH, MISSILES } from './specs.js';
+import { AIM9M, IR, ARH, MISSILES, AG_WEAPONS } from './specs.js';
 import { IRSeeker, Radar, RWR, Missile, Gun, Flare, Chaff, STT, updateBullets } from './weapons.js';
 import { DamageModel, partAt, fragmentPoint, PART_NAME, vneOf } from './damage.js';
+import { Ordnance, roundOf } from './ground.js';
 
 const STORE_DRAG_AREA = 0.031;                     // m^2 of drag area per missile with its launcher
 const ASSIST_IR_FOV = 10, ASSIST_IR_CONE = 30;     // player lock assist: seeker search cone / F-key cone (deg;
@@ -52,21 +53,27 @@ export class Aircraft {
   rearm() {
     // a loadout is a name from spec.loadouts or a {station: weapon} table (the menu's loadout editor)
     const layout = typeof this.loadout === 'object' ? this.loadout : this.spec.loadouts[this.loadout] || this.spec.loadouts.default;
-    this.stations = Object.keys(layout).map(Number).filter((n) => this.spec.stations[n] && (!this.spec.pylons[n] || this.spec.pylons[n].includes(layout[n]))).sort((a, b) => a - b)
-      .map((n) => ({ number: n, key: layout[n], spec: this.missileSpec(layout[n]), mount: V(...this.spec.stations[n]), loaded: true, launch: null }));
+    // (bombs and rocket pods go on any station: the strike loadout, specs.js agLoadout)
+    this.stations = Object.keys(layout).map(Number).filter((n) => this.spec.stations[n] && (!this.spec.pylons[n] || this.spec.pylons[n].includes(layout[n]) || AG_WEAPONS[layout[n]]))
+      .sort((a, b) => a - b)
+      .map((n) => {
+        const spec = this.missileSpec(layout[n]);
+        return { number: n, key: layout[n], spec, mount: V(...this.spec.stations[n]), loaded: true, launch: null, rounds: spec.rounds || 0 };
+      });
     this.gun.reload();
     this.flares = this.spec.cm.flares; this.chaff = this.spec.cm.chaff;
     if (!this.selected || this.missileCount(this.selected) === 0) this.selected = this.stations[0]?.key ?? null;
     this.updateStores();
   }
   updateStores() {
-    const loaded = this.stations.filter((s) => s.loaded);
-    this.fm.storeMass = loaded.reduce((m, s) => m + s.spec.mass, 0);
-    this.fm.storeCd = this.spec.bays ? 0 : STORE_DRAG_AREA * loaded.length / this.spec.wingArea;     // F-22: all inside
+    // a rocket pod stays on its pylon when empty (its weight and drag with it); a bomb is bigger than a missile
+    const hung = this.stations.filter((s) => s.loaded || s.spec.ag === 'rocket');
+    this.fm.storeMass = hung.reduce((m, s) => m + (s.spec.rounds ? s.spec.podMass + (s.spec.mass - s.spec.podMass) * s.rounds / s.spec.rounds : s.spec.mass), 0);
+    this.fm.storeCd = this.spec.bays ? 0 : STORE_DRAG_AREA * hung.reduce((n, s) => n + (s.spec.ag ? 1.8 : 1), 0) / this.spec.wingArea;     // F-22: all inside
   }
-  missileCount(key) { return this.stations.filter((s) => s.loaded && !s.launch && s.key === key).length; }
+  missileCount(key) { return this.stations.reduce((n, s) => n + (s.loaded && !s.launch && s.key === key ? s.rounds || 1 : 0), 0); }
   weaponKeys() { return [...new Set(this.stations.map((s) => s.key))]; }
-  missileSpec(key) { return this.missiles[key] || MISSILES[key]; }
+  missileSpec(key) { return this.missiles[key] || MISSILES[key] || AG_WEAPONS[key]; }
   get selectedSpec() { return this.selected ? this.missileSpec(this.selected) : null; }
   select(key) {
     if (!this.weaponKeys().includes(key)) return false;
@@ -149,6 +156,7 @@ export class Aircraft {
 
   fireMissile(world) {
     if (!this.alive || !this.selected) return null;
+    if (this.selectedSpec && this.selectedSpec.ag) return this.fireAG(world);
     const byNum = new Map(this.stations.map((s) => [s.number, s]));
     const st = this.spec.firingOrder.map((n) => byNum.get(n)).find((s) => s && s.loaded && !s.launch && s.key === this.selected);
     if (!st) { world.emit('message', { to: this, text: `NINCS TÖBB ${this.selected}`, level: 'warn' }); return null; }
@@ -168,7 +176,48 @@ export class Aircraft {
     this.afterLaunch();
     return m;
   }
+  // bombs (one per press, outside in, the bay ones through the doors) and rockets (one from each loaded pod)
+  fireAG(world) {
+    const key = this.selected, sp = this.selectedSpec;
+    if (sp.ag === 'rocket') {
+      const pods = this.stations.filter((s) => s.key === key && s.loaded);
+      if (!pods.length) { world.emit('message', { to: this, text: 'NINCS TÖBB RAKÉTA', level: 'warn' }); return null; }
+      for (const st of pods) this.releaseAG(st, world);
+      this.afterLaunch();
+      return { spec: sp, ag: 'rocket', n: pods.length };
+    }
+    const order = [...this.spec.firingOrder, ...this.stations.map((s) => s.number).filter((n) => !this.spec.firingOrder.includes(n))];
+    const byNum = new Map(this.stations.map((s) => [s.number, s]));
+    const st = order.map((n) => byNum.get(n)).find((s) => s && s.loaded && !s.launch && s.key === key);
+    if (!st) { world.emit('message', { to: this, text: 'NINCS TÖBB BOMBA', level: 'warn' }); return null; }
+    if (this.spec.bays) {
+      const L = this.spec.launch, timing = L[key] || L['AIM-120A'] || Object.values(L)[0];
+      st.launch = { t: 0, target: null, axis: null, released: false, timing };
+      this.afterLaunch();
+      return { spec: sp, ag: 'bomb', pending: true };
+    }
+    this.releaseAG(st, world);
+    this.afterLaunch();
+    return { spec: sp, ag: 'bomb' };
+  }
+  releaseAG(st, world) {
+    const q = this.quat, sp = st.spec, round = roundOf(sp), pos = add(this.pos, xform(q, st.mount));
+    let o;
+    if (sp.ag === 'rocket') {
+      // the pods are boresighted to converge at 1200 m, each rocket a little off (4 mrad)
+      const s = 0.004, dir = norm(add(add(this.forward, mul(this.fm.right, this.rnd.gauss(0, s) - st.mount.x / 1200)), mul(this.fm.up, this.rnd.gauss(0, s))));
+      o = new Ordnance(round, this, add(pos, mul(dir, 1.2)), add(this.vel, mul(dir, 45)), dir);
+      st.rounds--; st.loaded = st.rounds > 0;
+    } else {
+      o = new Ordnance(round, this, pos, sub(this.vel, mul(this.fm.up, sp.eject || 3)), this.forward);
+      st.loaded = false;
+    }
+    this.updateStores();
+    world.addOrdnance(o);
+    return o;
+  }
   release(st, target, axis, world, eject) {
+    if (st.spec.ag) return this.releaseAG(st, world);
     const q = this.quat;
     const pos = add(this.pos, xform(q, st.mount));
     const vel = sub(this.vel, mul(this.fm.up, eject));
@@ -179,7 +228,9 @@ export class Aircraft {
   }
   afterLaunch() {
     if (this.missileCount(this.selected) === 0) {
-      const other = this.weaponKeys().find((k) => this.missileCount(k) > 0);
+      // out of bombs: the next ground weapon first (rockets after bombs), then the missiles
+      const ag = !!this.selectedSpec?.ag, keys = this.weaponKeys().filter((k) => this.missileCount(k) > 0);
+      const other = keys.find((k) => !!this.missileSpec(k).ag === ag) || keys[0];
       if (other) this.select(other);
     }
   }
@@ -335,12 +386,15 @@ export class World {
   constructor(terrain, seed = 1) {
     this.terrain = terrain; this.rnd = rng(seed);
     this.aircraft = []; this.missiles = []; this.bullets = []; this.flares = []; this.chaff = []; this.events = [];
+    this.ground = null;                               // ground targets (ground.js GroundForces): strike, test flight
     this.time = 0; this.acc = 0; this.sensorAcc = 0; this.aiAcc = 0;
   }
   emit(kind, data) { this.events.push([kind, data]); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   addAircraft(a) { this.aircraft.push(a); return a; }
   addMissile(m) { this.missiles.push(m); this.emit('launch', { missile: m, shooter: m.shooter }); }
+  // bombs and rockets fly with the missiles; a bomb makes no launch (no motor, no smoke, no "fox")
+  addOrdnance(o) { this.missiles.push(o); this.emit(o.ag === 'rocket' ? 'launch' : 'release', { missile: o, shooter: o.shooter }); }
   addFlare(f) { this.flares.push(f); this.emit('flare', { flare: f }); }
   addChaff(c) { this.chaff.push(c); this.emit('chaff', { chaff: c }); }
   heatSources() { return this.aircraft.filter((a) => a.alive || (a.burning && !a.crashed)).concat(this.flares); }
@@ -353,6 +407,7 @@ export class World {
       this.physics(PHYS_DT); this.acc -= PHYS_DT;
       if (++steps >= 12) { this.acc = 0; break; }
     }
+    if (this.ground) this.ground.update(frameDt, this);
     updateBullets(this, frameDt);
     this.missiles = this.missiles.filter((m) => m.alive);
     this.flares = this.flares.filter((f) => f.alive);
@@ -392,6 +447,7 @@ export class World {
         ac.takeDamage(dmg / n, m.shooter, sp.name, this, at);
       }
     }
+    if (ground && this.ground) this.ground.blast(pos, { lethal: rLethal, radius: rDamage, damage: sp.damage }, m.shooter, sp.name, this);
     this.emit('explosion', { pos: copy(pos), size: (selfDestruct ? 0.8 : (sp.damage >= 150 ? 1.6 : 1.2)) * (k > 1 ? 1.5 : 1), ground, kind: 'warhead' });
     this.emit('missile_end', { missile: m });
   }

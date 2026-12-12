@@ -1,10 +1,12 @@
 // Browser entry point: asset loading, camera, input, game flow and the main loop (port of dogfight/game.py,
 // camera.py and controls.py).
 import { THREE, V, add, sub, mul, dot, cross, len, norm, clamp, DEG, qaxis, qmul, qlook, fwdOf, upOf, xform, rng, copy } from './util.js';
-import { AIRCRAFT, BANDITS, TRAINERS, PLAYER_MISSILES, BANDIT_MISSILES, IR, buildLoadout, loadoutLimits, PLANE_GROUPS, missilesFor, WEAPON_CLASS } from './specs.js';
+import { AIRCRAFT, BANDITS, TRAINERS, PLAYER_MISSILES, BANDIT_MISSILES, IR, buildLoadout, loadoutLimits, PLANE_GROUPS, missilesFor, WEAPON_CLASS, agLoadout } from './specs.js';
 import { Terrain } from './terrain.js';
 import { Aircraft, World } from './sim.js';
-import { PlayerPilot, AIPilot, WingmanPilot, steerTowards } from './ai.js';
+import { BELTS } from './weapons.js';
+import { PlayerPilot, AIPilot, WingmanPilot, DronePilot, steerTowards } from './ai.js';
+import { GroundForces, UNITS } from './ground.js';
 import { Models, SceneView } from './render.js';
 import { parseGLB } from './glb.js';
 import { HUD, pipRect } from './hud.js';
@@ -463,11 +465,14 @@ class Game {
     this.net.reset(); this.myFin = null; this.versusShown = null;
     this.bt = { charge: 1, active: 0 };
     this.threats.clear(); this.hitBy.clear();
+    this.setupGround();
     this.spawnPlayer();
     this.startTutorial();
     if (!this.opts.activity) this.base.build();         // the buildings stand at every base
   }
   get scenario() { return this.opts.tutorial ? 'waves' : this.opts.scenario || 'waves'; }
+  // bombs and rockets under the wings: strike, and the test flight when its armament is set to it
+  agWanted() { return !this.opts.tutorial && (this.scenario === 'strike' || (this.scenario === 'test' && this.opts.testArm !== 'aa')); }
   // the optional guided flight (main menu -> Oktatás); no enemy waves while it runs
   startTutorial() {
     $('tutorial').hidden = true;
@@ -478,7 +483,9 @@ class Game {
     const ps = this.hangar.pilotSkin;
     if (ps) this.radio.portraits.you = pilotSvg(ps);                  // the bought flight outfit shows on the radio portrait
     this.radio.cleared = { taxi: false, takeoff: false, land: false };
-    this.nav.zone = { ...ZONE, engage: ZONE.r + ENGAGE_MARGIN }; this.state.missionLine = '';
+    const tr = this.testRange;
+    this.nav.zone = tr ? { x: tr.x, y: tr.y, r: 1500, engage: 1500, label: 'LŐTÉR' } : { ...ZONE, engage: ZONE.r + ENGAGE_MARGIN };
+    this.state.missionLine = '';
     if (this.player) this.player.autopilot = null;
     // a career activity (career mode: back seat, school, mission) takes the tutorial's place: no free waves
     this.tutorial = this.opts.activity ? this.opts.activity(this) : this.opts.tutorial ? new Tutorial(this) : null;
@@ -517,7 +524,8 @@ class Game {
   spawnPlayer() {
     const w = this.world;
     if (this.player) w.aircraft = w.aircraft.filter((a) => a !== this.player);
-    const sc = this.scenario, duel = sc === 'duel', canyon = sc === 'canyon', tube = sc === 'tube', free = sc === 'free', pvp = sc === 'pvp', race = sc === 'race' || canyon || tube, air = this.opts.airStart || duel || race || free || pvp, field = this.terrain.airfield;
+    const sc = this.scenario, duel = sc === 'duel', canyon = sc === 'canyon', tube = sc === 'tube', free = sc === 'free', pvp = sc === 'pvp', race = sc === 'race' || canyon || tube, test = sc === 'test' && this.testRange,
+      air = this.opts.airStart || duel || race || free || pvp || test, field = this.terrain.airfield;
     let pos, heading = 0, speed = 0;
     if (race) {
       // ring race: 3 km north of the base, heading north, the first ring ahead
@@ -545,6 +553,11 @@ class Game {
       const i = Math.max(0, mates.indexOf(me)), side = me.tm ? 1 : -1;
       pos = V(ZONE.x + side * 7000, ZONE.y + (i - (mates.length - 1) / 2) * 700, 5000);
       pos.z = Math.max(pos.z, this.terrain.height(pos.x, pos.y) + 1500); speed = 250; heading = me.tm ? 270 : 90;
+    } else if (test) {
+      // test flight: 7 km before the range, 1500 m above it, heading for it
+      const s = this.testRange, dx = s.x - field.x, dy = s.y - field.y, dl = Math.hypot(dx, dy) || 1;
+      pos = V(s.x - dx / dl * 7000, s.y - dy / dl * 7000, 0);
+      pos.z = Math.max(this.terrain.height(s.x, s.y), this.terrain.height(pos.x, pos.y)) + 1500; speed = 230; heading = Math.atan2(dx, dy) / DEG;
     } else if (free) {
       // free flight (together with a friend): over the base, heading north
       pos = V(field.x, field.y + 2500, 0); pos.z = Math.max(1800, this.terrain.height(pos.x, pos.y) + 900); speed = 230;
@@ -574,8 +587,10 @@ class Game {
     const hg = this.hangar, base = AIRCRAFT[this.opts.aircraft] || TRAINERS[this.opts.aircraft] || AIRCRAFT.f16;
     const spec = this.opts.benchmark ? base : hg.upgraded(base);
     const ac = new Aircraft(spec, `Te (${spec.callsign} 1)`, 'blue', pos, heading, speed, { isPlayer: true, livery: 'viper', lockAssist: true,
-      missiles: missilesFor(spec, false), loadout: spec.trainer ? 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
+      missiles: missilesFor(spec, false), loadout: spec.trainer ? 'default' : this.agWanted() ? agLoadout(spec) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
       outfit: hg.pilotSkin, skin: hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
+    ac.gun.belt = BELTS[this.opts.belt] || BELTS.mixed;            // the ammunition belt chosen in the menu
+    if (this.agWanted()) { const ks = ac.weaponKeys(); ac.select(ks.find((k) => ac.missileSpec(k).ag === 'bomb') || ks.find((k) => ac.missileSpec(k).ag) || ac.selected); }
     this.cam.eye = this.models.types[spec.model].eye.clone();
     this.cam.panel = this.models.types[spec.model].panel.clone();
     this.cam.panelFov = this.models.types[spec.model].panelFov;
@@ -601,7 +616,72 @@ class Game {
       this.hud.message(t, 'good', 9, 'tips');
     }
   }
-  wantWingman() { return !!this.opts.wingman && !this.opts.tutorial && this.scenario !== 'duel' && this.scenario !== 'race' && this.scenario !== 'canyon' && this.scenario !== 'tube' && this.scenario !== 'free' && this.scenario !== 'pvp' && !this.opts.benchmark && !this.net.active; }
+  wantWingman() { return !!this.opts.wingman && !this.opts.tutorial && this.scenario !== 'duel' && this.scenario !== 'race' && this.scenario !== 'canyon' && this.scenario !== 'tube' && this.scenario !== 'free' && this.scenario !== 'pvp' && this.scenario !== 'test' && !this.opts.benchmark && !this.net.active; }
+  // ---------------------------------------------------------------- ground attack (ground.js)
+  // strike: target areas one after the other; test flight: a range near the base whose targets do not shoot
+  setupGround() {
+    const sc = this.scenario, field = this.terrain.airfield;
+    this.testRange = null; this.drones = [];
+    if ((sc !== 'strike' && sc !== 'test') || this.opts.tutorial) return;
+    const skill = { easy: 0.25, normal: 0.55, hard: 0.8, ace: 1 }[this.opts.difficulty] ?? 0.55;
+    const gf = this.world.ground = new GroundForces(this.terrain, Math.floor(this.rnd() * 1e9), { skill, passive: sc === 'test' });
+    if (sc === 'test') {
+      this.testRange = gf.addRange(field.x + (ZONE.x - field.x) * 0.3, field.y + (ZONE.y - field.y) * 0.3);   // marked in startTutorial
+    } else this.state.waveTimer = 2;                 // the first area shows up at once
+  }
+  // a new target area in the combat zone; from the second one on, fighters guard it
+  spawnStrike() {
+    const st = this.state, gf = this.world.ground, r = this.rnd, p = this.player;
+    st.wave++;
+    gf.time = this.world.time; gf.prune(2);
+    const a = r() * Math.PI * 2, d = ZONE.r * (0.25 + 0.35 * r());
+    const site = st.site = gf.addStrikeArea(ZONE.x + Math.cos(a) * d, ZONE.y + Math.sin(a) * d, Math.min(2, st.wave - 1), { name: `${st.wave}. célterület` });
+    this.nav.zone = { x: site.x, y: site.y, r: 2500, engage: 2500 + ENGAGE_MARGIN, label: 'CÉLTERÜLET' };
+    st.waveActive = true; st.reserve = 0; st.spawned = st.spawned || 0;
+    const fighters = st.wave >= 2 ? Math.min(st.wave - 1, 3) : 0;
+    if (fighters) this.spawnEnemies(fighters, 0);
+    const km = Math.hypot(site.x - p.pos.x, site.y - p.pos.y) / 1000;
+    this.hud.message(`${st.wave}. CÉLTERÜLET (${km.toFixed(0)} km): harckocsioszlop, légvédelem, hangárok${fighters ? ` – ${fighters} vadász védi` : ''}. Pusztítsd el a tankokat, teherautókat és hangárokat!`, 'warn', 7);
+  }
+  // test flight: three drones circling the range (a new one comes when one is shot down), the targets stand up
+  // again, the weapons and the fuel never run out
+  testStep(dt) {
+    const p = this.player, gf = this.world.ground, s = this.testRange;
+    if (!gf || !s) return;
+    this.drones = this.drones.filter((d) => d.alive || this.world.time - d.deathTime < 6);
+    for (let i = this.drones.length; i < 3; i++) {
+      const R = 2600 + i * 900, alt = this.terrain.height(s.x, s.y) + 1400 + i * 500, a = this.rnd() * Math.PI * 2;
+      const pos = V(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R, alt), dir = i % 2 ? -1 : 1;
+      const spec = BANDITS[['su35', 'mig29', 'f16'][i]] || BANDITS.f16;
+      const ac = new Aircraft(spec, `Céldrón ${i + 1}`, 'red', pos, Math.atan2(-Math.sin(a) * dir, Math.cos(a) * dir) / DEG, 210,
+        { livery: 'viper', missiles: missilesFor(spec, true), loadout: {}, rnd: rng(Math.floor(this.rnd() * 1e9)) });
+      new DronePilot(ac, s.x, s.y, R, alt, dir);
+      this.world.addAircraft(ac); this.drones.push(ac);
+    }
+    for (const u of gf.units) if (u.deadAt !== null && this.world.time - u.deadAt > 20) gf.revive(u);
+    if (!p.alive) return;
+    p.invulnerable = this.opts.testDamage === 'off';
+    p.gun.ammo = p.gun.spec.ammo; p.flares = p.spec.cm.flares; p.chaff = p.spec.cm.chaff;
+    if (p.fm.fuel < p.spec.internalFuel * 0.5) p.fm.fuel = p.spec.internalFuel;
+    for (const st of p.stations) {
+      if (st.loaded && (!st.spec.rounds || st.rounds === st.spec.rounds)) { st.reload = undefined; continue; }
+      st.reload = (st.reload ?? 1.5) - dt;
+      if (st.reload <= 0) { st.loaded = true; st.rounds = st.spec.rounds || 0; st.reload = undefined; p.updateStores(); }
+    }
+  }
+  // a ground target destroyed: points for the player (and the wingman)
+  groundKill(d) {
+    const p = this.player, u = d.unit;
+    if (d.killer === p) {
+      const st = this.state, mult = { easy: 0.6, normal: 1, hard: 1.5, ace: 2 }[this.opts.difficulty] || 1, pts = Math.round(u.def.score * mult);
+      st.groundKills = (st.groundKills || 0) + 1;
+      if (this.scenario !== 'test') this.addScore(pts);
+      this.hud.popup(`${this.scenario === 'test' ? '' : `+${pts} `}${u.def.name.toUpperCase()}`, 'rgba(255,140,64,0.95)');
+      this.sounds.play('splash', 0.45);
+      const gf = this.world.ground, left = st.site ? gf.primaryLeft(st.site) : 0;
+      if (this.scenario === 'strike' && left > 0 && u.def.primary) this.hud.message(`CÉL MEGSEMMISÍTVE – még ${left}`, 'good', 2, 'gk');
+    } else if (d.killer === this.wingman && this.wingman) { this.addScore(25); this.hud.popup(`+25 KÍSÉRŐ: ${u.def.name}`, 'rgba(115,217,255,0.95)'); }
+  }
   // ---------------------------------------------------------------- playing together (net.js, session.js)
   // the ghosts and the shared enemies (session.js); once a second the race progress
   netStep(dt) {
@@ -663,6 +743,7 @@ class Game {
   spawnWave() {
     const st = this.state, p = this.player, r = this.rnd;
     if (this.scenario === 'duel') { this.spawnDuel(); return; }
+    if (this.scenario === 'strike' && this.world.ground) { this.spawnStrike(); return; }
     st.wave++;
     if (this.wantWingman() && (!this.wingman || !this.wingman.alive)) this.spawnWingman();
     this.career.best('bestWave', st.wave);
@@ -780,7 +861,8 @@ class Game {
     switch (k) {
       case 'Space': {
         const m = p.fireMissile(this.world);
-        if (m) msg(m.pending ? `${m.spec.guidance === IR ? 'FOX 2' : 'FOX 3'} - fegyvertér nyílik` : m.spec.guidance === IR ? 'FOX 2' : 'FOX 3');
+        if (m && m.ag) msg(m.ag === 'bomb' ? (m.pending ? 'BOMBA – nyílik a fegyvertér' : 'BOMBA LEOLDVA') : 'RAKÉTÁK!', 'info', 1);
+        else if (m) msg(m.pending ? `${m.spec.guidance === IR ? 'FOX 2' : 'FOX 3'} - fegyvertér nyílik` : m.spec.guidance === IR ? 'FOX 2' : 'FOX 3');
         break;
       }
       case 'f':
@@ -802,6 +884,13 @@ class Game {
       case 'r': p.radar.togglePower(); msg(`RADAR ${p.radar.on ? 'BE' : 'KI'}`, 'info', 1.2); break;
       case '1': if (p.select('AIM-9M')) msg('AIM-9M', 'info', 1); break;
       case '2': if (p.select('AIM-120A')) msg('AIM-120A', 'info', 1); break;
+      case '3': {                     // bombs <-> rockets
+        const ags = p.weaponKeys().filter((k) => p.missileSpec(k).ag);
+        if (!ags.length) { msg('Ezen a gépen nincs bomba vagy rakéta (Csapásmérés vagy Tesztrepülés)', 'warn'); break; }
+        const next = ags[(ags.indexOf(p.selected) + 1) % ags.length];
+        if (p.select(next)) msg(`${p.missileSpec(next).label || next}  (${p.missileCount(next)})`, 'info', 1.2);
+        break;
+      }
       case 'Tab':
         if (p.toggleExtreme()) msg(p.extreme ? 'EXTRÉM MÓD BE - tolóerő-vektorálás, 9 G, teljes húzás = Cobra' : 'EXTRÉM MÓD KI', p.extreme ? 'warn' : 'info', 2.5);
         else if (p.spec.tvcAlways) msg('F-22: a tolóerő-vektorálás mindig be van kapcsolva', 'info');
@@ -910,7 +999,8 @@ class Game {
     if (r && !r.locked && !r.pending) r.quickLock(this.world, this.pilot.aim, 40);
     const t = r && (r.locked || r.pending);
     if (!t) return;
-    const d = len(sub(t.pos, p.pos)), keys = p.weaponKeys().filter((k) => p.missileCount(k) > 0);
+    if (p.selectedSpec && p.selectedSpec.ag) return;            // bombing: the pilot changes weapons himself (3)
+    const d = len(sub(t.pos, p.pos)), keys = p.weaponKeys().filter((k) => p.missileCount(k) > 0 && !p.missileSpec(k).ag);
     const ir = keys.find((k) => p.missileSpec(k).guidance === IR), rad = keys.find((k) => p.missileSpec(k).guidance !== IR);
     const want = d < 3500 ? ir || rad : d > 4200 ? rad || ir : null;
     if (want && p.selected !== want) p.select(want);
@@ -1143,6 +1233,7 @@ class Game {
     v.fx.clear(); v.pip = null;
     this.rec.paused = true;
     this.replay = new Replay(this.rec, v, this.sounds);
+    this.replay.world.ground = this.world.ground || null;          // (drawn at the replay's time: ground.js place)
     v.world = this.replay.world;
     this.state.paused = true;
     this.showOverlay(null);
@@ -1375,6 +1466,7 @@ class Game {
       if (kind === 'launch' && d.missile && d.missile.shooter === this.wingman) this.radio.event('wing_fox');
       if (kind === 'kill' && d.killer === this.wingman) this.radio.event('wing_splash');
     }
+    if (kind === 'groundkill') { this.groundKill(d); return; }
     if (kind !== 'kill') return;
     const st = this.state, p = this.player, scen = this.scenario;
     if (d.victim === p && p.ejected) { this.hud.message('Az elhagyott gép lezuhant – a pilóta életben van', 'info', 3, 'eject'); return; }
@@ -1445,6 +1537,7 @@ class Game {
       this.pad.rumble(0.9, 0.6, 260); if (d.missile) this.hitBy.add(d.missile);
       this.cam.kick = Math.max(this.cam.kick || 0, d.missile ? 0.9 : 0.22);
     }
+    else if (kind === 'launch' && d.shooter === p && d.missile && d.missile.ag) this.pad.rumble(0.15, 0.3, 90);
     else if (kind === 'launch' && d.shooter === p) {
       this.pad.rumble(0.25, 0.5, 160);
       if (!this.tutorial) this.career.data.missilesFired++;
@@ -1602,6 +1695,11 @@ class Game {
       const r = this.race, t = r.time + r.penalty, left = CANYON_LIMIT - t;
       return `KANYONFUTÁS · ${r.hit ? 'célpont találva · húzz fel!' : 'cél: a völgy végén'} · ${fmtTime(t)} / ${fmtTime(CANYON_LIMIT)}${left < 0 ? ' · LEJÁRT' : ''}${r.penalty ? ` · radar +${r.penalty} s` : ''} · rekord ${fmtTime(r.best)}${this.friendLine()}`;
     }
+    if (this.scenario === 'strike') {
+      const gf = this.world.ground, left = st.site && gf ? gf.primaryLeft(st.site) : 0, def = st.site && gf ? gf.defenceLeft(st.site) : 0;
+      return `CSAPÁSMÉRÉS · ${st.wave ? `${st.wave}. célterület · hátra ${left} cél · légvédelem ${def}` : 'az első célterület hamarosan'} · ${st.groundKills || 0} megsemmisítve · 3: bomba/rakéta`;
+    }
+    if (this.scenario === 'test') return `TESZTREPÜLÉS · végtelen lőszer · sérülés ${this.opts.testDamage === 'off' ? 'KI' : 'BE'} · céldrónok és lőtér · 3: bomba/rakéta`;
     if (this.scenario === 'duel') return `PÁRBAJ · győzelem ${st.duelWins} · vereség ${st.duelLosses}${st.duelStreak > 1 ? ` · ${st.duelStreak} egymás után` : ''}`;
     if (this.scenario === 'survival') return `TÚLÉLÉS · egy életed van · rekord: ${this.career.data.bestSurvival || 0}. hullám`;
     return this.wingman ? `KÍSÉRŐ: ${this.wingman.alive ? 'a levegőben' : 'lelőtték, a következő hullámmal visszajön'}` : '';
@@ -1713,6 +1811,7 @@ class Game {
       st.subBanner = '';
       this.hud.message('SIKERES FELSZÁLLÁS - húzd be a futóművet (G)', 'good', 4);
     }
+    if (this.scenario === 'test') { this.testStep(dt); return; }
     if (this.scenario === 'race' || this.scenario === 'canyon' || this.scenario === 'tube' || this.scenario === 'free') return;
     // the waves: a team fight has none, in a room's co-op fight the host runs them (session.js)
     const waves = this.scenario !== 'pvp' && !this.net.guest;
@@ -1725,10 +1824,18 @@ class Game {
         this.hud.message(`ERŐSÍTÉS: még ${n} ellenség érkezik${st.reserve ? ` (utána még ${st.reserve})` : ''}`, 'warn', 4, 'reinf');
       }
     }
-    if (waves && !this.tutorial && st.waveActive && !(st.reserve > 0) && !this.enemiesAlive().length) {
+    const targetsLeft = this.scenario === 'strike' && st.site && this.world.ground ? this.world.ground.primaryLeft(st.site) : 0;
+    if (waves && !this.tutorial && st.waveActive && !(st.reserve > 0) && !this.enemiesAlive().length && !targetsLeft) {
       st.waveActive = false; st.waveTimer = WAVE_DELAY;
       const scen = this.scenario;
-      if (scen === 'duel') {
+      if (scen === 'strike') {
+        const bonus = 200 * st.wave;
+        this.addScore(bonus);
+        this.hud.popup(`+${bonus} CÉLTERÜLET`, 'rgba(255,200,64,0.95)');
+        this.hud.message('CÉLTERÜLET MEGSEMMISÍTVE – a bázison újrafegyverezhetsz; a következő célterület 20 s múlva jön', 'good', 6);
+        this.sounds.play('medal', 0.6);
+        st.waveTimer = 20;
+      } else if (scen === 'duel') {
         st.duelWins++; st.duelStreak++; this.addScore(300); this.career.data.duelWins++;
         this.hud.popup('+300 PÁRBAJ', 'rgba(255,200,64,0.95)');
         this.hud.message('PÁRBAJ MEGNYERVE - a következő ellenfél pár másodperc múlva jön', 'good', 4);
@@ -1751,10 +1858,10 @@ class Game {
     // arcade: every fired missile comes back on its rail RELOAD_TIME seconds later
     if (this.opts.mode === 'arcade') {
       for (const s of p.stations) {
-        if (s.loaded) { s.reload = undefined; continue; }
+        if (s.loaded && (!s.spec.rounds || s.rounds === s.spec.rounds)) { s.reload = undefined; continue; }
         s.reload = (s.reload ?? RELOAD_TIME) - dt;
         if (s.reload <= 0) {
-          s.loaded = true; s.reload = undefined; p.updateStores();
+          s.loaded = true; s.rounds = s.spec.rounds || 0; s.reload = undefined; p.updateStores();
           if (!p.selected || p.missileCount(p.selected) === 0) p.select(s.key);
           this.hud.message(`${s.key} ÚJRATÖLTVE`, 'good', 1.5, 'reload');
         }
@@ -1913,10 +2020,11 @@ async function boot() {
     `<input type="radio" name="plane" id="p-${k}" value="${k}"${k === 'f16' ? ' checked' : ''}><label for="p-${k}">${ALL[k].short}</label>`).join('')}</div>`).join('');
   $('foe-pick').innerHTML = PLANE_GROUPS.filter(([g]) => g !== 'Gyakorlógépek').map(([g, keys]) => `<div class="grp"><span>${g}</span>${keys.filter((k) => BANDITS[k]).map((k) =>
     `<input type="checkbox" name="foe" id="f-${k}" value="${k}"><label for="f-${k}">${ALL[k].short}</label>`).join('')}</div>`).join('');
+  $('belt-pick').innerHTML = Object.values(BELTS).map((b) => `<input type="radio" name="belt" id="b-${b.id}" value="${b.id}"${b.id === 'mixed' ? ' checked' : ''}><label for="b-${b.id}">${b.name}</label>`).join('');
   const foes = () => [...document.querySelectorAll('input[name=foe]:checked')].map((e) => e.value);
   for (const k of menuSaved.foes && menuSaved.foes.length ? menuSaved.foes : [menuSaved.foe && menuSaved.foe !== 'mixed' ? menuSaved.foe : 'f16']) { const el = $('f-' + k); if (el) el.checked = true; }
   const foeHint = () => { const n = foes().length; $('foe-hint').textContent = n ? `${n} típus · kattints újra a kivételhez` : 'jelölj ki legalább egyet (különben F-16C jön)'; };
-  for (const name of ['plane', 'mode', 'diff', 'scen', 'wing']) if (menuSaved[name] !== undefined) setPick(name, menuSaved[name]);
+  for (const name of ['plane', 'mode', 'diff', 'scen', 'wing', 'belt', 'tarm', 'tdmg']) if (menuSaved[name] !== undefined) setPick(name, menuSaved[name]);
   if (!document.querySelector('input[name=plane]:checked')) $('p-f16').checked = true;
   if (menuSaved.enemies) $('enemies').value = menuSaved.enemies;
   $('assist').checked = menuSaved.assist ?? !menuSaved.plane;
@@ -1929,7 +2037,7 @@ async function boot() {
   const placeKey = (p) => (p && p.lat !== null && p.lat !== undefined ? `${p.lat.toFixed(4)},${p.lon.toFixed(4)}` : 'island');
   const saveMenu = () => {
     const m = { arms: menuSaved.arms || {}, place };
-    for (const name of ['plane', 'mode', 'diff', 'scen', 'wing']) m[name] = pick(name);
+    for (const name of ['plane', 'mode', 'diff', 'scen', 'wing', 'belt', 'tarm', 'tdmg']) m[name] = pick(name);
     m.foes = foes();
     m.enemies = $('enemies').value;
     m.assist = $('assist').checked;
@@ -1938,9 +2046,12 @@ async function boot() {
     try { localStorage.setItem(MENU_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ }
   };
   const SCEN_HINT = { waves: 'egyre nagyobb hullámok, a bázison újratölthetsz – szobában a barátaiddal együtt harcoltok', pvp: 'barátok egymás ellen, A és B csapatban, a harci zóna két oldaláról – ehhez szoba kell (Barátokkal)', canyon: 'alacsony repülés a völgyben, célpont a végén, meredek kihúzás a gerincen át – 2:15 alatt (Grand Canyon)', tube: 'üvegrács-alagút úttal, 3 kör, a körök és a legjobb idő mérve – a barátaiddal egymás ellen is', free: 'szabad repülés ellenség nélkül – a barátaiddal együtt, formációban', duel: '1 ellenfél szemből - minden kör tele géppel, a levegőben indul',
-    survival: 'egy életed van, a hullámok gyorsan jönnek - meddig bírod?' };
+    survival: 'egy életed van, a hullámok gyorsan jönnek - meddig bírod?',
+    strike: 'bombák és rakéták: tankoszlop, hangárok, a légvédelem (rakéta, gépágyú) visszalő – a kör a HUD-on mutatja, hová csapódik; 3: bomba/rakéta',
+    test: 'bármelyik gép, végtelen lőszer, céldrónok és lőtér – próbáld ki a fegyvereket, a sérülés ki is kapcsolható' };
   const DIFF_HINT = { easy: 'pont ×0,6', normal: 'pont ×1', hard: 'pont ×1,5', ace: 'teljes erejű ellenfél · pont ×2' };
-  const showHints = () => { $('scen-hint').textContent = SCEN_HINT[pick('scen')]; $('diff-hint').textContent = DIFF_HINT[pick('diff')]; };
+  const showHints = () => { $('scen-hint').textContent = SCEN_HINT[pick('scen')]; $('diff-hint').textContent = DIFF_HINT[pick('diff')]; $('test-row').hidden = pick('scen') !== 'test'; };
+  for (const el of document.querySelectorAll('input[name=tarm], input[name=tdmg]')) el.addEventListener('change', () => saveMenu());
   for (const el of document.querySelectorAll('input[name=scen], input[name=diff], input[name=foe], input[name=wing], #enemies, #assist')) {
     el.addEventListener('change', () => { showHints(); foeHint(); saveMenu(); });
   }
@@ -2020,7 +2131,7 @@ async function boot() {
     const opts = benchmark
       ? { airStart: true, difficulty: 'normal', enemies: 4, mode: 'arcade', aircraft, enemyTypes: ['f16', 'fa18', 'su35', 'typhoon'], loadout, tutorial: false, scenario: 'waves', wingman: 0, benchmark: true }
       : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, loadout, tutorial, scenario, wingman,
-        assist: !tutorial && $('assist').checked };
+        assist: !tutorial && $('assist').checked, belt: pick('belt'), testArm: pick('tarm'), testDamage: pick('tdmg') };
     if (over && !benchmark && !tutorial) Object.assign(opts, over);
     // the canyon run needs a canyon: the Grand Canyon, unless a world place is chosen
     if (opts.scenario === 'canyon' && placeKey(place) === 'island') { place = PLACES.find((q) => q.id === 'grandcanyon') || place; showPlace(); }
@@ -2331,6 +2442,10 @@ async function boot() {
   $('help-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.toggleHelp(); });
   $('replay-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.startReplay(); });
   $('photo-btn').addEventListener('click', (e) => { e.stopPropagation(); if (window.game) window.game.startPhoto(); });
+  // the ammunition belt (weapons.js BELTS): its row and what it does
+  const beltHint = () => { $('belt-hint').textContent = BELTS[pick('belt')].note; };
+  for (const el of document.querySelectorAll('input[name=belt]')) el.addEventListener('change', () => { beltHint(); saveMenu(); });
+  beltHint();
   for (const el of document.querySelectorAll('input[name=mode]')) {
     el.addEventListener('change', () => {
       $('mode-hint').textContent = el.value === 'arcade' ? 'rakéták 10 s alatt újratöltődnek' : 'újratöltés csak leszállás után';

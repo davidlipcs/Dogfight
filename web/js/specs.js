@@ -542,3 +542,41 @@ export function loadoutLimits(spec) {
   const n = (k) => Object.values(spec.pylons).filter((p) => p.includes(k)).length;
   return { 'AIM-9M': n('AIM-9M'), 'AIM-120A': n('AIM-120A'), total: Object.keys(spec.pylons).length };
 }
+
+// ------------------------------------------------------------------ ground attack (stage 3, ground.js)
+// Air-to-ground stores: a 500 lb free-fall bomb and a pod of seven 70 mm unguided rockets. dragK: drag
+// deceleration per metre of flight per (m/s) (0.5 rho Cd A / m); blast: lethal radius, damage radius, damage.
+// the Hydra 70 rocket a LAU-68 pod fires (seven in a pod): its motor burns 1.1 s
+export const HYDRA70 = { name: 'Hydra 70', ag: 'rocket', mass: 11.4, length: 1.4, diameter: 0.07, dragK: 6e-5, accel: 520, burn: 1.1, smoke: 0.55,
+  blast: { lethal: 3, radius: 13, damage: 130 } };
+export const AG_WEAPONS = {
+  'Mk 82': { name: 'Mk 82', short: 'MK82', label: 'Mk 82 bomba', ag: 'bomb', mass: 241, length: 2.21, diameter: 0.273, dragK: 3.7e-5,
+    blast: { lethal: 14, radius: 55, damage: 420 }, eject: 3 },
+  'LAU-68': { name: 'LAU-68', short: 'RKT', label: 'Hydra 70 rakéta', ag: 'rocket', mass: 121, podMass: 41, rounds: 7, length: 1.9, diameter: 0.36,
+    round: HYDRA70 },
+};
+// what goes where for a strike: bombs on the fuselage and the inner wing pair, rocket pods on the next pair,
+// heat missiles stay on the tips; jets with weapon bays carry the bombs inside in place of the radar missiles
+export function agLoadout(spec) {
+  const st = spec.stations || {}, nums = Object.keys(st).map(Number);
+  if (!nums.length) return null;
+  const base = { ...(spec.loadouts && spec.loadouts.default) };
+  if (spec.bays) {
+    for (const n of nums) if (!(spec.pylons[n] || []).includes('AIM-9M')) base[n] = 'Mk 82';
+    return base;
+  }
+  const out = {}, wing = nums.filter((n) => Math.abs(st[n][0]) >= 1.6).sort((a, b) => Math.abs(st[a][0]) - Math.abs(st[b][0]));
+  for (const n of nums) if (Math.abs(st[n][0]) < 1.6) out[n] = 'Mk 82';
+  const pairs = [];
+  for (const n of wing) { const last = pairs[pairs.length - 1]; if (last && last.length < 2 && Math.abs(Math.abs(st[last[0]][0]) - Math.abs(st[n][0])) < 0.3) last.push(n); else pairs.push([n]); }
+  pairs.forEach((pr, i) => { for (const n of pr) out[n] = i === 0 ? 'Mk 82' : i === 1 && pairs.length > 2 ? 'LAU-68' : 'AIM-9M'; });
+  return out;
+}
+// the defenders: a short range heat-seeking SAM (its own slower motor) and a quad 23 mm anti-aircraft gun
+export const SAM_MISSILE = (() => {
+  const m = { ...AIM9M, name: 'Strela-10', mass: 41, propellant: 13, diameter: 0.12, length: 2.2, motor: [[2.4, 7200]], maxG: 22, cnMax: 16,
+    seekerRange: 6500, minRange: 600, guidanceTime: 22, fuseRadius: 5, lethalRadius: 2.5, damageRadius: 10, damage: 75, smoke: 0.6, ccm: 0.45, railTime: 0.3 };
+  m.refArea = Math.PI * (m.diameter / 2) ** 2; m.burnTime = m.motor.reduce((s, p) => s + p[0], 0);
+  return m;
+})();
+export const AAA_GUN = { ...M61A1, name: 'ZU-23', rateRpm: 1600, ammo: 1e9, muzzle: 970, damage: 7, dispersionMrad: 4.5, life: 4 };

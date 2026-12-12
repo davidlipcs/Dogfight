@@ -11,6 +11,7 @@ import { CREW, partCentre, layoutOf } from './damage.js';
 import { addHole, clearHoles, tearOff, mendAll, updateCut, splitOf, PIECES } from './damagefx.js';
 import { Sky, SkyEnvironment, FOG, CLOUD, litCloudMaterial, cloudPuffTexture } from './atmo.js';
 import { Post } from './post.js';
+import { GroundView, storeModel, STORE_MODELS } from './ground.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.45, 0.55, 0.70).normalize();
 const HORIZON = new THREE.Color(0.72, 0.81, 0.90);
@@ -535,9 +536,12 @@ export class Models {
     for (const wh of roll.wheels) wh.o.quaternion.copy(wh.rest).multiply(ROT.setFromAxisAngle(X_AXIS, (-s.dist / wh.r) % (2 * Math.PI)));
     return s.ground ? d : 0;
   }
-  missile(key) { const g = new THREE.Group(); g.add(this.instance(missileModel(key))); return g; }
-  // a missile for the glTF frame of a model (inside a weapons bay): no axis swap
-  bayMissile(key) { const m = this.instance(missileModel(key)); m.rotation.x = 0; return m; }
+  missile(key) { const g = new THREE.Group(); g.add(STORE_MODELS.has(key) ? storeModel(key) : this.instance(missileModel(key))); return g; }
+  // a missile for the glTF frame of a model (inside a weapons bay): no axis swap (a bomb: +Y nose -> -Z)
+  bayMissile(key) {
+    if (STORE_MODELS.has(key)) { const b = storeModel(key); b.rotation.x = -Math.PI / 2; return b; }
+    const m = this.instance(missileModel(key)); m.rotation.x = 0; return m;
+  }
   // F-22: doors open as far as the jet says, launchers out, the missiles riding on them
   setBays(root, ac) {
     const b = root.userData.bays, model = root.userData.model;
@@ -1103,8 +1107,14 @@ export class SceneView {
       }
     }
     else if (kind === 'impact') fx.impact(d.pos);
+    else if (kind === 'ghit') { fx.hit(d.pos, null); if (Math.random() < 0.3) fx.impact(d.pos); }
     else if (kind === 'chaff') for (let i = 0; i < 3; i++) this.smoke.spawn(d.chaff.pos, add(mul(d.chaff.vel, 0.2), this.rand3(4)), d.chaff.life, [2, 12], [[0.75, 0.78, 0.82, 0.35], [0.8, 0.82, 0.85, 0]], 1.5, 0, { frame: FRAME.WISP });
-    else if (kind === 'launch') {
+    else if (kind === 'launch' && d.missile && d.missile.ag) {
+      // a rocket off its pod: a short flash and a puff of smoke
+      const m = d.missile;
+      this.fire.spawn(m.pos, m.vel, 0.08, [3, 7], [[1, 0.9, 0.7, 0.8], [1, 0.5, 0.2, 0]], 0, 0, { frame: FRAME.STAR, rot: R() * 6.28 });
+      for (let i = 0; i < 3; i++) this.smoke.spawn(m.pos, add(mul(m.vel, 0.85), this.rand3(4)), 1.2 + R(), [1.5, 6], [[0.9, 0.9, 0.9, 0.55], [0.93, 0.93, 0.93, 0]], 2, 0.2, { grow: 1.5 });
+    } else if (kind === 'launch') {
       const m = d.missile;
       this.fire.spawn(m.pos, m.vel, 0.12, [6, 16], [[1, 0.92, 0.72, 0.9], [1, 0.5, 0.2, 0]], 0, 0, { frame: FRAME.STAR, rot: R() * 6.28 });
       for (let i = 0; i < 9; i++) this.smoke.spawn(m.pos, add(mul(m.vel, 0.82), this.rand3(9)), 2 + 1.4 * R(), [3, 13], [[0.9, 0.9, 0.9, 0.7], [0.93, 0.93, 0.93, 0]], 2, 0.3, { grow: 1.6 });
@@ -1326,8 +1336,9 @@ export class SceneView {
       updateCut(v);
       for (const st of ac.stations) {
         const m = v.stores.get(st.number), mi = v.insideStores && v.insideStores.get(st.number);
-        if (m && !v.type.spec.bays) m.visible = st.loaded;
-        if (mi) mi.visible = st.loaded;
+        const hung = st.loaded || st.spec.ag === 'rocket';          // (an empty rocket pod stays on)
+        if (m && !v.type.spec.bays) m.visible = hung;
+        if (mi) mi.visible = hung;
       }
       this.models.setGear(v.outside, ac.fm.gearPos);
       const sag = ac.alive ? this.models.setWheels(v.outside, ac, dt, this.terrain) : 0;
@@ -1396,6 +1407,12 @@ export class SceneView {
       }
     }
     for (const [m, mv] of [...this.missileVis]) if (!mp.has(m)) { this.scene.remove(mv.mesh); this.missileVis.delete(m); }
+    // the ground targets (strike, test flight): built when the world gets them, drawn at the world's time (replay too)
+    if (w.ground !== this.groundSrc) {
+      if (this.groundView) this.groundView.dispose();
+      this.groundView = w.ground ? new GroundView(w.ground, this.scene, this.terrain) : null; this.groundSrc = w.ground;
+    }
+    if (this.groundView) this.groundView.update(w.time, this.camera.position);
 
     for (const f of w.flares) {
       const k = f.intensity / f.peak;

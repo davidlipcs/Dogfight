@@ -312,6 +312,7 @@ export class RWR {
       if (lvl === 'search' && ac.spec.radar.lpi) continue;       // LPI radar (F-22): not heard while searching
       if (lvl) found.set(ac, { source: ac, symbol: ac.spec.radar.rwrSymbol, level: lvl, bearing: this.bearing(ac.pos) });
     }
+    if (world.ground && o.isPlayer) for (const t of world.ground.rwrThreats(o, world, (p) => this.bearing(p))) found.set(t.source, t);
     for (const m of world.missiles) {
       if (!m.alive || m.spec.guidance !== ARH || m.guidedTarget !== o) continue;
       if (m.active) found.set(m, { source: m, symbol: 'M', level: 'launch', bearing: this.bearing(m.pos) });
@@ -587,8 +588,21 @@ export function flyoutTime(spec, launchSpeed, altitude, range) {
 
 // -------------------------------------------------------------------------- gun
 export const GUN_OFFSET = V(-0.70, 3.95, -0.20);       // the gun port in the left strake
+// Ammunition belts (chosen in the menu): how many rounds glow (tracer: every n-th, 0 none), the damage, how
+// easily a hit sets a tank or engine on fire, and how much each part takes (armour piercing goes through the
+// thin wing skin but breaks engines and the pilot)
+export const BELTS = {
+  mixed: { id: 'mixed', name: 'Általános', tracer: 2, dmg: 1, fire: 1, note: 'minden második lövedék nyomjelzős' },
+  tracer: { id: 'tracer', name: 'Nyomjelzős', tracer: 1, dmg: 0.85, fire: 1.3, note: 'minden lövedék világít: könnyű célozni, de az ellenfél is látja, honnan jön' },
+  ap: { id: 'ap', name: 'Páncéltörő', tracer: 4, dmg: 1.05, fire: 0.6, note: 'a hajtóművet és a pilótát töri, a szárnyon átmegy',
+    parts: { engine: 1.5, engineL: 1.5, engineR: 1.5, pilot: 1.5, fuel: 1.15, wingL: 0.7, wingR: 0.7, stabL: 0.8, stabR: 0.8, fin: 0.8 } },
+  incendiary: { id: 'incendiary', name: 'Gyújtó', tracer: 3, dmg: 0.95, fire: 2.5, note: 'tankot és hajtóművet gyújt; a szerkezetet kevésbé töri' },
+  stealth: { id: 'stealth', name: 'Rejtett', tracer: 0, dmg: 1, fire: 1, note: 'nincs nyomjelző: nem látják, honnan jön – de te sem látod, hová megy' },
+};
+export const BELT_IDS = Object.keys(BELTS);
+
 export class Gun {
-  constructor(spec, rnd) { this.spec = spec; this.ammo = spec.ammo; this.rnd = rnd; this.firing = false; this.acc = 0; this.count = 0; }
+  constructor(spec, rnd) { this.spec = spec; this.ammo = spec.ammo; this.rnd = rnd; this.firing = false; this.acc = 0; this.count = 0; this.belt = BELTS.mixed; }
   reload() { this.ammo = this.spec.ammo; }
   update(dt, shooter, trigger, world) {
     const sp = this.spec;
@@ -604,7 +618,8 @@ export class Gun {
       this.ammo--; this.count++;
       const dir = norm(add(add(fwd, mul(right, this.rnd.gauss(0, sig))), mul(up, this.rnd.gauss(0, sig))));
       const vel = add(shooter.vel, mul(dir, sp.muzzle));
-      world.bullets.push({ pos: add(muzzle, mul(vel, dt * i / n)), vel, age: 0, owner: shooter, alive: true, tracer: this.count % 2 === 0, spec: sp });
+      const t = this.belt.tracer;
+      world.bullets.push({ pos: add(muzzle, mul(vel, dt * i / n)), vel, age: 0, owner: shooter, alive: true, tracer: t > 0 && this.count % t === 0, spec: sp, belt: this.belt });
     }
   }
 }
@@ -659,11 +674,13 @@ export function updateBullets(world, dt) {
         b.alive = false;
         const at = p0.clone().lerp(p1, tmid), dir = sub(p1, p0).normalize();
         world.emit('hit', { target: ac, pos: copy(b.pos), shooter: b.owner, at, dir, entry: p0.clone().lerp(p1, tin) });
-        ac.takeDamage(b.spec.damage, b.owner, b.spec.name, world, at, { incendiary: !!b.spec.incendiary });
+        const belt = b.belt || BELTS.mixed;
+        ac.takeDamage(b.spec.damage * belt.dmg, b.owner, b.spec.name, world, at, { fire: (b.spec.incendiary ? 2.5 : 1) * belt.fire, parts: belt.parts || null });
         break;
       }
     }
     if (!b.alive) continue;
+    if (world.ground && world.ground.bulletHit(b, old, world)) continue;          // a tank, a truck, a gun on the ground
     if (b.pos.z < world.terrain.height(b.pos.x, b.pos.y)) { if (b.tracer) world.emit('impact', { pos: copy(b.pos) }); continue; }
     if (b.age < b.spec.life) keep.push(b);
   }

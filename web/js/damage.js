@@ -133,9 +133,10 @@ export class DamageModel {
     if (!p || p.lost) return [];
     const ev = [], sp = this.spec, rnd = this.ac.rnd || Math.random, R = () => (typeof rnd === 'function' ? rnd() : rnd.uniform(0, 1));
     const before = p.hp;
+    if (opts.parts && opts.parts[part]) amount *= opts.parts[part];            // the ammunition belt (weapons.js BELTS)
     p.hp = Math.max(0, p.hp - amount / (sp.hp * PART[part].share));
     const def = PART[part];
-    const fireK = opts.incendiary ? 2.5 : 1;
+    const fireK = opts.fire ?? (opts.incendiary ? 2.5 : 1);
     if (!p.fire && def.fire && R() < def.fire * fireK * (1.4 - p.hp)) { p.fire = true; ev.push([part, 'fire']); }
     if (def.leak && R() < def.leak) {
       const was = p.leak;

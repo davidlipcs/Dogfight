@@ -292,3 +292,18 @@ export class WingmanPilot extends AIPilot {
     return [desired, throttle];
   }
 }
+
+// Test flight target drone: flies a wide circle at a set height and speed, never shoots back
+export class DronePilot {
+  constructor(ac, cx, cy, radius, alt, dir = 1) { this.ac = ac; this.cx = cx; this.cy = cy; this.R = radius; this.alt = alt; this.dir = dir; ac.pilot = this; }
+  think() {}
+  fly() {
+    const ac = this.ac, fm = ac.fm, c = ac.controls;
+    const rx = ac.pos.x - this.cx, ry = ac.pos.y - this.cy, r = Math.hypot(rx, ry) || 1;
+    const k = clamp((r - this.R) / this.R * 2, -0.6, 0.6);
+    const d = V(-ry / r * this.dir - rx / r * k, rx / r * this.dir - ry / r * k, clamp((this.alt - ac.pos.z) / 600, -0.3, 0.3));
+    steerTowards(fm, d, c, 0.45, 0.8);
+    c.throttle = clamp(0.8 + (210 - fm.speed) * 0.01, 0.3, 1);
+    ac.trigger = false;
+  }
+}

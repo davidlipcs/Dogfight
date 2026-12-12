@@ -13,7 +13,7 @@
 import { V, copy } from './util.js';
 import { AIRCRAFT, BANDITS, TRAINERS, IR, missilesFor, WEAPON_CLASS } from './specs.js';
 import { Aircraft } from './sim.js';
-import { Missile, STT, SEARCH } from './weapons.js';
+import { Missile, STT, SEARCH, BELTS } from './weapons.js';
 import { isGun } from './career.js';
 import { room, NetPilot, snapshot } from './net.js';
 
@@ -106,6 +106,7 @@ export class NetSession {
     g.hp = m.hp; g.burning = !!m.bn || !g.alive;
     g.dm.fromNet(m);                                                         // its damaged parts (for the eye)
     g.gunOn = !!m.gn && m.al === 1;
+    g.gun.belt = BELTS[m.bt] || BELTS.mixed;
     const lk = typeof m.lk === 'string' ? this.byId(m.lk) : null;           // its radar lock (the RWR hears it)
     g.radar.mode = lk ? STT : SEARCH; g.radar.locked = lk;
     if (m.cr === 1 && !g.crashed) {
@@ -226,7 +227,7 @@ export class NetSession {
     const p = this.game.player;
     if (kind === 'launch') {
       const m = d.missile, s = m.shooter;
-      if (m.replicated || !s || s.ghost || !(s === p || this.isMyAI(s))) return;
+      if (m.ag || m.replicated || !s || s.ghost || !(s === p || this.isMyAI(s))) return;      // (bombs and rockets stay local)
       const sid = this.idOf(s), tg = m.guidedTarget || m.intended;
       if (!sid) return;
       const key = Object.keys(s.missiles || {}).find((k) => s.missiles[k] === m.spec) || (m.spec.guidance === IR ? 'AIM-9M' : 'AIM-120A');

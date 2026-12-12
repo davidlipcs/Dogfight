@@ -289,8 +289,8 @@ export class CockpitDisplays {
     const sp = ac.selectedSpec, r = ac.radar;
     let t = r.mode === STT ? r.locked : null;
     if (sp && sp.guidance === IR && ac.irSeeker.locked && !ac.irSeeker.target.isFlare) t = ac.irSeeker.target;
-    this.text(g, sp ? (sp.guidance === IR ? '9M' : '120') : '--', x, y0 - 18, C.g, 22, 'center');
-    if (!sp || !t) return;
+    this.text(g, sp ? (sp.ag ? 'AG' : sp.guidance === IR ? '9M' : '120') : '--', x, y0 - 18, C.g, 22, 'center');
+    if (!sp || !t || sp.ag) return;
     const rel = sub(t.pos, ac.pos), dd = len(rel), closing = -dot(t.vel, norm(rel));
     let z = this.dlzCache.get(sp);
     if (!z || this.time - z.time > 0.5) { z = { time: this.time, v: launchZone(sp, ac.speed, ac.pos.z, closing) }; this.dlzCache.set(sp, z); }
@@ -410,7 +410,8 @@ export class CockpitDisplays {
     rows.push([`  FLARE ${ac.flares}   CHAFF ${ac.chaff}`, ac.flares ? C.g : C.a]);
     const s = ac.selectedSpec;
     let status = '', col = C.g;
-    if (s && s.guidance === IR) {
+    if (s && s.ag) { status = s.ag === 'bomb' ? 'BOMBA: CCIP' : `RAKÉTA: ${ac.missileCount(sel)} DB`; col = C.w; }
+    else if (s && s.guidance === IR) {
       const sk = ac.irSeeker;
       const n9 = nameOf(ac, sel);
       status = sk.locked ? `${n9}: LOCK` : sk.candidate ? `${n9}: HŐFORRÁS (F)` : `${n9}: KERESÉS`;

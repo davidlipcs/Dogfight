@@ -2,7 +2,7 @@
 // translated to that default before the game sees it (Input.tr), so nothing else in the game changes.
 export const ACTIONS = [
   ['Space', 'Rakéta indítása'], ['t', 'Radar lock'], ['f', 'AIM-9 lock'], ['x', 'Flare + chaff'], ['y', 'Következő radarcél'],
-  ['1', 'AIM-9M választás'], ['2', 'AIM-120A választás'], ['r', 'Radar be / ki'], ['s', 'Orr fel'], ['w', 'Orr le'],
+  ['1', 'AIM-9M választás'], ['2', 'AIM-120A választás'], ['3', 'Bomba / rakéta választás'], ['r', 'Radar be / ki'], ['s', 'Orr fel'], ['w', 'Orr le'],
   ['a', 'Orsózás balra'], ['d', 'Orsózás jobbra'], ['q', 'Oldalkormány balra'], ['e', 'Oldalkormány jobbra'],
   ['shift', 'Gáz fel / utánégető'], ['z', 'Gáz le'], ['b', 'Fék / légfék'], ['g', 'Futómű'], ['c', 'Körülnézés'],
   ['v', 'Kabin / külső nézet'], ['i', 'Rádió (tartsd: beszéd · nyomd: lista / írás)'], ['u', 'Rakétakamera'], ['o', 'Bullet time (mod)'], ['m', 'Jelölők'], ['Tab', 'TVC (F-16, F-15 ACTIVE)'],

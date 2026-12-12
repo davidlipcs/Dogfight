@@ -2,6 +2,7 @@
 import { THREE, V, add, sub, mul, dot, len, norm, clamp, DEG, toLocal, xform, angleBetween, headingDeg } from './util.js';
 import { IR, ARH } from './specs.js';
 import { STT, ACM, OFF, SEARCH, gunLead, launchZone, timeToImpact, flyoutTime, rcs, radarRange } from './weapons.js';
+import { impactPoint, roundOf } from './ground.js';
 
 const GREEN = 'rgba(107,255,133,0.95)', DIM = 'rgba(107,255,133,0.5)', AMBER = '#ffc840', RED = '#ff4d40',
   WHITE = 'rgba(245,245,245,0.95)', ENEMY = 'rgba(255,84,72,0.95)', CYAN = 'rgba(115,217,255,0.95)';
@@ -119,6 +120,7 @@ export class HUD {
       if (!camCtl.follow) this.flightSymbols(player, cam, camCtl);
       this.targets(player, world, cam);
       this.navMarks(player, cam);
+      this.groundMarks(player, world, cam);
       if (game.raceTarget) this.raceMark(player, cam, game.raceTarget);
       this.weaponSymbols(player, world, cam, dt);
       if (!camCtl.follow) this.panels(player, world);
@@ -328,7 +330,8 @@ export class HUD {
     const n = this.nav, u = this.u;
     if (!n) return;
     const dz = Math.hypot(n.zone.x - ac.pos.x, n.zone.y - ac.pos.y), db = Math.hypot(n.base.x - ac.pos.x, n.base.y - ac.pos.y);
-    const where = db < n.base.r ? ['BIZTONSÁGI ZÓNA (bázis) - itt nem támadnak', CYAN] : dz < n.zone.r ? ['HARCI ZÓNA', ENEMY] : null;
+    const zl = n.zone.label || 'HARCI ZÓNA';
+    const where = db < n.base.r ? ['BIZTONSÁGI ZÓNA (bázis) - itt nem támadnak', CYAN] : dz < n.zone.r ? [zl, ENEMY] : null;
     if (where) this.text(where[0], 20 * u, 62 * u, where[1], 11 * u + 2);
     if (!this.markers) return;
     if (dz > n.zone.r) {
@@ -336,7 +339,8 @@ export class HUD {
       if (p) {
         const k = 11 * u;
         this.poly([[p[0], p[1] - k], [p[0] + k, p[1]], [p[0], p[1] + k], [p[0] - k, p[1]]], AMBER);
-        this.text(`HARCI ZÓNA ${((dz - n.zone.r) / 1000).toFixed(0)} km`, p[0], p[1] - 22 * u, AMBER, 12 * u + 2, 'center');
+        const km = (dz - n.zone.r) / 1000;
+        this.text(`${zl} ${km.toFixed(km < 10 ? 1 : 0)} km`, p[0], p[1] - 22 * u, AMBER, 12 * u + 2, 'center');
       } else this.edgeArrow(cam, pos, AMBER);
     }
     if (n.carrier) {                                   // the carrier: cyan ship mark with the distance
@@ -398,6 +402,7 @@ export class HUD {
     const sp = ac.selectedSpec;
     this.missilePaths(ac, world, cam);
     if (!sp) return;
+    if (sp.ag) { this.dlz = null; this.agSymbols(ac, sp, world, cam); return; }
     if (sp.guidance === IR && ac.irSeeker.axis) {
       const s = ac.irSeeker, p = this.project(cam, add(ac.pos, mul(s.axis, 2000)));
       if (p) {
@@ -414,6 +419,55 @@ export class HUD {
     this.lockBox(ac, sp, cam);
   }
 
+  // Bombs and rockets: the continuously computed impact point (CCIP). The pipper sits where the next one would
+  // land; the bomb fall line runs from the flight path marker to it; it turns red with a target under it.
+  agSymbols(ac, sp, world, cam) {
+    const u = this.u, rocket = sp.ag === 'rocket', blink = Math.floor(this.time * 4) % 2 === 0;
+    const vel = rocket ? add(ac.vel, mul(ac.forward, 45)) : sub(ac.vel, mul(ac.fm.up, sp.eject || 3));
+    const ip = impactPoint(roundOf(sp), ac.pos, vel, world.terrain, rocket ? 14 : 50);
+    const agl = ac.pos.z - world.terrain.height(ac.pos.x, ac.pos.y);
+    if (!ip) { this.text(rocket ? 'RAKÉTA: bukj a cél felé' : 'BOMBA: nincs becsapódási pont', this.w / 2, this.h / 2 + 110 * u, AMBER, 13 * u + 2, 'center'); return; }
+    const gf = world.ground;
+    let nd = 1e9;
+    if (gf) for (const t of gf.units) if (t.deadAt === null) nd = Math.min(nd, Math.hypot(t.pos.x - ip.pos.x, t.pos.y - ip.pos.y) - t.def.r);
+    const onTarget = nd < (rocket ? 7 : 20), col = onTarget ? RED : GREEN;
+    const p = this.project(cam, ip.pos), range = Math.hypot(ip.pos.x - ac.pos.x, ip.pos.y - ac.pos.y);
+    if (p) {
+      const rad = (rocket ? 10 : 15) * u, g = this.g, lw = g.lineWidth;
+      g.lineWidth = Math.max(2, 2.5 * u);
+      this.circle(p[0], p[1], rad, col);
+      g.fillStyle = col; g.fillRect(p[0] - 1.5 * u, p[1] - 1.5 * u, 3 * u, 3 * u);
+      if (!rocket) {
+        const fpm = this.project(cam, add(ac.pos, mul(norm(ac.vel), 3000)));
+        if (fpm && fpm[1] < p[1] - rad) this.dashed(fpm[0], fpm[1], p[0], p[1] - rad, col, 8 * u, 5 * u);
+      }
+      g.lineWidth = lw;
+      this.text(`${(range / 1000).toFixed(1)} km  ${ip.t.toFixed(1)} s`, p[0] + rad + 8 * u, p[1] + 4 * u, col, 11 * u + 2);
+      if (onTarget && blink) this.text(rocket ? 'TŰZ!  (Space)' : 'OLDJ!  (Space)', p[0], p[1] + rad + 22 * u, RED, 15 * u + 4, 'center', 'Oswald, Impact, sans-serif');
+    } else {
+      this.edgeArrow(cam, ip.pos, AMBER);
+      this.text(rocket ? 'RAKÉTA: a becsapódás a képen kívül – bukj a cél felé' : 'BOMBA: a becsapódás a képen kívül – bukj rá a célra',
+        this.w / 2, this.h / 2 + 110 * u, AMBER, 12 * u + 2, 'center');
+    }
+    if (!rocket && agl < 200 && ip.t < 4 && blink) this.text('TÚL ALACSONY – a repeszek elérhetnek', this.w / 2, this.h / 2 + 135 * u, AMBER, 13 * u + 2, 'center');
+  }
+  // the ground targets: red squares, the ones that shoot back amber triangles, with what they are when near
+  groundMarks(ac, world, cam) {
+    const gf = world.ground;
+    if (!gf || !this.markers) return;
+    const u = this.u, SHORT = { tank: 'TANK', truck: 'TEHER', sam: 'SAM', aaa: 'LÉGV', radar: 'RADAR', hangar: 'HANGÁR' };
+    for (const t of gf.units) {
+      if (t.deadAt !== null) continue;
+      const d = len(sub(t.pos, ac.pos));
+      if (d > 14000) continue;
+      const p = this.project(cam, V(t.pos.x, t.pos.y, t.pos.z + t.def.h + 2));
+      if (!p) continue;
+      const threat = t.kind === 'sam' || t.kind === 'aaa', col = threat ? AMBER : ENEMY, k = (d < 3000 ? 7 : 4.5) * u;
+      if (threat) this.poly([[p[0], p[1] - k * 1.2], [p[0] + k, p[1] + k * 0.8], [p[0] - k, p[1] + k * 0.8]], col);
+      else this.rect(p[0], p[1], k, k, col);
+      if (d < 4500) this.text(SHORT[t.kind], p[0], p[1] - k - 6 * u, col, 10 * u + 2, 'center');
+    }
+  }
   // what the selected missile is locked on (radar STT or IR seeker), or null
   lockTarget(ac, sp) {
     if (sp && sp.guidance === IR && ac.irSeeker.locked && !ac.irSeeker.target.isFlare) return ac.irSeeker.target;
@@ -475,7 +529,7 @@ export class HUD {
   missilePaths(ac, world, cam) {
     const u = this.u;
     for (const m of world.missiles) {
-      if (m.shooter !== ac || !m.alive) continue;
+      if (m.shooter !== ac || !m.alive || m.ag) continue;
       const mp = this.project(cam, m.pos);
       const aim = m.guidedTarget ? m.guidedTarget.pos : m.estPos;
       const ap = aim ? this.project(cam, aim) : null;
@@ -545,14 +599,15 @@ export class HUD {
     };
     // in the cockpit the weapon lines go to the top of the screen: the bottom shows the displays
     const yb = this.cockpit ? 92 * u : this.h - 78 * u, parts = ac.weaponKeys().map((k) => {
-      const t = `${k} ×${ac.missileCount(k)}${reloadText(k)}`;
+      const ag = ac.missileSpec(k).ag, t = `${ag === 'bomb' ? 'BOMBA' : ag === 'rocket' ? 'RAKÉTA' : k} ×${ac.missileCount(k)}${reloadText(k)}`;
       return k === ac.selected ? `[${t}]` : ` ${t} `;
     });
     this.text(parts.join('   '), this.w / 2, yb, GREEN, fs, 'center');
     this.text(`GUN ${ac.gun.ammo}    FLR ${ac.flares}   CHF ${ac.chaff}`, this.w / 2, yb + lh, GREEN, fs, 'center');
     const sp = ac.selectedSpec;
     let status = '', col = GREEN;
-    if (sp && sp.guidance === IR) {
+    if (sp && sp.ag) status = sp.ag === 'bomb' ? 'BOMBA: a kör mutatja, hová esik – ha piros, Space' : 'RAKÉTA: célozz a körrel a célra – ha piros, Space';
+    else if (sp && sp.guidance === IR) {
       const s = ac.irSeeker;
       if (s.locked) status = 'AIM-9M: LOCK  (F: elenged)';
       else if (s.candidate) { status = 'AIM-9M: HŐFORRÁS A KERESŐBEN - F: lock'; col = WHITE; }
@@ -719,7 +774,7 @@ export class HUD {
   missileList(ac, world) {
     let y = 110 * this.u;
     for (const m of world.missiles) {
-      if (m.shooter !== ac) continue;
+      if (m.shooter !== ac || m.ag) continue;
       const ttg = timeToImpact(m), col = ['TRACK', 'ACTIVE', 'DATALINK'].includes(m.status) ? CYAN : AMBER;
       this.text(`${m.spec.name} ${m.status.padEnd(8)} ${ttg !== null && ttg < 99 ? ttg.toFixed(1) + 's' : '--'}`, this.w - 20 * this.u, y, col, 11 * this.u + 3, 'right');
       y += 18 * this.u + 3;
