@@ -1016,6 +1016,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 57 | 6.2 Történet-küldetések | **történet-mód** (6.24): 8 bevetés, eligazítás átvezető jelenettel, 1–3 csillag, KP | – |
 | 58 | 6.3 Telefonos irányítás és FPS | méret, balkezes, giroszkóp, rezgés, energiatakarékos mód, automatikus felbontás (6.25) | – |
 | 59 | 6.4 Barátos extrák | szobai eredménytábla dobogóval, visszajátszás mentése és megnyitása fájlból (6.26) | – |
+| 60 | Főmenü-javítás | a „Főmenü” gomb előbb letörli a meccs minden képét (HUD, üzenetek, rádió, tábla), és csak utána tölt (`wipeScreen`) | – |
 
 ---
 

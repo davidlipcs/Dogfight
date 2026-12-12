@@ -1089,6 +1089,16 @@ class Game {
     else if (dir < 0) c.throttle = c.throttle > 1 ? 1 : Math.max(0, c.throttle - THROTTLE_RATE * dt);
   }
 
+  // clear everything the match drew on the screen (the HUD canvas, messages, radio, scoreboard, overlays)
+  wipeScreen() {
+    if (this.replay) this.stopReplay(false);
+    this.hud.messages = []; this.hud.killfeed = [];
+    this.hud.clear();
+    this.radio.log = []; this.radio.render(); this.radio.close();
+    this.showOverlay(null);
+    for (const id of ['scoreboard', 'replay']) { const el = $(id); if (el) el.hidden = true; }
+    this.boardHtml = '';
+  }
   // ------------------------------------------------------------ pause/help
   pause() {
     if (this.opts.lobby && this.walking && !this.inMenu && this.onLobbyEsc) { this.onLobbyEsc(); return; }   // Esc in the lobby: its menu
@@ -2660,6 +2670,7 @@ async function boot() {
     let game = window.game;
     const opts = lobbyOpts();
     $('menu').hidden = true;
+    if (game) game.wipeScreen();                       // nothing of the match stays drawn over the menu while the lobby loads
     if (!game) { game = makeGame(opts); if (!game) return; }
     else {
       try { if (game.place) await game.loadPlace(null); } catch (e) { console.error(e); }
