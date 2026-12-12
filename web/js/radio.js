@@ -225,7 +225,9 @@ export class Radio {
   render() {
     const el = $('radio-log');
     if (!el) return;
-    el.innerHTML = this.log.map((l) => `<div class="rl ${l.who}">${this.portraits[l.who] || PORTRAITS[l.who] ? `<img src="${this.portraits[l.who] || asset(PORTRAITS[l.who])}" alt="">` : ''}<b>${NAMES[l.who] || l.who}</b> ${l.text}</div>`).join('');
+    // on screen at once: one message on a phone, three on a computer (the older ones scroll off)
+    const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 500;
+    el.innerHTML = this.log.slice(phone ? -1 : -3).map((l) => `<div class="rl ${l.who}">${this.portraits[l.who] || PORTRAITS[l.who] ? `<img src="${this.portraits[l.who] || asset(PORTRAITS[l.who])}" alt="">` : ''}<b>${NAMES[l.who] || l.who}</b> ${l.text}</div>`).join('');
     clearTimeout(this.fade);
     el.classList.remove('old');
     this.fade = setTimeout(() => el.classList.add('old'), 9000);

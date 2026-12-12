@@ -969,6 +969,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 52 | Folytasd a frissítési tervet (5. szakasz) | **harci feladatok** (6.18), **pilóta kiképzés** (6.19), **harcérték szerinti ellenfelek** (6.20), **valósághűbb hangok** (6.21). Javítva útközben: a kihívás doboza a rádiónapló alá került volna (a napló lejjebb csúszik), a kabintető üvege belülről fehér fátyolt adott | – |
 | 53 | Legyen menőbb a főmenü | **főmenü-bemutató** (6.22): élő 3D gépbemutató a repülőtéren, gép adatlap csíkokkal, pilóta kártya ranggal | – |
 | 54 | Legyenek jelenetek a menü mögött (felszállás, lelövés + füst, katapultálás) | **főmenü-film** (6.23): magától játszott jelenetek valódi szimulációval | – |
+| 55 | A torony üzeneteiből telefonon 1, gépen 3 legyen egyszerre | a rádiónapló telefonon csak a legutolsó, gépen a 3 legutolsó üzenetet mutatja (`radio.js` `render`) | – |
 
 ---
 
