@@ -192,6 +192,7 @@ export class Mission {
   }
   briefLine() {
     const m = this.m, cs = this.g.radio.callsign;
+    if (m.brief) return m.brief;                          // the story's own words (story.js)
     if (m.kind === 'intercept') return `${cs}, Magic: unknown aircraft approaching the border, intercept and identify. Weapons hold!`;
     if (m.kind === 'bfm') return `${cs}, fight's on in thirty seconds. Guns and heaters only.`;
     return `${cs}, Magic: ${this.red.length} hostile${this.red.length > 1 ? 's' : ''}, bullseye ${String(Math.round(((Math.atan2(this.P.x, this.P.y) / DEG) + 360) % 360)).padStart(3, '0')}. ${m.kind === 'cap' ? 'Hold the CAP.' : 'Clear the sky.'} Fence in.`;

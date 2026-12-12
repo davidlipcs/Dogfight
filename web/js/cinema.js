@@ -63,7 +63,7 @@ export class Cinema {
     w.bullets = w.bullets.filter((b) => !mine.has(b.shooter));
     this.jets = []; this.scene = null;
   }
-  stop() { this.clear(); this.cam = null; this.order = []; }
+  stop() { this.clear(); this.cam = null; this.order = []; this.pinned = null; }
   // a new jet picked in the menu: its card's jet is shown on the flight line first, the film goes on after
   hold() { this.clear(); this.scene = { t: 0, ...this.orbit() }; this.cam = null; }
   get mine() { return this.g.opts.aircraft || 'f16'; }
@@ -79,6 +79,10 @@ export class Cinema {
   }
   next() {
     this.clear();
+    if (this.pinned && this[this.pinned] && (this.pinned !== 'catapult' || (this.g.carrier && this.g.carrier.active !== false))) {   // the story's briefing: one scene again and again
+      this.scene = { t: 0, ...this[this.pinned]() };
+      return;
+    }
     if (!this.order.length) {
       this.order = ['takeoff', 'missile', 'guns', 'pass', 'flares', 'orbit'];
       if (this.g.carrier && this.g.carrier.active !== false) this.order.push('catapult');

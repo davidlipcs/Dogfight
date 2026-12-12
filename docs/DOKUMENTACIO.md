@@ -740,6 +740,19 @@ Minden módban egyformán (az Arcade-ban is).
 * **Hang a filmhez** (`audio.js` `film`, `filmEvent`): a képen látható gép hajtóműve hallatszik a kamera helyéről, távolsággal halkul, Doppler-hatással. Hallatszanak az elhúzó gépek, a rakéták suhogása, az indítás, a találat és a robbanás is. Fele olyan hangos, mint a meccs, és csak a böngésző hangengedélye után szól.
 * Az esti utánégetős jelenet kimaradt: a napszak váltása a menüben az égbolt-tükröződés újraszámolásával jár, ez akadást okozna.
 
+### 6.24 Történet-mód (`web/js/story.js`)
+
+* Menügomb: „🎬 Történet” (az egyszerű kezdésnél és a teljes menüben). Nyolc bevetés egy kitalált rövid háborúból
+  (Keleti Szövetség): gyakorlat, határsértő azonosítása, háború első napja, konvoj védelme, éjszakai járőr,
+  napnyugta, Vörös Ász, végső csapás. A gép bevetésenként adott (F-16 → F/A-18E → F-15 → F-35 → F-22), a szerep
+  az elején kísérő, később vezér.
+* **Eligazítás:** a történet pár sora és a parancs balra; jobbra az átvezető jelenet a menü-filmből
+  (`Cinema.pinned`: felszállás, áthúzás, rakétás lelövés, flare, katapult, ágyús lelövés), amíg olvasol.
+* **Bevetés:** a meglévő `Mission` (mission.js) fut, a rádióban a fejezet saját nyitó sorával (`m.brief`).
+* **Értékelés:** ★ siker, ★★ siker és a gép épen hazajött (nincs katapultálás, lelövés), ★★★ a társaid sem estek el.
+  KP csillagonként (20 / 40 / 70 összesen), egyszer fizet. A következő fejezet az első csillagtól nyílik.
+  Mentés: `localStorage` `dogfight-story`. Jelentés után vissza a hallba (a film újra megy).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -858,6 +871,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/painterui.js` | a festésszerkesztő ablaka élő 3D előnézettel (`PainterUI`) |
 | `js/challenges.js` | napi feladatok és meccs közbeni kihívások, jutalmak (`Tasks`, `taskStore`, `LiveChallenges`, `REWARDS`) |
 | `js/showcase.js` | a főmenü pilóta kártyája és gép adatlapja, rangok (`pilotCard`, `jetCard`, `RANKS`) |
+| `js/story.js` | a történet-mód: fejezetek, eligazítás, csillagok, KP (`Story`, `CHAPTERS`, `starsOf`) |
 | `js/cinema.js` | a főmenü filmje: jelenetek (felszállás, rakétás és ágyús lelövés, áthúzás), kamera (`Cinema`, `LinePilot`, `ChasePilot`) |
 | `js/jetpaint.js` | az álca a gép testén: a csúcspontok helye a nyugvó gépen (`bakeJetFrame`), a festés shadere (foltos, szilánk, digitális, sötét gerinc, has, kopás; `applyScheme`), ugyanez kis képként a csempékhez (`schemeTile`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
@@ -976,6 +990,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 54 | Legyenek jelenetek a menü mögött (felszállás, lelövés + füst, katapultálás) | **főmenü-film** (6.23): magától játszott jelenetek valódi szimulációval | – |
 | 55 | A torony üzeneteiből telefonon 1, gépen 3 legyen egyszerre | a rádiónapló telefonon csak a legutolsó, gépen a 3 legutolsó üzenetet mutatja (`radio.js` `render`) | – |
 | 56 | 6.1 Menü-film 2.0 | flare-es kitérés és katapultos indítás jelenet, hang a menü-filmhez (6.23) | – |
+| 57 | 6.2 Történet-küldetések | **történet-mód** (6.24): 8 bevetés, eligazítás átvezető jelenettel, 1–3 csillag, KP | – |
 
 ---
 

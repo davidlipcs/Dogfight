@@ -38,6 +38,7 @@ import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
 import { pilotCard, jetCard } from './showcase.js';
 import { Cinema } from './cinema.js';
+import { Story } from './story.js';
 import { Spotter } from './spot.js';
 import { taskStore, LiveChallenges, TIERS, REWARDS, progressText, Tasks } from './challenges.js';
 
@@ -2388,6 +2389,10 @@ async function boot() {
   const careerMode = new CareerMode(launch);
   careerMode.onClose = () => goLobby();
   window.dogfightCareerMode = careerMode;
+  // the story (story.js): eight chapters with a briefing, stars and KP
+  const story = window.dogfightStory = new Story({ launch, research, onClose: () => goLobby() });
+  const openStory = () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } story.open(); };
+  for (const id of ['open-story', 'q-story']) { const el = $(id); if (el) el.addEventListener('click', openStory); }
   $('open-career').addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } careerMode.open(); });
   // a match somewhere else: download and build the place (progress screen), then start
   const goPlace = async (game, opts) => {
