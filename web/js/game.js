@@ -1112,7 +1112,7 @@ class Game {
   }
   resume() {
     this.inMenu = false;
-    $('menu').hidden = true; $('hub').hidden = true; $('profile').hidden = true;
+    $('menu').hidden = true;
     this.helpVisible = false;
     this.state.paused = false;
     this.showOverlay(null);
@@ -2375,7 +2375,7 @@ async function boot() {
       if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon } });
     }
     if (!tutorial && !benchmark) { career.data.matches++; career.save(); }
-    $('menu').hidden = true; $('hub').hidden = true; $('profile').hidden = true;
+    $('menu').hidden = true;
     let game = window.game;
     const fresh = !game;
     if (game && placeKey(game.place) === placeKey(place)) game.newMatch(opts);
@@ -2424,7 +2424,7 @@ async function boot() {
     } catch (e) { /* the spec's own default */ }
     const opts = { airStart: false, carrierStart: false, difficulty: 'normal', enemies: 0, mode: 'realistic', enemyTypes: ['su35'], loadout,
       tutorial: false, scenario: 'waves', wingman: 0, ...o, aircraft: spec.id in ALL ? spec.id : o.aircraft };
-    $('menu').hidden = true; $('hub').hidden = true; $('profile').hidden = true;
+    $('menu').hidden = true;
     let game = window.game;
     if (!game) { game = makeGame({ ...opts, activity: null }); if (!game) return null; }
     if (placeKey(game.place) !== placeKey(where)) {
@@ -2524,7 +2524,7 @@ async function boot() {
     if (!m || !NET_SCENS.has(m.scen)) return;
     const pl = m.place && typeof m.place === 'object' && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon)
       ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon } : null;
-    nd.open(false); $('quick').hidden = true; $('hub').hidden = true;
+    nd.open(false); $('quick').hidden = true;
     setPick('scen', m.scen); place = pl || PLACES[0]; showPlace(); showHints();
     fromPeer = true;
     try { start(true, false, false, m.quick ? { quick: true, airStart: true, carrierStart: false } : null); } finally { fromPeer = false; }
@@ -2610,23 +2610,10 @@ async function boot() {
     $('start-ground').classList.add('primary');
     if (game) { game.inMenu = true; game.pause(); game.showOverlay(null); }
     if (homeQuick) { showQuick(); return; }
-    showHub();
+    $('quick').hidden = true;
+    $('menu').hidden = false;
+    $('start-ground').focus();
   };
-  // the doors: every mode is its own room; leaving it (the main menu button) forgets where you were.  What stays
-  // is the career (school path, career mode), the tutorial, the story stars, the research and the profile.
-  const hideAllMenus = () => { for (const id of ['quick', 'menu', 'hub', 'profile']) $(id).hidden = true; $('menu').classList.remove('m-free'); };
-  const showHub = () => { hideAllMenus(); $('hub').hidden = false; setTimeout(() => $('d-free').focus(), 30); };
-  const door = (id, fn) => $(id).addEventListener('click', () => { hideAllMenus(); fn(); });
-  door('d-tut', () => $('start-tutorial').click());
-  door('d-career', () => $('open-career').click());
-  door('d-story', () => $('open-story').click());
-  $('d-friends').addEventListener('click', () => $('q-friends').click());
-  $('d-hangar').addEventListener('click', () => $('open-hangar').click());
-  door('d-free', () => { $('menu').classList.add('m-free'); $('menu').hidden = false; $('start-ground').focus(); });
-  door('d-profile', () => { renderCareer(); $('profile-body').innerHTML = $('career-body').innerHTML; $('profile').hidden = false; });
-  $('profile-back').addEventListener('click', showHub);
-  $('hub-quick').addEventListener('click', () => { homeQuick = true; showQuick(); });
-  $('to-quick').addEventListener('click', () => showHub());
   // ---- the quick start screen (friends mode): two big buttons over the air base, four keys, the jet; the full
   // menu is one click away (and can be the first screen again: "legközelebb rögtön a teljes menü")
   let homeQuick = !menuSaved.full, quickNote = '';
@@ -2663,12 +2650,13 @@ async function boot() {
     qPlanes(); showcase();
     $('q-assist').checked = $('assist').checked;
     $('q-skip').checked = !!menuSaved.full;
-    $('menu').hidden = true; $('hub').hidden = true; $('profile').hidden = true; $('quick').hidden = false;
+    $('menu').hidden = true; $('quick').hidden = false;
     setTimeout(() => $('q-play').focus(), 30);
   };
   $('q-assist').addEventListener('change', () => { $('assist').checked = $('q-assist').checked; saveMenu(); });
   $('q-skip').addEventListener('change', () => { menuSaved.full = $('q-skip').checked; saveMenu(); });
-  $('q-menu').addEventListener('click', () => { homeQuick = false; hideAllMenus(); showLobbyMenu(); });
+  $('q-menu').addEventListener('click', () => { homeQuick = false; $('quick').hidden = true; showLobbyMenu(); });
+  $('to-quick').addEventListener('click', () => { homeQuick = true; showQuick(); });
   // straight into a fight: in the air, the enemies a few kilometres ahead within seconds, easy pilots, arcade reloads
   const QUICK = { scenario: 'waves', difficulty: 'easy', mode: 'arcade', enemies: 2, wingman: 0, airStart: true, carrierStart: false, quick: true,
     enemyTypes: ['su35', 'mig29', 'su57', 'j20', 'f16', 'typhoon'], brMatch: true };
@@ -2681,7 +2669,7 @@ async function boot() {
   const goLobby = async () => {
     let game = window.game;
     const opts = lobbyOpts();
-    $('menu').hidden = true; $('hub').hidden = true; $('profile').hidden = true;
+    $('menu').hidden = true;
     if (game) game.wipeScreen();                       // nothing of the match stays drawn over the menu while the lobby loads
     if (!game) { game = makeGame(opts); if (!game) return; }
     else {

@@ -500,16 +500,6 @@
 #scoreboard .r.h{opacity:.55;font-size:12px}
 #scoreboard .r b{text-align:right;font-variant-numeric:tabular-nums}
 #scoreboard .t0{color:#8fd0ff}#scoreboard .t1{color:#ff9a8a}
-#hub .card{width:min(760px,100%);gap:16px}
-#hub .doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-#hub .door{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px 16px 14px;border-radius:14px;min-height:104px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:inherit;cursor:pointer;font:inherit}
-#hub .door:hover,#hub .door:focus-visible{background:rgba(255,255,255,.11);border-color:var(--c,#fff)}
-#hub .door b{font:600 20px Oswald,Impact,sans-serif;letter-spacing:.03em;color:var(--c,#fff)}
-#hub .door small{opacity:.72;font-size:13px;line-height:1.35}
-#hub .door i{font-style:normal;font-size:12px;opacity:.9;color:var(--c,#fff)}
-#hub .hubnote{opacity:.7;font-size:13px}
-#profile .card{width:min(640px,100%)}
-#menu.m-free .tut-cta,#menu.m-free #career{display:none}
 </style>
 <style>[hidden]{display:none!important} body{margin:0}</style>
 </head>
@@ -530,37 +520,12 @@
   </div>
 </div>
 
-<div id="hub" class="screen dim" hidden>
-  <div class="card">
-    <div class="eyebrow">Főmenü</div>
-    <h1>Dogfight <span>Plus</span></h1>
-    <p class="hubnote">Minden ajtó külön hely. Ha kilépsz belőle, elfelejti, hol tartottál. Megmarad: az oktatás és a karrier állása, a történet csillagjai és a profilod.</p>
-    <div class="doors">
-      <button type="button" class="door" id="d-tut" style="--c:#7bd88f"><b>🎓 Oktatás</b><small>Lépésről lépésre megtanít mindent.</small><i>állása mentve</i></button>
-      <button type="button" class="door" id="d-career" style="--c:#ffb454"><b>🎖 Karrier</b><small>Toborzóirodától a világháborúig.</small><i>automatikus mentés</i></button>
-      <button type="button" class="door" id="d-story" style="--c:#62d9ff"><b>🎬 Történet</b><small>Nyolc bevetés, eligazítás, csillagok.</small><i>a csillagok megmaradnak</i></button>
-      <button type="button" class="door" id="d-free" style="--c:#ff9a6a"><b>⚔ Szabad harc</b><small>Küldetés, gép, ellenfelek: állítsd be és repülj.</small></button>
-      <button type="button" class="door" id="d-friends" style="--c:#9be37a"><b>👥 Haverokkal</b><small>Szoba nyitása, közös csata.</small></button>
-      <button type="button" class="door" id="d-hangar" style="--c:#d9a6ff"><b>🛒 Hangár</b><small>Új gépek, fejlesztések, festés.</small></button>
-      <button type="button" class="door" id="d-profile" style="--c:#fff"><b>👤 Profil</b><small>Mit értél el eddig.</small></button>
-    </div>
-    <div class="buttons"><button type="button" class="small" id="hub-quick">◀ Egyszerű kezdés</button></div>
-  </div>
-</div>
-<div id="profile" class="screen dim" hidden>
-  <div class="card">
-    <div class="eyebrow">Profil</div>
-    <h1>Kitüntetések és statisztika</h1>
-    <div id="profile-body"></div>
-    <div class="buttons"><button type="button" class="primary" id="profile-back">◀ Ajtók</button></div>
-  </div>
-</div>
 <div id="menu" class="screen dim" hidden>
   <div class="card">
     <div class="eyebrow">Plus kiadás · F-16C · F/A-18E · F-15EX · F-22A · AIM-9M · AIM-120A</div>
     <h1>Dogfight <span id="brand">Viper</span></h1>
     <p>Külső nézetben a gép orra arra áll, ahová az egérrel célzol; kabinnézetben (V) az egér a botkormány, a kijelzőkön radar, térkép, fegyverzet és hajtómű adatok. Az ellenség a térkép túloldalán, a harci zónában vár, a bázis körül nem támad. Arkád módban a rakéták maguktól újratöltődnek, realisztikusban csak a bázison leszállva.</p>
-    <div class="buttons"><button type="button" class="small" id="to-quick">◀ Ajtók</button><button type="button" class="shopbtn" id="open-hangar">🛒 Hangár / Shop</button><span class="hint" id="menu-credits" style="align-self:center"></span></div>
+    <div class="buttons"><button type="button" class="small" id="to-quick">◀ Egyszerű kezdés</button><button type="button" class="shopbtn" id="open-hangar">🛒 Hangár / Shop</button><span class="hint" id="menu-credits" style="align-self:center"></span></div>
     <div id="menu-tasks"></div>
     <div class="tut-cta">
       <button id="open-story" style="border-color:#62d9ff;color:#62d9ff">🎬 Történet</button>

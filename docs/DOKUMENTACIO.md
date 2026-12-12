@@ -776,15 +776,13 @@ Minden módban egyformán (az Arcade-ban is).
   meglévő `Replay`-jel. A gépek és rakéták név szerint kerülnek a fájlba, ezért ugyanaz a játékverzió nyitja meg.
   A saját felvételed közben nem változik.
 
-### 6.27 Ajtós főmenü (`web/index.html` `#hub`, `web/js/game.js` `showHub`)
+### 6.27 Ajtó-elv (nincs új képernyő)
 
-* A „Teljes menü” egy **ajtós képernyő**: Oktatás, Karrier, Történet, Szabad harc, Haverokkal, Hangár, Profil.
-  Minden ajtó külön hely; a „Főmenü” gomb (és az Esc a bázison) az ajtókhoz visz vissza, és a meccs, a küldetés
-  vagy a szoba állása elfelejtődik (`wipeScreen` + `newMatch`), nem lehet ott folytatni, ahol abbahagytad.
+* Minden mód (oktatás, karrier, történet, szabad harc, haverok, hangár) **önálló „ajtó”**: a „Főmenü” gomb
+  (és az Esc a bázison) letörli a meccs képét és állását (`wipeScreen` + `newMatch`), nem lehet ott folytatni, ahol
+  abbahagytad. A menü kinézete a régi.
 * **Megmarad** (localStorage): karrier (`dogfight-path`, `dogfight-career2`, `dogfight-war`), oktatás, történet
   csillagai, KP és fejlesztések, napi feladatok, a profil (statisztika és kitüntetések, `dogfight-career`), beállítások.
-* A Szabad harc ajtó a régi hosszú menü a beállításokkal (az oktatás / karrier / történet sorok nélkül); a Profil
-  ajtó a kitüntetéseket mutatja.
 
 ---
 
@@ -1027,7 +1025,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 58 | 6.3 Telefonos irányítás és FPS | méret, balkezes, giroszkóp, rezgés, energiatakarékos mód, automatikus felbontás (6.25) | – |
 | 59 | 6.4 Barátos extrák | szobai eredménytábla dobogóval, visszajátszás mentése és megnyitása fájlból (6.26) | – |
 | 60 | Főmenü-javítás | a „Főmenü” gomb előbb letörli a meccs minden képét (HUD, üzenetek, rádió, tábla), és csak utána tölt (`wipeScreen`) | – |
-| 61 | Ajtós főmenü | a „Teljes menü” ajtókból áll (oktatás, karrier, történet, szabad harc, haverok, hangár, profil); kilépéskor a mód elfelejti az állást, megmarad a karrier, oktatás, történet-csillagok, KP, profil (6.27) | – |
+| 61 | Ajtó-elv | nincs új képernyő: minden mód önálló, a Főmenü gomb elfelejti a meccs / küldetés / szoba állását; megmarad a karrier, oktatás, történet-csillagok, KP, profil (6.27) | – |
 
 ---
 
