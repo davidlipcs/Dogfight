@@ -1166,6 +1166,7 @@ class Game {
   // ------------------------------------------------------------------ loop
   frame(t) {
     requestAnimationFrame((tt) => this.frame(tt));
+    if (this.powerSave && t - this.last < 30) return;            // energy saving: 30 frames per second at most
     const dt = clamp((t - this.last) / 1000, 0, 0.1);
     this.last = t;
     if (this.replay) { this.replayFrame(dt); return; }
@@ -1269,8 +1270,17 @@ class Game {
     // real frames per second (wall clock; the old counter used the clamped dt and read too high on slow machines)
     const rf = this.realFps, now = performance.now();
     rf.n++;
-    if (now - rf.t > 1000) { this.fps = rf.n * 1000 / (now - rf.t); $('fps').textContent = `${Math.round(this.fps)} FPS`; rf.n = 0; rf.t = now; }
+    if (now - rf.t > 1000) { this.fps = rf.n * 1000 / (now - rf.t); $('fps').textContent = `${Math.round(this.fps)} FPS`; rf.n = 0; rf.t = now; this.adaptRes(); }
     if (this.bench) this.benchStep(now);
+  }
+  // automatic resolution: when the frame rate stays low the picture is rendered with fewer pixels (down to 60 % of
+  // the chosen one, in small steps), when it is fine again it goes back up.  Only while flying, not in the benchmark.
+  adaptRes() {
+    if (!this.autoRes || this.bench || this.inMenu || this.state.paused || !this.basePr || this.photo || this.replay) { this.slow = 0; return; }
+    const target = this.powerSave ? 28 : 40, ok = this.powerSave ? 29 : 57;
+    if (this.fps < target) { if (++this.slow >= 2 && this.curPr > this.basePr * 0.6) { this.curPr = Math.max(this.basePr * 0.6, this.curPr - this.basePr * 0.1); this.renderer.setPixelRatio(this.curPr); this.resize(); this.slow = 0; } }
+    else if (this.fps > ok) { this.slow = 0; if (this.curPr < this.basePr) { this.curPr = Math.min(this.basePr, this.curPr + this.basePr * 0.05); this.renderer.setPixelRatio(this.curPr); this.resize(); } }
+    else this.slow = 0;
   }
   // ------------------------------------------------------------ replay (replay.js)
   // The live scene steps aside (its jets, missiles, wrecks and parachutes are hidden and kept), the recorded
@@ -1593,7 +1603,8 @@ class Game {
     const p = this.player, st = this.state;
     if (!p) return;
     if (kind === 'hit' && d.target === p) {
-      this.pad.rumble(0.9, 0.6, 260); if (d.missile) { this.hitBy.add(d.missile); this.taskNote('missilehit'); }
+      this.pad.rumble(0.9, 0.6, 260); if (this.touchOn() && this.settings && this.settings.rumble !== false && navigator.vibrate) { try { navigator.vibrate(d.missile ? [90, 40, 120] : 25); } catch (e) { /* not allowed */ } }
+      if (d.missile) { this.hitBy.add(d.missile); this.taskNote('missilehit'); }
       this.cam.kick = Math.max(this.cam.kick || 0, d.missile ? 0.9 : 0.22);
     }
     else if (kind === 'launch' && d.shooter === p && d.missile && d.missile.ag) this.pad.rumble(0.15, 0.3, 90);
@@ -1898,13 +1909,17 @@ class Game {
     this.voice.enabled = s.voice; this.voice.volume = Math.min(1, s.volume / 100 + 0.1);
     this.pad.rumbleOn = s.rumble;
     this.touchMode = s.touch;
+    this.touch.setLayout({ size: Number(s.tsize) || 100, lefty: !!s.lefty });
+    this.touch.setGyro(!!s.gyro);
+    this.powerSave = !!s.power; this.autoRes = s.autores !== false;
     this.input.map = buildMap(s.keys || {});
     this.input.shiftRemapped = Object.values(this.input.map).includes('shift') || this.input.map.shift === '__none';
     this.settings = s;
     this.view.setGoogleKey(s.googleKey || '');
     const pr = { low: 0.75, medium: 1, high: 2 }[s.quality] || 2, dpr = window.devicePixelRatio || 1;
     // Ultra: rendered at 1.5x the screen's pixels (supersampling) - for strong graphics cards
-    this.renderer.setPixelRatio(s.quality === 'ultra' ? Math.min(3, dpr * 1.5) : Math.min(dpr, pr));
+    this.basePr = (s.quality === 'ultra' ? Math.min(3, dpr * 1.5) : Math.min(dpr, pr)) * (s.power ? 0.75 : 1);
+    this.curPr = this.basePr; this.renderer.setPixelRatio(this.curPr);
     this.view.setQuality(s.quality);
     if (this.view.weather !== (s.weather || 'clear')) this.view.setWeather(s.weather || 'clear');
     if (this.view.timeOfDay !== s.tod) this.view.setTimeOfDay(s.tod);
@@ -2057,7 +2072,7 @@ async function boot() {
   // Settings: mouse (aim and cockpit stick sensitivity 5..200 %, inverted Y), sound, voice, graphics quality,
   // field of view, time of day, touch controls and rumble.  Every control carries data-key; the main menu and
   // the pause screen show the same values; all of it is remembered in this browser.
-  const settings = { googleKey: '', aim: 60, stick: 60, invert: false, volume: 70, voice: true, quality: 'high', fov: 70, tod: 'day', weather: 'clear', touch: 'auto', rumble: true,
+  const settings = { googleKey: '', aim: 60, stick: 60, invert: false, volume: 70, voice: true, quality: 'high', fov: 70, tod: 'day', weather: 'clear', touch: 'auto', rumble: true, tsize: '100', lefty: false, gyro: false, power: false, autores: true,
     music: 'off', musicVol: 50, keys: {} };
   // music (console-sound): starts on the first click (browsers keep audio silent until the player acts)
   const music = window.dogfightMusic = new Music();

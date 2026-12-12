@@ -753,6 +753,17 @@ Minden módban egyformán (az Arcade-ban is).
   KP csillagonként (20 / 40 / 70 összesen), egyszer fizet. A következő fejezet az első csillagtól nyílik.
   Mentés: `localStorage` `dogfight-story`. Jelentés után vissza a hallba (a film újra megy).
 
+### 6.25 Telefon: irányítás és FPS (`web/js/touch.js`, `web/js/game.js`)
+
+* Beállítások (Teljes menü → Telefon): gombméret (kicsi 85 % / közepes / nagy 125 %), **balkezes** (tükrözött
+  elrendezés, a feliratok olvashatók maradnak), **döntéssel kormányzás** (giroszkóp: a telefont kormánykerékként
+  tartod, az első állás a nulla; ha az ujjad a boton van, az ér; iOS-en a pipa az engedélykérés koppintása),
+  **energiatakarékos** (30 FPS, 25 %-kal kisebb felbontás), **automatikus felbontás**.
+* **Rezgés:** találatkor a telefon rezeg (rakétánál hosszabban), a „rezgés” pipával kikapcsolható.
+* **Automatikus felbontás** (`adaptRes`): ha a képkocka/mp két mérésen át 40 alatt van (energiatakarékosnál 28),
+  a pixelarány 10 %-ot csökken (a választott érték 60 %-áig); ha 57 fölött van, lassan visszanő. Csak repülés közben,
+  a menüben, szüneten és a teljesítményteszten nem. Az alacsony fokozat nem lassult (mérés: 78 → 73 ms).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -991,6 +1002,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 55 | A torony üzeneteiből telefonon 1, gépen 3 legyen egyszerre | a rádiónapló telefonon csak a legutolsó, gépen a 3 legutolsó üzenetet mutatja (`radio.js` `render`) | – |
 | 56 | 6.1 Menü-film 2.0 | flare-es kitérés és katapultos indítás jelenet, hang a menü-filmhez (6.23) | – |
 | 57 | 6.2 Történet-küldetések | **történet-mód** (6.24): 8 bevetés, eligazítás átvezető jelenettel, 1–3 csillag, KP | – |
+| 58 | 6.3 Telefonos irányítás és FPS | méret, balkezes, giroszkóp, rezgés, energiatakarékos mód, automatikus felbontás (6.25) | – |
 
 ---
 

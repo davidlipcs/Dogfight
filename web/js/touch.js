@@ -5,6 +5,10 @@ const CSS = `
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; user-select: none; -webkit-user-select: none; }
 #touch * { box-sizing: border-box; }
 #touch .tc { pointer-events: auto; touch-action: none; position: absolute; }
+#touch { --ts: 1; }
+#touch.flip { transform: scaleX(-1); }
+#touch.flip .tc { transform: scaleX(-1); }
+#touch .t-stick { zoom: var(--ts); } #touch .t-thr { zoom: var(--ts); } #touch .t-btn { zoom: var(--ts); }
 #touch .t-stick { left: calc(env(safe-area-inset-left) + 13vmin); bottom: 5vmin; width: 34vmin; height: 34vmin; border-radius: 50%;
   border: 2px solid rgba(107,255,133,.45); background: rgba(10,16,20,.12); }
 #touch .t-knob { position: absolute; left: 50%; top: 50%; width: 13vmin; height: 13vmin; margin: -6.5vmin 0 0 -6.5vmin; border-radius: 50%;
@@ -69,9 +73,31 @@ export class TouchControls {
       el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     }
   }
+  // the layout: button size (85 / 100 / 125 %) and a mirrored layout for left-handed play
+  setLayout({ size, lefty }) { this.root.style.setProperty('--ts', String(size / 100)); this.root.classList.toggle('flip', !!lefty); }
+  // steering by tilting the phone (DeviceOrientation); the first reading after switching on is the neutral position.
+  // iOS asks for permission, which needs a tap: the settings checkbox is that tap.
+  async setGyro(on) {
+    if (on === this.gyro) return;
+    this.gyro = on;
+    if (!on) { if (this.onOri) removeEventListener('deviceorientation', this.onOri); this.onOri = null; return; }
+    try { const D = window.DeviceOrientationEvent; if (D && typeof D.requestPermission === 'function') { const r = await D.requestPermission(); if (r !== 'granted') { this.gyro = false; return; } } } catch (e) { this.gyro = false; return; }
+    this.zero = null;
+    this.onOri = (e) => this.tilt(e);
+    addEventListener('deviceorientation', this.onOri);
+  }
+  tilt(e) {
+    if (e.beta == null || e.gamma == null) return;
+    const a = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) % 360;
+    // the phone is held like a wheel (landscape): rolling it steers left / right, pitching it up / down
+    const [x, y] = a === 90 ? [e.beta, -e.gamma] : a === 270 || a === -90 ? [-e.beta, e.gamma] : [e.gamma, e.beta];
+    if (!this.zero) this.zero = [x, y];
+    this.tiltV = { x: Math.max(-1, Math.min(1, (x - this.zero[0]) / 28)), y: Math.max(-1, Math.min(1, (y - this.zero[1]) / 28)) };
+  }
   bindStick(el) {
     const knob = el.querySelector('.t-knob');
     let id = null;
+    this.stickHeld = () => id !== null;
     const move = (e) => {
       const r = el.getBoundingClientRect(), rad = r.width / 2;
       let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad;
@@ -102,6 +128,10 @@ export class TouchControls {
     if (this.root.hidden === visible) this.root.hidden = !visible;
     document.body.classList.toggle('touch-play', visible);
     if (!visible) { this.stick.x = this.stick.y = 0; for (const k in this.hold) this.hold[k] = false; return; }
+    if (this.gyro && this.tiltV && !(this.stickHeld && this.stickHeld())) {         // tilting steers when the thumb is off the stick
+      const dz = (v) => (Math.abs(v) < 0.08 ? 0 : v);
+      this.stick.x = dz(this.tiltV.x); this.stick.y = dz(this.tiltV.y);
+    }
     const thr = player ? player.controls.throttle : 0, fill = this.root.querySelector('.t-thr i');
     fill.style.height = `${(thr > 1 ? 1 : thr * 0.92) * 100}%`;
     fill.classList.toggle('ab', thr > 1);

@@ -711,7 +711,19 @@
               <input type="radio" name="touch" id="tc-on" value="on" data-key="touch"><label for="tc-on">Be</label>
               <input type="radio" name="touch" id="tc-off" value="off" data-key="touch"><label for="tc-off">Ki</label>
             </div>
-            <label class="hint"><input type="checkbox" data-key="rumble" checked> kontroller rezgés</label>
+            <label class="hint"><input type="checkbox" data-key="rumble" checked> kontroller rezgés / telefon rezgés</label>
+          </div>
+          <div class="row">
+            <span class="label">Telefon</span>
+            <div class="seg" role="radiogroup" aria-label="Gombok mérete">
+              <input type="radio" name="tsize" id="ts-s" value="85" data-key="tsize"><label for="ts-s">Kicsi</label>
+              <input type="radio" name="tsize" id="ts-m" value="100" data-key="tsize" checked><label for="ts-m">Közepes</label>
+              <input type="radio" name="tsize" id="ts-l" value="125" data-key="tsize"><label for="ts-l">Nagy</label>
+            </div>
+            <label class="hint"><input type="checkbox" data-key="lefty"> balkezes (tükrözött elrendezés)</label>
+            <label class="hint"><input type="checkbox" data-key="gyro" id="set-gyro"> döntéssel kormányzás (giroszkóp)</label>
+            <label class="hint"><input type="checkbox" data-key="power"> energiatakarékos (30 FPS, kisebb felbontás)</label>
+            <label class="hint"><input type="checkbox" data-key="autores" checked> automatikus felbontás (lassúnál csökken)</label>
           </div>
           <div class="row">
             <label class="label" for="music">Zene</label>

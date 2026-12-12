@@ -103,3 +103,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 5. Feladatok, pilóta, párosítás, hangok | kész | napi feladatok és meccs közbeni kihívások jutalom-festésekkel; pilóta kiképzés (G, szem, újratöltés); harcérték szerinti ellenfelek; gépenkénti hajtómű-hang, kabin-szűrő, figyelmeztetések, rádió; kabintető-fátyol javítva |
 | 6.1 Menü-film 2.0 | kész | hang a filmhez (távolság, Doppler), flare-es kitérés, katapultos indítás az anyahajóról; az esti jelenet kimaradt (akadás) |
 | 6.2 Történet-küldetések | kész | 8 bevetés (gyakorlat → végső csapás), eligazítás a menü-film jelenetével, csillagok, KP, mentés |
+| 6.3 Telefon | kész | gombméret, balkezes, giroszkópos kormányzás, rezgés, energiatakarékos mód, automatikus felbontás |
