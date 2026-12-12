@@ -471,12 +471,22 @@ Az F-16 képernyői a régi modell négy képernyő-négyszögére kerülnek (0�
   kétüléseseken (F-15EX, F-15 ACTIVE, MiG-31, T-38, T-45, T-6) a hátsó ülésen is; 900 m-en túl nem rajzolódik.
 * A reptéren 2 F-16 és 2 Super Hornet parkol.
 * 102 × 102 km-es sziget LOD-terepen, légibázis, felhők, tenger, füst, robbanás, flare, nyomjelzők.
-* **Felhőtornyok** (`render.js` `buildTowers`): gomolyfelhő-tornyok 1,7–2,3 km-es aljjal és 4,2–5,6 km-es
-  karfiolszerű tetővel, így 5 km körül repülve a felhők között, mellettük és felettük lehet manőverezni.
-  Az aljuk sötétebb, a tetejük napos; belerepülve puha fehér pára (nem villanás), viharban szürkék.
-  Darabszám: közepes 10, szép 26, ultra 40; az alacsony szinten nincs (ott a felhők sincsenek kirajzolva).
-  A tornyok takarnak az észlelésben (6.14) és villámlanak viharban (6.16). Javítva: a szép szinten eddig
-  csak 70 felhőcsoport jelent meg a beállított 120 helyett.
+* **Felhők** (`render.js` `buildClouds`, `web/js/vclouds.js`): kis gomolyfelhők és gomolyfelhő-tornyok közös,
+  lapos aljjal 1,9 km-en (a kicsapódási szint) és 4,2–5,6 km-es karfiolszerű tetővel, így 5 km körül repülve a
+  felhők között, mellettük és felettük lehet manőverezni. **Szép és ultra szinten térfogati felhők** (War
+  Thunder-módszer): a sziget 1024 × 1024-es térképe minden 100 m-es oszlopra megadja a felhő tetejét, a
+  legközelebbi felhő távolságát (az üres levegőn nagy ugrásokkal megy át) és a 300 m-en belüli legmagasabb
+  tetőt (biztonságos ugrás a tetők fölött); két ismétlődő 3D zaj (Perlin–Worley és Worley) gomolyokat mar a
+  tetőbe és az oldalakba, foszlányokat az aljba, felhőnként egy méretben (a tornyokon nagyobb gomolyok). Fél
+  felbontásban, pixelenként sugármenetelés a szilárd kép mélységéig: a napfény néhány lépés a nap felé
+  (Beer–Lambert, több szórási rend), előreszóró fázis (ezüstös perem a nap ellen), az égbolt fénye a tetőn
+  erősebb, az aljon gyengébb; a pára a többi tárggyal azonos. A felhő felülete a mélységpufferbe kerül: a
+  mögötte lévő füst, láng és nyomjelző takarva, az előtte lévő elöl marad. **Felhőárnyék a földön** közepes
+  szinttől (a terep a térképből nézi a nap felé eső felhőt; csak a napfényt veszi el). Közepes szinten (és
+  WebGL1-en vagy utófeldolgozás nélkül) a régi, megvilágított billboard-felhők; az alacsony szinten nincsenek
+  felhők, a térkép sem készül el (nem lassít). Darabszám: tornyok közepes 10, szép 26, ultra 40. Belerepülve
+  egyenletes szürke pára (nem villanás), viharban szürkék; a felhők takarnak az észlelésben (6.14) és
+  villámlanak viharban (6.16).
 * **Effektek** (`web/js/fx.js`, `web/js/wreck.js`):
   * **Részecskék:** kamera felé forduló négyszögek egy kódból rajzolt textúra-atlasszal: gomolygó füst, lángok, izzás, csillag-villanás, foszlány. Három réteg van: a füst normál keveréssel és köddel; a tűzgömb lángjai szintén normál keveréssel (így sűrűn sem égnek ki fehérre, sárga-narancs maradnak); a villanás és az izzás összeadó keveréssel. A tűz és a villanás eltűnik, mielőtt kitöltené a képet, a füst pedig elvékonyodik, ha a kamera benne van. **Nincs teljes képernyős villanás és nincs lökéshullám-gyűrű.**
   * **Csíkok:** a nyomjelzők vastag, fényes csíkok (mindig legalább 2 képpont szélesek), a robbanás izzó szilánkjai repülnek, esnek és kihűlnek, a rakéta hajtóművének lángcsíkja és füstje folyamatos.
@@ -756,8 +766,9 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/weapons.js` | IR kereső, radar, RWR, rakéták, gépágyú, DLZ, flare / chaff |
 | `js/sim.js` | `Aircraft` (fegyverzet, kiszolgálás, szenzorok), `World` (fix lépésköz, események) |
 | `js/ai.js` | instruktor, játékos pilóta, AI pilóta harci zónával |
-| `js/render.js` | modellek (`Models.typeInfo`: gépenkénti pontok és effektek), kormányfelületek, terep, reptér, felhők és felhőtornyok (`buildTowers`), effektek, kabin-menet |
-| `js/atmo.js` | légkör: pixelenkénti ég (napkorong, napfény körüli fény, fátyolfelhők, magasabban mélyebb kék), a köd cseréje (a magassággal ritkul, a horizonton az ég színét veszi fel), az ég tükröződése a fényes felületeken (`SkyEnvironment`), megvilágított felhők (`litCloudMaterial`) |
+| `js/render.js` | modellek (`Models.typeInfo`: gépenkénti pontok és effektek), kormányfelületek, terep (felhőárnyékkal), reptér, felhők és felhőtornyok (`buildClouds`, `cumulus`, `turret`), effektek, kabin-menet |
+| `js/atmo.js` | légkör: pixelenkénti ég (napkorong, napfény körüli fény, fátyolfelhők, magasabban mélyebb kék), a köd cseréje (a magassággal ritkul, a horizonton az ég színét veszi fel), az ég tükröződése a fényes felületeken (`SkyEnvironment`), a billboard-felhők anyaga és gomoly-atlasza (`cloudPuffMaterial`, `cloudPuffAtlas`) |
+| `js/vclouds.js` | térfogati felhők (`VolumeClouds`, szép és ultra szinten): felhőtérkép, 3D zajok, fél felbontású sugármenetelés, rárajzolás párával és mélységgel; a felhőárnyék térképe (`CLOUD_SHADOW`) |
 | `js/post.js` | utófeldolgozás (`Post`): HDR kép élsimítással, ragyogás (bloom) a fényforrásokon, napszakonkénti színkorrekció (`GRADES`), vignetta; alacsony minőségen ki van kapcsolva |
 | `js/fx.js` | effektmotor: textúra-atlasz, részecskék (`Billboards`), fénycsíkok (`Streaks`), szilánkok (`Debris`), fényvillanások; a robbanás, a találat és a becsapódás receptje |
 | `js/damage.js` | sérülésmodell: részek (`partAt`, `partCentre`), `DamageModel` (találat, tűz, szivárgás, terhelés, hatás a repülésre, hálózati csomag), sebességhatár (`vneOf`) |
@@ -878,6 +889,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 47 | (a War Thunder-terv 3. szakasza) | **Új játékmenet** (6.11–6.14 pont): lőszerövek (általános, nyomjelzős, páncéltörő, gyújtó, rejtett); földi támadás: Mk 82 bomba és Hydra rakéta, CCIP célzó, harckocsioszlop, teherautók, hangárok, radar, visszalövő légvédelmi ágyú és rakéta, új küldetés: Csapásmérés; Tesztrepülés lőtérrel, céldrónokkal, végtelen lőszerrel, kikapcsolható sérüléssel; Szimulátor mód (csak kabin, nincs ellenségjelölő, nincs egeres instruktor); észlelés: jelölő csak a látható gépen, a domb és a felhő takar, a radar és a kísérő megosztja | – |
 | 48 | (a War Thunder-terv 4. szakasza) | **Fejlődés és világ** (6.15–6.17 pont): fejlesztési fa 2 ingyenes géppel, kutatóponttal (kb. 10 lelövés = 1 gép) és kicsi, valósághű gépenkénti fejlesztésekkel (a régi túl erős fejlesztések ára visszajár); időjárás: eső (kabintető-cseppekkel), vihar (villám a felhőkben, mennydörgés), köd, a látótáv és az észlelés is változik; festésszerkesztő: saját szín, álcaminta, fényesség, orrszám, betűk, embléma, élő 3D előnézet, online is látszik | – |
 | 49 | Inkább minták legyenek, ne csak színek; és ha 5 km-ig felmegyünk, legyenek felhőtornyok, mint a War Thunderben | festésszerkesztő: 16 kész minta képes csempékkel (erdei, sivatagi, téli, digitális, agresszor, tigris, bemutató sávok stb.), mintaválasztó képekkel, valódi kétszínű álca, új minták (bemutató sávok, méhsejt); felhőtornyok 1,7–5,6 km között (közepes 10, szép 26, ultra 40, alacsonyon nincs), takarnak és villámlanak; a szép szint felhőszáma javítva (70 → 120) | – |
+| 50 | Legyen realisztikusabb (a felhők) | **térfogati felhők** szép és ultra szinten (6.8 pont, `js/vclouds.js`): közös lapos alj 1,9 km-en, gomolyos karfiol-tető, árnyékos oldal és sötétebb alj a nap felől számolt fénnyel, ezüstös perem a nap ellen, foszlányos alj; a felhők árnyéka a földön (közepes szinttől); a gép, a robbanás, a füst a felhő előtt látszik, mögötte takarva; a közepes szint billboard-felhői új gomoly-atlaszt kaptak; az alacsony szint változatlan. Javítva útközben: fehér pöttysor a felhő alján (a zaj léptéke felhőn belül változott), szögletes „ablak” a felhőn és levágott távoli tornyok (a tetők fölötti ugrás túllőtt a magasabb szomszédba) | – |
 
 ---
 

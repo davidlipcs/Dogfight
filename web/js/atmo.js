@@ -107,43 +107,56 @@ export function noiseTexture() {
   t.needsUpdate = true;
   return (noiseCache = t);
 }
-// a cloud puff: a cauliflower of overlapping blobs with frayed edges.  Alpha = density; colour = how much of
-// the puff lies above this point (the shader darkens the lower, inner parts with it)
-export function cloudPuffTexture(seed = 3) {
-  const size = 256, h = size / 2;
-  let s = seed >>> 0;
-  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const blobs = [];
-  for (let k = 0; k < 26; k++) {
-    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 0.42;
-    const y = Math.sin(a) * d * 0.8 + 0.06;
-    blobs.push([Math.cos(a) * d, y, 0.16 + rnd() * 0.2 * (1 - d) + (y < 0 ? 0.04 : 0)]);
-  }
-  const noise = fbmCanvas(size, seed * 13 + 1, 4, 8);
-  const dens = new Float32Array(size * size);
-  // row 0 is the bottom of the quad (flipY off); flat base, cauliflower top
-  for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
-    const x = (px - h) / h, y = (py - h) / h;
-    let v = 0;
-    for (const [bx, by, br] of blobs) {
-      const q = ((x - bx) ** 2 + (y - by) ** 2) / (br * br);
-      if (q < 1) v += (1 - q) * (1 - q);
+// Cloud puffs: four shapes in one 2x2 atlas (the cell is chosen per puff): 0 and 1 cauliflower domes with crisp,
+// bubbly tops, 2 a wide flat lump (for the bases), 3 a ragged, thinning fragment (for the edges of small clouds).
+// Alpha = density; red = how little of the puff lies above this point (the shader darkens the lower parts with it).
+const PUFF_KINDS = [
+  { n: 30, sx: 0.4, sy: 0.32, lift: 0.06, r0: 0.09, r1: 0.2, rim: 14, crisp: 1, flat: -0.5, ragged: 0 },
+  { n: 30, sx: 0.36, sy: 0.38, lift: 0.04, r0: 0.08, r1: 0.19, rim: 16, crisp: 1, flat: -0.55, ragged: 0 },
+  { n: 26, sx: 0.6, sy: 0.15, lift: -0.04, r0: 0.11, r1: 0.21, rim: 10, crisp: 0.75, flat: -0.3, ragged: 0 },
+  { n: 18, sx: 0.44, sy: 0.3, lift: 0.0, r0: 0.07, r1: 0.17, rim: 8, crisp: 0.3, flat: -0.6, ragged: 1 },
+];
+export function cloudPuffAtlas(seed = 3) {
+  const S = 256, h = S / 2, A = S * 2, data = new Uint8Array(A * A * 4);
+  PUFF_KINDS.forEach((K, cell) => {
+    let s = (seed * 977 + cell * 131) >>> 0;
+    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const blobs = [];
+    for (let k = 0; k < K.n; k++) {                 // the body: big blobs inside, smaller towards the outline
+      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd());
+      blobs.push([Math.cos(a) * d * K.sx, Math.sin(a) * d * K.sy + K.lift, K.r0 + rnd() * (K.r1 - K.r0) * (1 - 0.55 * d)]);
     }
-    const n = noise[py * size + px];
-    v = v * (0.75 + 0.5 * n) - 0.18 * (1 - n);
-    const base = Math.min(1, Math.max(0, (y + 0.62) / 0.24));
-    const edge = 1 - Math.min(1, Math.max(0, (Math.hypot(x, y) - 0.78) / 0.2));
-    dens[py * size + px] = Math.max(0, Math.min(1, v * 1.6)) * edge * base * base * (3 - 2 * base);
-  }
-  const data = new Uint8Array(size * size * 4);
-  for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
-    let above = 0;                                   // density summed upwards (sampled), for self-shadowing
-    for (let k = 1; k <= 8; k++) { const yy = py + k * 6; if (yy < size) above += dens[yy * size + px]; }
-    const i = py * size + px, sh = Math.max(0, 1 - above / 5);
-    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = Math.round((0.35 + 0.65 * sh) * 255);
-    data[i * 4 + 3] = Math.round(Math.min(1, dens[i] * 1.15) * 255);
-  }
-  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    for (let k = 0; k < K.rim; k++) {               // small bubbles along the upper outline: the cauliflower edge
+      const a = (0.06 + 0.88 * rnd()) * Math.PI;
+      blobs.push([Math.cos(a) * K.sx * 0.98, Math.sin(a) * K.sy * 0.98 + K.lift, K.r0 * (0.6 + 0.5 * rnd())]);
+    }
+    const noise = fbmCanvas(S, seed * 13 + cell * 7 + 1, 4, 8), fine = fbmCanvas(S, seed * 29 + cell * 5 + 3, 2, 32);
+    const dens = new Float32Array(S * S), lo = 0.04, hi = 0.62 - 0.3 * K.crisp;
+    // row 0 is the bottom of the quad (flipY off): a flat base, bubbly top
+    for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+      const x = (px - h) / h, y = (py - h) / h;
+      let v = 0;
+      for (const [bx, by, br] of blobs) {
+        const q = ((x - bx) ** 2 + (y - by) ** 2) / (br * br);
+        if (q < 1) v += (1 - q) * (1 - q);
+      }
+      const n = noise[py * S + px] * 0.7 + fine[py * S + px] * 0.3;
+      v = v * (0.72 + 0.56 * n) - (0.14 + 0.22 * K.ragged) * (1 - n);
+      const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
+      const base = Math.min(1, Math.max(0, (y - K.flat) / 0.14));
+      const edge = 1 - Math.min(1, Math.max(0, (Math.hypot(x, y) - 0.8) / 0.16));
+      dens[py * S + px] = t * t * (3 - 2 * t) * edge * base * base * (3 - 2 * base) * (1 - 0.35 * K.ragged);
+    }
+    const ox = (cell % 2) * S, oy = Math.floor(cell / 2) * S;
+    for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+      let above = 0;                                 // density summed upwards (sampled), for self-shadowing
+      for (let k = 1; k <= 8; k++) { const yy = py + k * 6; if (yy < S) above += dens[yy * S + px]; }
+      const i = (oy + py) * A + ox + px, sh = Math.max(0, 1 - above / 5);
+      data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = Math.round((0.45 + 0.55 * sh) * 255);
+      data[i * 4 + 3] = Math.round(Math.min(1, dens[py * S + px] * 1.1) * 255);
+    }
+  });
+  const t = new THREE.DataTexture(data, A, A, THREE.RGBAFormat);
   t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
@@ -286,60 +299,67 @@ export class SkyEnvironment {
 }
 
 // ------------------------------------------------------------------ clouds
-// Billboard puffs lit like volumes: a sphere-ish normal from the quad, the sun's side bright, the base and the
-// inside darker and tinted by the sky, a bright rim when the sun is behind them (silver lining), and they fade
-// out as the camera flies into them instead of showing a flat quad.
+// Cumulus clouds from camera-facing puffs (render.js buildClouds): every puff carries its cloud's surface normal
+// there (aN.xyz) and how far out it sits (aN.w: 1 on the shell, low inside), so the cloud is lit as one body: the
+// sun's side white, the far side blue-grey with the sky's light, the base darker.  Each puff adds its own bubbly
+// relief (its round shape and the atlas' self-shadow), everything below the cloud's base height is cut off (a
+// flat base), a thin edge glows when the sun is behind (silver lining), and puffs fade out as the camera flies
+// into them instead of showing a flat quad.
+// Per puff: aP = centre, size; aN = normal, exposure; aB = base and top height, opacity, atlas cell.
 export const CLOUD = {
   sunView: { value: new THREE.Vector3(0, 0, 1) },     // sun direction in view space (per frame)
   sunWorld: { value: new THREE.Vector3(0, 0, 1) },
   sunCol: { value: new THREE.Color(1, 1, 1) },
   ambient: { value: new THREE.Color(0.7, 0.75, 0.82) },
-  base: { value: new THREE.Vector2(2500, 3400) },     // cloud base and top heights (m)
   cam: { value: new THREE.Vector3() },                 // camera position (cameraPosition is not set for Basic)
   // lightning inside a cloud (weather.js): where (xyz) and how bright (w), and how far the glow reaches
   flash: { value: new THREE.Vector4(0, 0, 0, 0) },
   flashR: { value: 1000 },
 };
-export function litCloudMaterial(tex, opacity) {
-  const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity, depthWrite: false });
+export function cloudPuffMaterial(tex) {
+  const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { cSunV: CLOUD.sunView, cSunW: CLOUD.sunWorld, cSunCol: CLOUD.sunCol, cAmb: CLOUD.ambient, cBase: CLOUD.base, cCam: CLOUD.cam,
+    Object.assign(sh.uniforms, { cSunV: CLOUD.sunView, cSunW: CLOUD.sunWorld, cSunCol: CLOUD.sunCol, cAmb: CLOUD.ambient, cCam: CLOUD.cam,
       cFlash: CLOUD.flash, cFlashR: CLOUD.flashR });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 aP; attribute vec4 aN; attribute vec4 aB;
       uniform vec3 cCam; uniform vec4 cFlash; uniform float cFlashR;
-      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear; varying float vFlash;`)
+      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear; varying float vFlash; varying vec4 vN; varying vec3 vB;`)
       .replace('#include <project_vertex>', `
-      vec4 cW = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      vec4 cW = modelMatrix * vec4(aP.xyz, 1.0);
       vec4 mvPosition = viewMatrix * cW;
-      float sz = length(vec3(instanceMatrix[0]));
+      float sz = aP.w;
       mvPosition.xy += position.xy * sz;
       gl_Position = projectionMatrix * mvPosition;
+      vUv = uv * 0.5 + vec2(mod(aB.w, 2.0), floor(aB.w * 0.5 + 0.01)) * 0.5;
       vQ = position.xy * 2.0;
-      vZ = cW.z + (vec4(position.xy * sz, 0.0, 0.0) * viewMatrix).z;
+      vZ = cW.z + (vec4(position.xy * sz, 0.0, 0.0) * viewMatrix).z;   // world height of this point of the quad
       vV = normalize(cW.xyz - cCam);
+      vN = aN; vB = aB.xyz;
       vNear = smoothstep(0.2 * sz, 0.85 * sz, -mvPosition.z);
       vFlash = cFlash.w * (1.0 - smoothstep(0.25 * cFlashR, cFlashR, distance(cW.xyz, cFlash.xyz)));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform vec3 cSunV; uniform vec3 cSunW; uniform vec3 cSunCol; uniform vec3 cAmb; uniform vec2 cBase;
-      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear; varying float vFlash;`)
+      uniform vec3 cSunV; uniform vec3 cSunW; uniform vec3 cSunCol; uniform vec3 cAmb;
+      varying vec2 vQ; varying float vZ; varying vec3 vV; varying float vNear; varying float vFlash; varying vec4 vN; varying vec3 vB;`)
       .replace('#include <map_fragment>', `
       vec4 cTex = texture2D(map, vUv);
       diffuseColor.a *= cTex.a;`)
       .replace('#include <output_fragment>', `
       float r2 = min(dot(vQ, vQ), 1.0);
-      vec3 n = vec3(vQ, sqrt(1.0 - r2) + 0.25);
-      n = normalize(n);
-      float self = cTex.r;                                  // the puff texture: how little of it lies above
-      float diff = clamp(dot(n, cSunV) * 0.55 + 0.45, 0.0, 1.0) * mix(0.55, 1.0, self);
-      float h = smoothstep(cBase.x, cBase.y, vZ);
-      vec3 amb = cAmb * mix(0.58, 0.95, h);
-      float behind = pow(max(dot(vV, cSunW), 0.0), 10.0);
-      float rim = behind * (1.0 - diffuseColor.a) * 1.6;
-      vec3 lit = diffuseColor.rgb;                          // the cloud colour of the time of day
-      vec3 col = lit * (amb * 0.62 + cSunCol * (diff * 0.58 + rim));
+      vec3 n = normalize(vec3(vQ, sqrt(1.0 - r2) + 0.25));   // the puff's own roundness (view space)
+      float self = cTex.r, e = vN.w;
+      float micro = clamp(dot(n, cSunV) * 0.5 + 0.5, 0.0, 1.0);
+      float body = clamp(dot(vN.xyz, cSunW) * 0.62 + 0.38, 0.0, 1.0);      // the whole cloud's side to the sun
+      float h = clamp((vZ - vB.x) / max(vB.y - vB.x, 1.0), 0.0, 1.0);
+      float sun = body * mix(0.55, 1.0, micro) * mix(0.5, 1.0, self) * mix(0.35, 1.0, e);
+      vec3 amb = cAmb * mix(0.6, 1.0, smoothstep(0.0, 0.3, h)) * mix(0.6, 1.0, e) * mix(0.75, 1.0, self);
+      float behind = pow(max(dot(vV, cSunW), 0.0), 8.0);
+      float rim = behind * (1.0 - diffuseColor.a) * 1.4 * e;
+      vec3 col = diffuseColor.rgb * (amb * 0.5 + cSunCol * (sun * 0.72 + rim));
       col += vec3(0.62, 0.66, 0.8) * vFlash * mix(0.55, 1.0, self);   // lightning inside the cloud (not on the screen)
-      gl_FragColor = vec4(col, diffuseColor.a * vNear);`);
+      float cut = smoothstep(vB.x - 15.0, vB.x + 45.0, vZ);              // the flat base
+      gl_FragColor = vec4(col, diffuseColor.a * vB.z * vNear * cut);`);
   };
-  m.customProgramCacheKey = () => 'lit-cloud';
+  m.customProgramCacheKey = () => 'cumulus-puff';
   return m;
 }

@@ -9,7 +9,8 @@ import { Effects, FRAME } from './fx.js';
 import { splitAircraft, groupOf, Wrecks, Parachute, along } from './wreck.js';
 import { CREW, partCentre, layoutOf } from './damage.js';
 import { addHole, clearHoles, tearOff, mendAll, updateCut, splitOf, PIECES } from './damagefx.js';
-import { Sky, SkyEnvironment, FOG, CLOUD, litCloudMaterial, cloudPuffTexture } from './atmo.js';
+import { Sky, SkyEnvironment, FOG, CLOUD, cloudPuffMaterial, cloudPuffAtlas } from './atmo.js';
+import { VolumeClouds, CLOUD_SHADOW } from './vclouds.js';
 import { Post } from './post.js';
 import { GroundView, storeModel, STORE_MODELS } from './ground.js';
 import { WeatherFx, weatherTime, visibility, WEATHER } from './weather.js';
@@ -109,12 +110,21 @@ function detailTexture(size = 256) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+// (and the clouds' shadows: the cloud map of vclouds.js looked up where the sun's ray from this point meets the
+// clouds; only the sunlight is taken away, the sky's light stays)
 function addGroundDetail(mat, tex) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.detailMap = { value: tex };
+    Object.assign(sh.uniforms, CLOUD_SHADOW);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nvarying vec3 vGround;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nvarying vec3 vGround;\nuniform sampler2D cMap; uniform vec4 cMapP; uniform vec3 cSun; uniform float cK;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        if (cK > 0.0) {
+          vec3 cq = vGround + cSun * ((cMapP.w + 500.0 - vGround.z) / max(cSun.z, 0.08));
+          float cs = smoothstep(0.0, 0.06, texture2D(cMap, (cq.xy - cMapP.xy) * cMapP.z).b);   // (soft over ~300 m)
+          reflectedLight.directDiffuse *= 1.0 - cs * cK;
+        }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float dd = length(vGround - fogCam);
         float d1 = texture2D(detailMap, vGround.xy / 37.0).r, d2 = texture2D(detailMap, vGround.xy / 410.0).r;
@@ -749,7 +759,7 @@ const PIECE = {
 const WRECK = [[0.42, 0.44, 0.46], [0.3, 0.31, 0.33], [0.2, 0.2, 0.21], [0.12, 0.12, 0.12]];
 
 const CLOUDS = { low: 0, medium: 70, high: 120, ultra: 200 };   // cloud groups per quality
-const TOWERS = { low: 0, medium: 10, high: 26, ultra: 40 };      // cumulus towers up to 4-5.6 km per quality
+const TOWERS = { low: 0, medium: 10, high: 26, ultra: 40 };      // cumulus towers up to 4.2-5.6 km per quality
 
 // --------------------------------------------------------------------- decals
 // Rays against one model's triangles (in the model's own frame: +Y nose, +Z up), sorted into slices along its
@@ -951,6 +961,9 @@ export class SceneView {
     this.atmo.setCirrusQuality(q !== 'low');
     if (this.clouds && (this.cloudCount !== CLOUDS[q] || this.towerCount !== TOWERS[q])) { this.scene.remove(this.clouds); this.buildClouds(); if (this.timeOfDay) this.setTimeOfDay(this.timeOfDay); }
     if (this.clouds) this.clouds.visible = q !== 'low';
+    const vol = this.vclouds.setQuality(q, this.post.enabled);   // volumetric clouds on high and ultra
+    CLOUD_SHADOW.cK.value = q === 'low' ? 0 : 0.8;               // and the clouds' shadows from medium up
+    if (this.cloudMesh) this.cloudMesh.visible = !vol;
     const sh = { high: [2048, 70], ultra: [4096, 130] }[q], sun = this.sunLight;
     sun.castShadow = !!sh;
     if (sh && sun.shadow.mapSize.x !== sh[0]) { sun.shadow.mapSize.set(sh[0], sh[0]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
@@ -997,6 +1010,9 @@ export class SceneView {
     const tintOf = (hex, k) => { const c = new THREE.Color(hex), m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), k); };
     CLOUD.sunCol.value.copy(tintOf(t.sunCol, 0.35));
     CLOUD.ambient.value.copy(tintOf(t.sky, 0.55));
+    // the volume's light: the cloud colour (the weather greys it) times the sun's and the sky's tint
+    const lvl = this.cloudMats[0].color;
+    this.cloudLight = { sun: CLOUD.sunCol.value.clone().multiply(lvl).multiplyScalar(1.05), amb: CLOUD.ambient.value.clone().multiply(lvl).multiplyScalar(0.55) };
     this.post.setGrade(this.weather !== 'clear' && this.timeOfDay === 'day' ? 'overcast' : this.timeOfDay);
     this.weatherFx.setLight(hor);
     if (this.envGen) this.envGen.capture();        // the reflections follow the new sky
@@ -1012,6 +1028,7 @@ export class SceneView {
     this.sky = this.atmo.mesh();
     const sunMat = new THREE.SpriteMaterial({ map: softTexture(64, 2.5), color: 0xfff2cc, blending: THREE.AdditiveBlending, fog: false, depthTest: false, depthWrite: false });
     this.sunSprite = new THREE.Sprite(sunMat);
+    this.sunSprite.renderOrder = -1001;            // (before the volumetric clouds, which then cover it)
     this.sunSprite.scale.set(120, 120, 1);
     this.sunSprite.position.copy(SUN_DIR).multiplyScalar(900);
     this.sky.add(this.sunSprite);
@@ -1024,7 +1041,7 @@ export class SceneView {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, fog: false, depthTest: false, depthWrite: false, transparent: true, opacity: 0.85 }));
-    this.stars.renderOrder = -9; this.stars.visible = false;
+    this.stars.renderOrder = -1002; this.stars.visible = false;
     this.sky.add(this.stars);
     this.scene.add(this.sky);
   }
@@ -1158,92 +1175,119 @@ export class SceneView {
     this.scene.add(m);
     return m;
   }
+  // Cumulus clouds (atmo.js cloudPuffMaterial).  Like a real cumulus field, they all start from the same height
+  // (the condensation level, about 1.9 km) with a flat, darker base; small ones are a few hundred metres tall,
+  // the towers (TOWERS) bubble up to 4.2-5.6 km.  Every cloud is a shell of puffs around a body of revolution
+  // (cumulus), lit by that body's normal, with a few dark puffs inside that fill the gaps.  One draw call; the
+  // puffs are drawn far to near, sorted again when the camera has moved 150 m (sortClouds).
   buildClouds() {
-    const tex = this.puffTex || (this.puffTex = cloudPuffTexture()), r = rng(5), lim = this.terrain.half * 0.95;
-    const count = this.cloudCount = CLOUDS[this.quality] || 70;
-    // every puff is one instance of a camera-facing quad, lit like a volume (atmo.js litCloudMaterial): three
-    // draw calls (one per opacity) for all the clouds
-    const opac = [0.8, 0.9, 0.97];
-    CLOUD.base.value.set(2000, 4600);                // their bases are darker than their tops
-    const mats = this.cloudMats = opac.map((o) => litCloudMaterial(tex, o));
-    const puffs = [[], [], []];
+    const tex = this.puffTex || (this.puffTex = cloudPuffAtlas()), r = rng(5), lim = this.terrain.half * 0.95;
+    const count = this.cloudCount = CLOUDS[this.quality] || 70, towers = this.towerCount = TOWERS[this.quality] || 0;
+    if (this.cloudMesh) { this.cloudMesh.geometry.dispose(); this.cloudMesh.material.dispose(); }
+    const C = { P: [], N: [], B: [], T: [] }, LCL = 1900;
     this.cloudBlobs = [];                            // their dense cores: what hides a jet from the eye (spot.js)
     for (let k = 0; k < count; k++) {
-      const cx = r.uniform(-lim, lim), cy = r.uniform(-lim, lim), cz = r.uniform(2600, 3600), size = r.uniform(500, 1100);
-      this.cloudBlobs.push({ x: cx, y: cy, z: cz + size * 0.05, r: size * 0.9 });
-      const n = 4 + Math.floor(r() * 5);
-      for (let p = 0; p < n; p++) {
-        const g = Math.floor(r() * 3), sc = size * r.uniform(0.8, 1.4);
-        puffs[g].push([cx + r.uniform(-1, 1) * size * 0.8, cy + r.uniform(-1, 1) * size * 0.8, cz + r.uniform(-0.15, 0.25) * size, sc]);
-      }
+      const W = r.uniform(380, 1000);
+      this.cumulus(C, r, r.uniform(-lim, lim), r.uniform(-lim, lim), LCL + r.uniform(-70, 70), W, W * r.uniform(0.7, 1.6), false);
     }
-    this.clouds = new THREE.Group();
-    const geo = new THREE.PlaneGeometry(1, 1), mtx = new THREE.Matrix4();
-    puffs.forEach((list, g) => {
-      const im = new THREE.InstancedMesh(geo, mats[g], Math.max(1, list.length));
-      list.forEach((p, i) => { mtx.makeScale(p[3], p[3], p[3]); mtx.setPosition(p[0], p[1], p[2]); im.setMatrixAt(i, mtx); });
-      im.count = list.length; im.frustumCulled = false; im.renderOrder = 1;
-      this.clouds.add(im);
-    });
-    this.buildTowers(tex, r, lim);
-    this.scene.add(this.clouds);
-  }
-  // Cumulus towers (like War Thunder's): a flat, darker base at 1.7-2.3 km, a column of puffs narrowing upward and
-  // a bubbling dome at 4-5.6 km, so a jet climbing to 5 km flies among them.  One instanced mesh; the puffs are big
-  // and stand one behind the other, so they are drawn far to near, sorted again as the camera moves (sortTowers).
-  buildTowers(tex, r, lim) {
-    const n = this.towerCount = TOWERS[this.quality] || 0;
-    this.towerMesh = null;
-    if (!n) return;
-    const a = this.terrain.airfield, list = [], cl = (v) => Math.max(-lim, Math.min(lim, v));
-    for (let k = 0; k < n; k++) {
+    const a = this.terrain.airfield, cl = (v) => Math.max(-lim, Math.min(lim, v));
+    for (let k = 0; k < towers; k++) {
       // a third of them around the air base and the fighting area to its north, the rest anywhere
-      const near = k < Math.ceil(n * 0.35);
+      const near = k < Math.ceil(towers * 0.35);
       const cx = near ? cl(a.x + r.uniform(-14000, 14000)) : r.uniform(-lim, lim), cy = near ? cl(a.y + r.uniform(-6000, 26000)) : r.uniform(-lim, lim);
-      const base = r.uniform(1700, 2300), top = r.uniform(4200, 5600), H = top - base, W = r.uniform(900, 1500) * (H / 3000);
-      const layers = 8 + Math.floor(r() * 4);
-      for (let l = 0; l < layers; l++) {
-        const f = l / (layers - 1), z = base + W * 0.25 + f * (H * 0.88 - W * 0.25);
-        const rad = W * (0.82 + 0.18 * Math.min(1, f / 0.2)) * (1 - 0.6 * f * f);       // wide low down, a narrower dome on top
-        const m = 3 + Math.round(5 * rad / W);
-        for (let i = 0; i < m; i++) {
-          const ang = r() * Math.PI * 2, rr = rad * Math.sqrt(r()) * 0.75;
-          list.push(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, z + r.uniform(-0.04, 0.04) * H, rad * r.uniform(1.0, 1.6));
-        }
-        if (l % 2 === 0) this.cloudBlobs.push({ x: cx, y: cy, z, r: rad * 0.8 });   // (hides a jet from the eye, spot.js)
-      }
-      for (let i = 0; i < 6; i++) {                   // the cauliflower top
-        const ang = r() * Math.PI * 2, e = r() * W * 0.32;
-        list.push(cx + Math.cos(ang) * e, cy + Math.sin(ang) * e, top - H * 0.1 + r.uniform(0, 0.06) * H, W * r.uniform(0.55, 0.85));
-      }
-      for (let i = 0; i < 5; i++) {                   // the wide flat skirt at the base
-        const ang = (i / 5 + r() * 0.2) * Math.PI * 2;
-        list.push(cx + Math.cos(ang) * W * 0.7, cy + Math.sin(ang) * W * 0.7, base + W * 0.22, W * r.uniform(1.0, 1.35));
-      }
+      const base = LCL + r.uniform(-50, 50), H = r.uniform(4200, 5600) - base;
+      this.cumulus(C, r, cx, cy, base, r.uniform(1300, 1900) * (H / 3000), H, true);
     }
-    const mat = litCloudMaterial(tex, 0.93);
-    this.cloudMats.push(mat);
-    const cnt = list.length / 4, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, cnt);
-    im.frustumCulled = false; im.renderOrder = 1;
-    this.towerPuffs = new Float32Array(list); this.towerOrder = new Uint32Array(cnt).map((_, i) => i); this.towerDist = new Float32Array(cnt);
-    this.towerMesh = im; this.towerSortAt = null;
-    this.sortTowers(new THREE.Vector3(a.x, a.y, 1000));
-    this.clouds.add(im);
+    const n = C.P.length / 4, src = new THREE.PlaneGeometry(1, 1), geo = new THREE.InstancedBufferGeometry();
+    geo.index = src.index; geo.setAttribute('position', src.attributes.position); geo.setAttribute('uv', src.attributes.uv);
+    for (const k of ['P', 'N', 'B']) {
+      const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+      at.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('a' + k, at);
+    }
+    geo.instanceCount = n;
+    this.cloudSrc = { P: new Float32Array(C.P), N: new Float32Array(C.N), B: new Float32Array(C.B), keys: new Float64Array(n) };
+    const mat = cloudPuffMaterial(tex);
+    this.cloudMats = [mat];
+    const mesh = this.cloudMesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false; mesh.renderOrder = 1;
+    this.clouds = new THREE.Group();
+    this.clouds.add(mesh);
+    this.cloudSortAt = null;
+    this.sortClouds(new THREE.Vector3(a.x, a.y, 1000));
+    this.scene.add(this.clouds);
+    // the same clouds as a volume (vclouds.js; high and ultra): the billboards then stay hidden
+    if (!this.vclouds) { this.vclouds = new VolumeClouds(this.renderer, this.terrain.half); this.scene.add(this.vclouds.group); }
+    this.vclouds.half = this.terrain.half;
+    // (its map, ~0.1-0.3 s of work, also gives the shadows: not on low, nor before the quality is known; every
+    // preset's first setQuality builds the clouds again)
+    if (this.quality && this.quality !== 'low') this.vclouds.build(C.T, LCL);
+    mesh.visible = !this.vclouds.enabled;
   }
-  // far to near from where the camera is (again when it has moved 150 m)
-  sortTowers(c) {
-    const P = this.towerPuffs, o = this.towerOrder, d = this.towerDist, n = o.length;
-    if (this.towerSortAt && this.towerSortAt.distanceToSquared(c) < 150 * 150) return;
-    this.towerSortAt = c.clone();
-    for (let i = 0; i < n; i++) { const x = P[i * 4] - c.x, y = P[i * 4 + 1] - c.y, z = P[i * 4 + 2] - c.z; d[i] = x * x + y * y + z * z; }
-    o.sort((i, j) => d[j] - d[i]);
-    const A = this.towerMesh.instanceMatrix.array;
-    for (let k = 0; k < n; k++) {
-      const i = o[k] * 4, s = P[i + 3], b = k * 16;
-      A[b] = s; A[b + 1] = 0; A[b + 2] = 0; A[b + 3] = 0; A[b + 4] = 0; A[b + 5] = s; A[b + 6] = 0; A[b + 7] = 0;
-      A[b + 8] = 0; A[b + 9] = 0; A[b + 10] = s; A[b + 11] = 0; A[b + 12] = P[i]; A[b + 13] = P[i + 1]; A[b + 14] = P[i + 2]; A[b + 15] = 1;
+  // one cumulus on (cx, cy, base), radius W, height H.  A tower is a cluster of turrets: the main column and two
+  // to four lower ones leaning on it, each with its own bubbly head.
+  cumulus(C, r, cx, cy, base, W, H, tower) {
+    this.turret(C, r, cx, cy, base, W, H, tower);
+    if (!tower) return;
+    for (let i = 0, k = 2 + Math.floor(r() * 3), a0 = r() * Math.PI * 2; i < k; i++) {
+      const ang = a0 + (i + r.uniform(-0.3, 0.3)) * Math.PI * 2 / k, d = W * r.uniform(0.45, 0.9);
+      this.turret(C, r, cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, base, W * r.uniform(0.45, 0.7), H * r.uniform(0.3, 0.8), true);
     }
-    this.towerMesh.instanceMatrix.needsUpdate = true;
+  }
+  // puffs on the outline of a body of revolution: radius W low down, a dome (small cloud) or a column with a
+  // rounded head (tower) at base + H; the normals follow the outline
+  turret(C, r, cx, cy, base, W, H, tower) {
+    const top = base + H, TAU = Math.PI * 2;
+    C.T.push({ x: cx, y: cy, w: W, h: H, tower });
+    const R = tower
+      ? (t) => W * (0.85 + 0.15 * Math.min(1, t / 0.12)) * (1 - 0.12 * t) * (t < 0.72 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.72) / 0.28) ** 2)))
+      : (t) => W * (0.85 + 0.15 * Math.min(1, t / 0.15)) * Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.2)));
+    const add = (x, y, z, s, nx, ny, nz, e, op, cell) => {
+      const l = Math.hypot(nx, ny, nz) || 1;
+      C.P.push(x, y, z, s); C.N.push(nx / l, ny / l, nz / l, e); C.B.push(base, top, op, cell);
+    };
+    // a puff's quad against the local radius (its visible bubble is about 0.6 of the quad); opacity
+    const rel = tower ? 1.6 : 1.8, op = tower ? 0.95 : 0.9;
+    let t = 0.06, layer = 0;
+    while (t < 0.93) {
+      const rad = R(t), s0 = rad * rel, z = base + t * H;
+      const dR = (R(Math.min(1, t + 0.02)) - R(Math.max(0, t - 0.02))) / (0.04 * H);   // slope of the outline
+      const m = Math.max(4, Math.round(TAU * rad * 0.6 / (s0 * 0.42))), off = r() * TAU;
+      for (let i = 0; i < m; i++) {
+        const ang = off + (i + r.uniform(-0.3, 0.3)) * TAU / m, rr = rad * (layer === 0 ? r.uniform(0.3, 0.5) : r.uniform(0.45, 0.7)), c = Math.cos(ang), sn = Math.sin(ang);
+        const cell = layer === 0 ? 2 : !tower && r() < 0.25 ? 3 : r() < 0.5 ? 0 : 1;
+        add(cx + c * rr, cy + sn * rr, z + r.uniform(-0.1, 0.1) * s0, s0 * r.uniform(0.85, 1.2), c, sn, -dR - (layer === 0 ? 0.35 : 0), 1, op, cell);
+      }
+      // inside: one dark puff that fills the gaps between the shell's puffs
+      add(cx + r.uniform(-0.15, 0.15) * rad, cy + r.uniform(-0.15, 0.15) * rad, z, rad * 2.0, 0, 0, 1, 0.25, 1, layer === 0 ? 2 : 0);
+      if (layer % 2 === 0) this.cloudBlobs.push({ x: cx, y: cy, z, r: rad * 0.8 });   // (hides a jet from the eye, spot.js)
+      t += s0 * 0.3 / H;
+      layer++;
+    }
+    // the head: a cluster of bubbles
+    const rt = tower ? W * 0.45 : Math.max(R(0.9), W * 0.3);
+    for (let i = 0, nt = tower ? 5 : 2; i < nt; i++) {
+      const ang = r() * TAU, e = Math.sqrt(r()) * rt * 0.7;
+      add(cx + Math.cos(ang) * e, cy + Math.sin(ang) * e, top - rt * r.uniform(0.3, 0.5), rt * r.uniform(0.9, 1.3),
+        Math.cos(ang) * e / rt, Math.sin(ang) * e / rt, 1.2, 1, op, r() < 0.5 ? 0 : 1);
+    }
+  }
+  // far to near from where the camera is (again when it has moved 150 m): the puffs are blended, not depth-tested
+  // against each other.  Keys pack the distance and the index into one number, so a plain typed-array sort does it.
+  sortClouds(c) {
+    if (this.cloudSortAt && this.cloudSortAt.distanceToSquared(c) < 150 * 150) return;
+    this.cloudSortAt = c.clone();
+    const S = this.cloudSrc, P = S.P, keys = S.keys, n = keys.length, geo = this.cloudMesh.geometry;
+    for (let i = 0; i < n; i++) {
+      const x = P[i * 4] - c.x, y = P[i * 4 + 1] - c.y, z = P[i * 4 + 2] - c.z;
+      keys[i] = Math.floor((2e5 - Math.min(Math.sqrt(x * x + y * y + z * z), 2e5)) * 4) * 32768 + i;
+    }
+    keys.sort();
+    const dP = geo.attributes.aP.array, dN = geo.attributes.aN.array, dB = geo.attributes.aB.array;
+    for (let k = 0; k < n; k++) {
+      const i = (keys[k] % 32768) * 4, o = k * 4;
+      for (let j = 0; j < 4; j++) { dP[o + j] = P[i + j]; dN[o + j] = S.N[i + j]; dB[o + j] = S.B[i + j]; }
+    }
+    geo.attributes.aP.needsUpdate = geo.attributes.aN.needsUpdate = geo.attributes.aB.needsUpdate = true;
   }
   buildAirfield() {
     const a = this.terrain.airfield, g = new THREE.Group();
@@ -1739,9 +1783,9 @@ export class SceneView {
     this.atmo.update(cam, now / 1000);
     FOG.cam.x = cam.position.x; FOG.cam.y = cam.position.y; FOG.cam.z = cam.position.z;
     CLOUD.cam.value.copy(cam.position);
-    if (this.towerMesh && this.clouds.visible) this.sortTowers(cam.position);
+    if (this.cloudMesh && this.clouds.visible && this.cloudMesh.visible) this.sortClouds(cam.position);
     const sd = this.sunDir || SUN_DIR;
-    CLOUD.sunWorld.value.copy(sd);
+    CLOUD.sunWorld.value.copy(sd); CLOUD_SHADOW.cSun.value.copy(sd);
     CLOUD.sunView.value.copy(sd).transformDirection(cam.matrixWorldInverse);
     if (this.shadowBox) {                              // the shadow box: around the point 40 % of the way into it
       const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(this.shadowBox * 0.4).add(cam.position);
@@ -1751,10 +1795,14 @@ export class SceneView {
       s.target.updateMatrixWorld();
     }
     this.weatherFx.update(dt, cam, this.clouds && this.clouds.visible ? this.cloudBlobs : null, this.cockpitView);
+    if (this.vclouds.group.visible) this.vclouds.update(cam, sd, this.cloudLight.sun, this.cloudLight.amb, CLOUD.flash.value, CLOUD.flashR.value, now / 1000);
     r.autoClear = true;
     r.render(this.scene, cam);
     if (this.cockpitView) this.renderCockpit(r, cam);
-    if (this.pip) { this.weatherFx.hide(true); this.renderPip(r, post); this.weatherFx.hide(false); }
+    if (this.pip) {                                    // (no volumetric clouds in the hit camera's little picture)
+      const vg = this.vclouds.group, vv = vg.visible;
+      vg.visible = false; this.weatherFx.hide(true); this.renderPip(r, post); this.weatherFx.hide(false); vg.visible = vv;
+    }
     if (post) { r.toneMapping = tm; this.post.end(); }
   }
   // The hit camera: a small picture of the jet the player has just hit (game.js sets this.pip, hud.js draws the
