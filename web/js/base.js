@@ -146,7 +146,7 @@ export class Base {
   // every frame, walking or not: beacons pulse, the nearest point gives the prompt
   update(dt) {
     this.time += dt;
-    for (const b of this.beacons) { b.material.opacity = 0.26 + 0.1 * Math.sin(this.time * 3); b.visible = !b.userData.p.enabled || b.userData.p.enabled(); }
+    for (const b of this.beacons) { b.material.opacity = 0.26 + 0.1 * Math.sin(this.time * 3); b.visible = !this.g.inMenu && (!b.userData.p.enabled || b.userData.p.enabled()); }
     const w = this.walker;
     this.near = null;
     if (w.active && !this.g.state.paused) {
@@ -241,12 +241,30 @@ export class Walker {
   leave() { this.active = false; if (this.g.cam.walker === this) this.g.cam.walker = null; }
   ground(x, y) { return this.g.terrain.height(x, y); }
   get eye() { return V(this.pos.x, this.pos.y, this.pos.z + EYE + Math.sin(this.bob) * 0.035 * this.moving); }
-  // paused menu in the lobby: a slow walk-around view of the line-up (no input)
+  // paused menu in the lobby: a slow walk-around of your own jet, low like a photographer (the showcase of the main
+  // menu); a new pick glides over to the next jet of the line.  On a wide screen the jet sits right of the middle
+  // (the menu covers the left).  Without a jet (focus null): the old slow look round the line-up.
   idle(dt) {
-    this.orbit += dt * 0.07;
-    const f = this.base.field, cx = f.x + 300, cy = f.y - 90, r = 95;
-    this.pos.set(cx + Math.cos(this.orbit) * r, cy + Math.sin(this.orbit) * r * 0.8, this.ground(f.x + 300, f.y - 90) + 4.5 - EYE);
-    this.yaw = Math.atan2(-(cx - this.pos.x), cy - this.pos.y); this.pitch = -0.12;
+    const f = this.base.field, fc = this.focus;
+    if (!fc) {
+      this.orbit += dt * 0.07;
+      const cx = f.x + 300, cy = f.y - 90, r = 95;
+      this.pos.set(cx + Math.cos(this.orbit) * r, cy + Math.sin(this.orbit) * r * 0.8, this.ground(f.x + 300, f.y - 90) + 4.5 - EYE);
+      this.yaw = Math.atan2(-(cx - this.pos.x), cy - this.pos.y); this.pitch = -0.12;
+      return;
+    }
+    const c = this.fc || (this.fc = { x: fc.x, y: fc.y, z: fc.z, len: fc.len });
+    const k = 1 - Math.exp(-dt * 1.6);                 // the glide to a new jet: about two seconds
+    for (const key of ['x', 'y', 'z', 'len']) c[key] += (fc[key] - c[key]) * k;
+    // the camera swings slowly between the jet's nose and its side (the jets stand nose west, so round the angle pi): the front
+    // quarters are the views the photographers take
+    this.orbit += dt * 0.11;
+    const sw = Math.sin(this.orbit), a = Math.PI + 0.05 + 0.42 * sw, r = c.len * (0.72 + 0.22 * Math.abs(sw)) + 3;
+    const ex = c.x + Math.cos(a) * r, ey = c.y + Math.sin(a) * r, ez = this.ground(ex, ey) + 1.5 + 0.6 * Math.sin(a * 0.7);
+    this.pos.set(ex, ey, ez - EYE);
+    const dx = c.x - ex, dy = c.y - ey, wide = innerWidth > 980 && innerWidth > innerHeight * 1.2;
+    this.yaw = Math.atan2(-dx, dy) + (wide ? 0.22 : 0);
+    this.pitch = Math.atan2(c.z - ez, Math.hypot(dx, dy)) + (wide ? -0.05 : 0);
   }
   update(dt) {
     const g = this.g, inp = g.input, cam = g.cam;
@@ -304,6 +322,9 @@ export class Lobby {
     const line = b.buildLineup(this.types, mine);
     const slot = line.find((l) => l.key === mine);
     b.park(g.player, slot ? [slot.x, slot.y] : SPOTS.jet, SPOTS.jetHeading);
+    // the main menu's camera goes round this jet (Walker.idle)
+    const at = slot ? [slot.x, slot.y] : SPOTS.jet, type = g.models.types[g.player.spec.model];
+    b.walker.focus = { x: b.field.x + at[0], y: b.field.y + at[1], z: g.terrain.height(b.field.x + at[0], b.field.y + at[1]) + (type.gearHeight || 2) + 0.4, len: g.player.spec.length || 16 };
     g.state.subBanner = ''; g.state.banner = '';
     g.cam.eye = g.models.types[g.player.spec.model].eye.clone();
     b.jetsOnGround = line.map((l) => [b.field.x + l.x, b.field.y + l.y, SPOTS.jetHeading]);

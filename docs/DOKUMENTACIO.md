@@ -710,6 +710,17 @@ Minden módban egyformán (az Arcade-ban is).
   bemondja a helyzetet, a végén „picture clean”.
 * Kabinnézetben a kabintető üvege nem látszik (belülről fehér fátyolt adott a képre).
 
+### 6.22 Főmenü-bemutató (`web/js/showcase.js`, `web/js/base.js` – `Walker.idle`)
+
+* Széles képernyőn a gyorsindító kártya balra kerül, középen a kiválasztott gép áll a repülőtéren, a kamera
+  lassan ingázik az orra és az oldala között. Másik gépet választva a kamera átsiklik a sor következő gépéhez
+  (a teljes menüben is). A gép fölötti zöld jelzőoszlop a menü alatt nem látszik.
+* Jobbra fent a pilóta kártya: rang (lelövések szerint: Kadét, Hadnagy 5, Főhadnagy 15, Százados 30, Őrnagy 60,
+  Alezredes 100, Ezredes 160, Tábornok 250) rangjelzéssel, a következő rangig hátralévő lelövések, KP,
+  lelövések, bevetések, kitüntetések, mai feladatok, repült idő.
+* Jobbra lent a gép adatlapja: ország, generáció, szerep, harcérték; tolóerő/tömeg, terhelhetőség, orsózás,
+  radar és lopakodás csíkokkal; fegyverzet, hajtóművek, hossz. Telefonon a menü a régi.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -827,6 +838,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/paint.js` | saját festés: adatok és ellenőrzés (`cleanPaint`), kész minták (`PAINT_PRESETS`), mentés, festésből bőr (`paintSkin`), matricaképek (`decalCanvas`) |
 | `js/painterui.js` | a festésszerkesztő ablaka élő 3D előnézettel (`PainterUI`) |
 | `js/challenges.js` | napi feladatok és meccs közbeni kihívások, jutalmak (`Tasks`, `taskStore`, `LiveChallenges`, `REWARDS`) |
+| `js/showcase.js` | a főmenü pilóta kártyája és gép adatlapja, rangok (`pilotCard`, `jetCard`, `RANKS`) |
 | `js/jetpaint.js` | az álca a gép testén: a csúcspontok helye a nyugvó gépen (`bakeJetFrame`), a festés shadere (foltos, szilánk, digitális, sötét gerinc, has, kopás; `applyScheme`), ugyanez kis képként a csempékhez (`schemeTile`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
@@ -940,6 +952,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 50 | Legyen realisztikusabb (a felhők) | **térfogati felhők** szép és ultra szinten (6.8 pont, `js/vclouds.js`): közös lapos alj 1,9 km-en, gomolyos karfiol-tető, árnyékos oldal és sötétebb alj a nap felől számolt fénnyel, ezüstös perem a nap ellen, foszlányos alj; a felhők árnyéka a földön (közepes szinttől); a gép, a robbanás, a füst a felhő előtt látszik, mögötte takarva; a közepes szint billboard-felhői új gomoly-atlaszt kaptak; az alacsony szint változatlan. Javítva útközben: fehér pöttysor a felhő alján (a zaj léptéke felhőn belül változott), szögletes „ablak” a felhőn és levágott távoli tornyok (a tetők fölötti ugrás túllőtt a magasabb szomszédba) | – |
 | 51 | Folytasd a tervet (valósághűbb festésminták) | **valódi légierő-festések** (6.17 pont): F-16 kétszürke, Szu-27 kék foltos, svéd szilánk, haditengerészeti szürke, MiG-29, SEA, izraeli, európai erdei, Gripen szürke; az álca a gép testére kerül (`js/jetpaint.js`), így a foltok a varratokon át folytatódnak; külön színű has; három kopásfokozat; harmadik mintaszín. Javítva útközben: a futóajtók a csukott helyzetük szerint kapják a has színét | – |
 | 52 | Folytasd a frissítési tervet (5. szakasz) | **harci feladatok** (6.18), **pilóta kiképzés** (6.19), **harcérték szerinti ellenfelek** (6.20), **valósághűbb hangok** (6.21). Javítva útközben: a kihívás doboza a rádiónapló alá került volna (a napló lejjebb csúszik), a kabintető üvege belülről fehér fátyolt adott | – |
+| 53 | Legyen menőbb a főmenü | **főmenü-bemutató** (6.22): élő 3D gépbemutató a repülőtéren, gép adatlap csíkokkal, pilóta kártya ranggal | – |
 
 ---
 

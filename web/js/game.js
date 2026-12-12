@@ -36,6 +36,7 @@ import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
+import { pilotCard, jetCard } from './showcase.js';
 import { Spotter } from './spot.js';
 import { taskStore, LiveChallenges, TIERS, REWARDS, progressText, Tasks } from './challenges.js';
 
@@ -2562,8 +2563,19 @@ async function boot() {
     $('q-keys').innerHTML = '<div><kbd>Bal kar</kbd><span>arra fordul a gép</span></div><div><kbd>ÁGYÚ</kbd><span>tartsd nyomva</span></div>'
       + '<div><kbd>RAKÉTA</kbd><span>ha zöld a jel</span></div><div><kbd>FLARE</kbd><span>ha rakéta jön rád</span></div>';
   }
+  // the showcase beside the quick screen: the pilot card, the chosen jet's card; the lobby camera goes round
+  // that jet on the flight line (base.js), so a new pick brings the new jet into the picture
+  const showcase = () => {
+    const k = pick('plane'), s = ALL[k];
+    if (!s) return;
+    $('q-pilot').innerHTML = pilotCard({ name: netName(), career, kp: research.kp, tasks: taskStore() });
+    $('q-jet').innerHTML = jetCard(k, s, research.status(k));
+    const g = window.game, lob = g && g.opts && g.opts.lobby && g.tutorial;
+    if (lob && g.inMenu && lob.setup && lob.mine !== k) lob.setup(k);
+  };
+  for (const el of document.querySelectorAll('input[name=plane]')) el.addEventListener('change', showcase);
   const showQuick = () => {
-    qPlanes();
+    qPlanes(); showcase();
     $('q-assist').checked = $('assist').checked;
     $('q-skip').checked = !!menuSaved.full;
     $('menu').hidden = true; $('quick').hidden = false;

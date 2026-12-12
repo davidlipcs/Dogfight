@@ -1,10 +1,10 @@
 // Offline cache for the installed app (console-anywhere): everything the game loads is kept after the first
 // visit, so it starts without internet.  Same-origin files: cache first, then refreshed in the background.
-const CACHE = 'dogfight-plus-v48';
+const CACHE = 'dogfight-plus-v49';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'js/three.min.js', 'js/game.js',
   'js/util.js', 'js/specs.js', 'js/terrain.js', 'js/sim.js', 'js/ai.js', 'js/render.js', 'js/atmo.js', 'js/vclouds.js', 'js/jetpaint.js', 'js/post.js', 'js/glb.js', 'js/hud.js', 'js/mfd.js',
   'js/tutorial.js', 'js/audio.js', 'js/flight.js', 'js/weapons.js', 'js/career.js', 'js/voice.js', 'js/touch.js', 'js/hangar.js',
-  'js/shopui.js', 'js/music.js', 'js/keys.js', 'js/race.js', 'js/tube.js', 'js/net.js', 'js/session.js', 'js/fx.js', 'js/wreck.js', 'js/damage.js', 'js/damagefx.js', 'js/replay.js', 'js/ground.js', 'js/spot.js', 'js/research.js', 'js/weather.js', 'js/paint.js', 'js/painterui.js', 'js/challenges.js', 'js/peerjs.min.js',
+  'js/shopui.js', 'js/music.js', 'js/keys.js', 'js/race.js', 'js/tube.js', 'js/net.js', 'js/session.js', 'js/fx.js', 'js/wreck.js', 'js/damage.js', 'js/damagefx.js', 'js/replay.js', 'js/ground.js', 'js/spot.js', 'js/research.js', 'js/weather.js', 'js/paint.js', 'js/painterui.js', 'js/challenges.js', 'js/showcase.js', 'js/peerjs.min.js',
   'assets/f16.json', 'assets/terrain.json', 'assets/livery_viper.jpg', 'assets/livery_aggressor.jpg', 'assets/terrain_color.jpg',
   'assets/cockpit.png', 'assets/f16.glb', 'assets/fa18.glb', 'assets/f22.glb', 'assets/f15.glb', 'assets/aim9m.glb', 'assets/aim120c.glb'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
