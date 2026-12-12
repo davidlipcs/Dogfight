@@ -4,6 +4,7 @@ import { RUNWAY_LENGTH, RUNWAY_WIDTH, TAXIWAY_OFFSET, TAXIWAY_WIDTH, APRON } fro
 import { buildProc, procInfo, DESIGNS } from './proc.js';
 import { GoogleTiles } from './gtiles.js';
 import { patterned } from './skinart.js';
+import { bakeJetFrame, applyScheme, DETAIL_GREY } from './jetpaint.js';
 import { buildPilot } from './pilotmodel.js';
 import { Effects, FRAME } from './fx.js';
 import { splitAircraft, groupOf, Wrecks, Parachute, along } from './wreck.js';
@@ -321,11 +322,17 @@ export class Models {
     if (!skin || skin.id === 'factory' || (skin.jets && !skin.jets.includes(key))) return this.glbMat[key];     // a real livery only on its own jets
     const ck = `${key}:${skin.id}`;
     if (this.skinCache[ck]) return this.skinCache[ck];
+    if (skin.scheme) this.jetFrame(key);
     return (this.skinCache[ck] = this.glbMat[key].map((m) => {
       if (!m.map || m.transparent) return m;
       const c = m.clone();
       c.color.setHex(skin.color); c.emissive.setHex(skin.emissive);
-      if ((skin.pattern || skin.repaint != null) && m.map && m.map.image) {   // pattern / new colour over the factory paint texture (skinart.js)
+      if (skin.scheme && m.map.image) {               // a camouflage on the airframe (jetpaint.js) over the factory detail in grey
+        try {
+          c.map = this.detailMap(m);
+          applyScheme(c, skin.scheme);
+        } catch (e) { /* a texture that cannot be drawn keeps the plain tint */ }
+      } else if ((skin.pattern || skin.repaint != null) && m.map && m.map.image) {   // pattern / new colour over the factory paint texture (skinart.js)
         try {
           const t = new THREE.CanvasTexture(patterned(m.map.image, skin));
           t.userData.own = true;
@@ -338,6 +345,31 @@ export class Models {
       if (skin.rough !== null) { c.roughness = skin.rough; c.roughnessMap = null; }
       return c;
     }));
+  }
+  // the factory texture's detail (panel lines, rivets, stains) on an even grey, for the camouflages of jetpaint.js;
+  // one per paint texture, whatever the colours (so a new colour in the paint editor needs no repainting)
+  detailMap(m) {
+    const dm = this.detailMaps || (this.detailMaps = new Map());
+    if (!dm.has(m)) {
+      const t = new THREE.CanvasTexture(patterned(m.map.image, { repaint: DETAIL_GREY, pattern: null }));
+      t.flipY = m.map.flipY; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT; t.anisotropy = m.map.anisotropy;
+      if ('colorSpace' in m.map) t.colorSpace = m.map.colorSpace; else t.encoding = m.map.encoding;
+      dm.set(m, t);
+    }
+    return dm.get(m);
+  }
+  // each painted vertex's place on the jet at rest (jetpaint.js), once per model; the canopy's split copies
+  // (setupCanopy) made before get it too
+  jetFrame(key) {
+    const g = this.glb[key];
+    if (!g || g.jetFrame) return;
+    const mats = this.glbMat[key];
+    bakeJetFrame(g.root, (p) => mats[p.material] && mats[p.material].map && !mats[p.material].transparent);
+    g.jetFrame = true;
+    if (this.canopyGeo) for (const [geo, pair] of this.canopyGeo) for (const half of [].concat(pair)) {
+      if (!half || !half.attributes || !geo.attributes.jetPos || half.attributes.jetPos) continue;
+      half.setAttribute('jetPos', geo.attributes.jetPos); half.setAttribute('jetNrm', geo.attributes.jetNrm);
+    }
   }
   instance(key, parts, gear, bays, skin = null) {
     const mats = this.skinMats(key, skin);

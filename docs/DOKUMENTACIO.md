@@ -648,14 +648,29 @@ Minden módban egyformán (az Arcade-ban is).
 
 ### 6.17 Festésszerkesztő (`web/js/paint.js`, `web/js/painterui.js`; Hangár → Festések → Saját festés)
 
-* **Kész minták** képes csempékként (egy kattintás, a matricák megmaradnak): erdei, sivatagi és téli álca,
-  északi szilánk, városi, tengeri és erdei digitális, kék és homok agresszor, tigris, bemutató sávok,
-  lángnyelvek, sakktábla, méhsejt, tengerész hullám, szellemszürke (sima). Az alapértelmezett az erdei álca.
+* **Kész minták** képes csempékként (egy kattintás, a matricák és a kopás megmaradnak), két sorban.
+  *Valódi légierők*: F-16 kétszürke (sötét gerinc közepes szürkén, világos has), Szu-27 kék foltos,
+  svéd szilánk (Viggen, négy szín), haditengerészeti szürke (F/A-18, lágyan átmenő világos has), MiG-29
+  szürke-zöld, vietnámi SEA (F-4), izraeli sivatagi, európai erdei (Tornado, körbefutó), Gripen szürke,
+  kék agresszor; a színek az FS 595 / szovjet zománc árnyalatai nappali fényben. *További álcák és bemutató
+  festések*: erdei, sivatagi és téli álca, északi szilánk, városi, tengeri és erdei digitális, homok
+  agresszor, tigris, bemutató sávok, lángnyelvek, sakktábla, méhsejt, tengerész hullám. Az alapértelmezett
+  az erdei álca.
+* **Az álca a gép testén** (`web/js/jetpaint.js`): az egyszínű, a foltos, a szilánk, a digitális és a
+  sötét gerinces minta nem a textúrára, hanem a gép saját koordinátáira kerül (minden csúcspont tudja a
+  helyét a nyugvó gépen, a mozgó kormánylapok és a csukott ajtók is), így a foltok a varratokon és a
+  paneleken át folytatódnak, mint egy valódi szórt festésen. Foltos: három zajmező lágy szórt széllel,
+  menetirányban kissé nyújtva; szilánk: szögletes cellák ragasztószalagos éllel; digitális: 20 cm-es
+  négyzetek; sötét gerinc: hullámos szélű sáv a hát tetején, a szárnytövekig. A has saját színt kaphat
+  („Más színű has”): éles vonallal, egyszínű festésnél lágy átmenettel. A többi minta (tigris, csíkok,
+  sávok, láng stb.) a textúrára rajzolódik, mint eddig.
+* **Kopás** (Új / Használt / Kopott): néhány javított, kicsit más árnyalatú panel, a nap fakította felső
+  felület, menetirányú koszcsíkok (főleg a hason).
 * **Saját festés**: alapszín (bármilyen szín, gyorsválasztó valódi légierő-színekkel), minta képes
-  csempékről (foltos álca, szilánk, digitális, tigris, csíkos, hullám, kockás, láng, bemutató sávok,
-  méhsejt) két saját színnel: az álca valódi kétszínű, fedő festés (a csempék a választott színekkel rajzolódnak), felület (matt, selyemfényű, fényes,
-  fémes), **orrszám** (max. 3 számjegy, az orr két oldalán), **betűk** (max. 2, a függőleges vezérsíkon) és
-  **embléma** (magyar háromszög, csillag, kokárda, koponya, villám, pikk, farkas) saját matricaszínnel.
+  csempékről három saját színnel (a harmadik a foltos, a szilánk és a digitális mintáé), a has színe,
+  felület (matt, selyemfényű, fényes, fémes), kopás, **orrszám** (max. 3 számjegy, az orr két oldalán),
+  **betűk** (max. 2, a függőleges vezérsíkon) és **embléma** (magyar háromszög, csillag, kokárda, koponya,
+  villám, pikk, farkas) saját matricaszínnel.
 * Élő 3D előnézet a kiválasztott gépen (egérrel vagy ujjal forgatható); a festés minden gépedre kerül.
   A gyári textúra panelvonalai megmaradnak, a gyári feliratok és jelzések halvány árnyékká fakulnak.
 * A matricák helyét a játék minden gépen sugarakkal keresi meg (orr középvonala, a vezérsík húrja; ikerfarkú
@@ -780,6 +795,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/weather.js` | időjárás: égbolt- és ködbeállítás (`WEATHER`, `weatherTime`), látótáv (`visibility`), eső, kabintető-cseppek, villám a felhőkben (`WeatherFx`) |
 | `js/paint.js` | saját festés: adatok és ellenőrzés (`cleanPaint`), kész minták (`PAINT_PRESETS`), mentés, festésből bőr (`paintSkin`), matricaképek (`decalCanvas`) |
 | `js/painterui.js` | a festésszerkesztő ablaka élő 3D előnézettel (`PainterUI`) |
+| `js/jetpaint.js` | az álca a gép testén: a csúcspontok helye a nyugvó gépen (`bakeJetFrame`), a festés shadere (foltos, szilánk, digitális, sötét gerinc, has, kopás; `applyScheme`), ugyanez kis képként a csempékhez (`schemeTile`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
 | `js/mfd.js` | élő kabinkijelzők |
@@ -890,6 +906,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 48 | (a War Thunder-terv 4. szakasza) | **Fejlődés és világ** (6.15–6.17 pont): fejlesztési fa 2 ingyenes géppel, kutatóponttal (kb. 10 lelövés = 1 gép) és kicsi, valósághű gépenkénti fejlesztésekkel (a régi túl erős fejlesztések ára visszajár); időjárás: eső (kabintető-cseppekkel), vihar (villám a felhőkben, mennydörgés), köd, a látótáv és az észlelés is változik; festésszerkesztő: saját szín, álcaminta, fényesség, orrszám, betűk, embléma, élő 3D előnézet, online is látszik | – |
 | 49 | Inkább minták legyenek, ne csak színek; és ha 5 km-ig felmegyünk, legyenek felhőtornyok, mint a War Thunderben | festésszerkesztő: 16 kész minta képes csempékkel (erdei, sivatagi, téli, digitális, agresszor, tigris, bemutató sávok stb.), mintaválasztó képekkel, valódi kétszínű álca, új minták (bemutató sávok, méhsejt); felhőtornyok 1,7–5,6 km között (közepes 10, szép 26, ultra 40, alacsonyon nincs), takarnak és villámlanak; a szép szint felhőszáma javítva (70 → 120) | – |
 | 50 | Legyen realisztikusabb (a felhők) | **térfogati felhők** szép és ultra szinten (6.8 pont, `js/vclouds.js`): közös lapos alj 1,9 km-en, gomolyos karfiol-tető, árnyékos oldal és sötétebb alj a nap felől számolt fénnyel, ezüstös perem a nap ellen, foszlányos alj; a felhők árnyéka a földön (közepes szinttől); a gép, a robbanás, a füst a felhő előtt látszik, mögötte takarva; a közepes szint billboard-felhői új gomoly-atlaszt kaptak; az alacsony szint változatlan. Javítva útközben: fehér pöttysor a felhő alján (a zaj léptéke felhőn belül változott), szögletes „ablak” a felhőn és levágott távoli tornyok (a tetők fölötti ugrás túllőtt a magasabb szomszédba) | – |
+| 51 | Folytasd a tervet (valósághűbb festésminták) | **valódi légierő-festések** (6.17 pont): F-16 kétszürke, Szu-27 kék foltos, svéd szilánk, haditengerészeti szürke, MiG-29, SEA, izraeli, európai erdei, Gripen szürke; az álca a gép testére kerül (`js/jetpaint.js`), így a foltok a varratokon át folytatódnak; külön színű has; három kopásfokozat; harmadik mintaszín. Javítva útközben: a futóajtók a csukott helyzetük szerint kapják a has színét | – |
 
 ---
 

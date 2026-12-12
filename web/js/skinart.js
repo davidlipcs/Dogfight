@@ -1,5 +1,6 @@
 // Shop art: the patterns of the paint schemes (drawn on a canvas, laid over the jet's own paint texture), the
 // small swatch pictures of the shop, and the pilot's helmet bust (SVG) for the shop, the radio and the parachute.
+import { schemeTile } from './jetpaint.js';
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const rgba = (n, a) => `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
 // a small seeded generator: the same scheme always gets the same pattern
@@ -163,7 +164,8 @@ export function swatch(skin, size = 72) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = hex(skin.color); ctx.fillRect(0, 0, size, size);
-  if (skin.pattern) drawPattern(ctx, size, size, skin.pattern, skin.pcolor, skin.repaint != null ? paintSeed(skin.pattern) : hash(skin.id), skin.pcolor2, { solid: skin.repaint != null });
+  if (skin.scheme) schemeTile(ctx, size, size, skin.scheme.kind, skin.scheme.c, skin.scheme.under, 7);    // the own camouflage on the airframe (jetpaint.js)
+  else if (skin.pattern) drawPattern(ctx, size, size, skin.pattern, skin.pcolor, skin.repaint != null ? paintSeed(skin.pattern) : hash(skin.id), skin.pcolor2, { solid: skin.repaint != null });
   const shine = ctx.createLinearGradient(0, 0, size, size);
   const m = skin.metal === null || skin.metal === undefined ? 0.15 : skin.metal;
   shine.addColorStop(0, `rgba(255,255,255,${0.1 + m * 0.35})`); shine.addColorStop(0.5, 'rgba(255,255,255,0)'); shine.addColorStop(1, 'rgba(0,0,0,0.35)');

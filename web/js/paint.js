@@ -5,39 +5,57 @@
 const KEY = 'dogfight-paint';
 
 export const PAINT_PATTERNS = [
-  ['none', 'Nincs'], ['camo', 'Foltos álca'], ['splinter', 'Szilánk álca'], ['digital', 'Digitális álca'],
+  ['none', 'Egyszínű'], ['camo', 'Foltos álca'], ['splinter', 'Szilánk álca'], ['digital', 'Digitális álca'], ['hill', 'Sötét gerinc'],
   ['tiger', 'Tigriscsík'], ['stripes', 'Csíkok'], ['tricolor', 'Bemutató sávok'], ['wave', 'Hullám'], ['checker', 'Sakktábla'],
   ['hex', 'Méhsejt'], ['flame', 'Lángnyelvek'],
 ];
-// ready-made schemes (the editor's first row): the colours of real camouflages and display jets, with the
-// pattern; picking one keeps the number, letters and emblem
+// the camouflages painted on the jet itself (render.js paintScheme: by the place on the airframe, so a patch runs on
+// over every seam and panel, as sprayed on a real jet; the top and the belly can differ): the shader's kinds
+export const SCHEME_KIND = { none: 0, camo: 1, splinter: 2, digital: 3, hill: 4 };
+// ready-made schemes (the editor's first rows): the colours of real air forces (FS 595 / Soviet enamel shades as
+// they look in daylight), with the pattern; picking one keeps the number, letters, emblem and wear.  `under`: the
+// belly's colour (-1: the pattern runs all round), `pc3`: the fourth colour of a splinter / blotch scheme
+const P = (o) => ({ pc3: o.pc2, under: -1, ...o });
 export const PAINT_PRESETS = [
-  ['woodland', 'Erdei álca', { base: 0x5b6340, pattern: 'camo', pc: 0x2f3a24, pc2: 0x5a4a35, finish: 'matte' }],
-  ['desert', 'Sivatagi álca', { base: 0xc2a878, pattern: 'camo', pc: 0x9c7d52, pc2: 0x6f5a3e, finish: 'matte' }],
-  ['winter', 'Téli álca', { base: 0xd3d8dc, pattern: 'splinter', pc: 0x9aa3ab, pc2: 0x6a737c, finish: 'matte' }],
-  ['splinter', 'Északi szilánk', { base: 0x6f7a52, pattern: 'splinter', pc: 0x3b4229, pc2: 0x8a7d5c, finish: 'matte' }],
-  ['digi-urban', 'Városi digitális', { base: 0xa9aeb3, pattern: 'digital', pc: 0x70767c, pc2: 0x45494e, finish: 'satin' }],
-  ['digi-sea', 'Tengeri digitális', { base: 0x9aa9b6, pattern: 'digital', pc: 0x5f7387, pc2: 0x34465c, finish: 'satin' }],
-  ['digi-forest', 'Erdei digitális', { base: 0x6f7a52, pattern: 'digital', pc: 0x3e4630, pc2: 0xa3946c, finish: 'matte' }],
-  ['aggr-blue', 'Kék agresszor', { base: 0xa6b4c2, pattern: 'splinter', pc: 0x5d7a99, pc2: 0x34506e, finish: 'satin' }],
-  ['aggr-sand', 'Homok agresszor', { base: 0xcdb994, pattern: 'splinter', pc: 0x9b7f55, pc2: 0x6b5a45, finish: 'satin' }],
-  ['tiger', 'Tigris', { base: 0xd9a23a, pattern: 'tiger', pc: 0x1e1e1e, pc2: 0x1e1e1e, finish: 'gloss' }],
-  ['display', 'Bemutató sávok', { base: 0xeef0f2, pattern: 'tricolor', pc: 0xc8102e, pc2: 0x1c3f94, finish: 'gloss' }],
-  ['flames', 'Lángnyelvek', { base: 0x232528, pattern: 'flame', pc: 0xd8572a, pc2: 0xf2b134, finish: 'gloss' }],
-  ['checker', 'Sakktábla', { base: 0xf2c230, pattern: 'checker', pc: 0x1e1e1e, pc2: 0x1e1e1e, finish: 'gloss' }],
-  ['honeycomb', 'Méhsejt', { base: 0x4a5058, pattern: 'hex', pc: 0x2b2f34, pc2: 0x2b2f34, finish: 'satin' }],
-  ['navy-wave', 'Tengerész hullám', { base: 0x2c3e5c, pattern: 'wave', pc: 0x6d8db5, pc2: 0x4a6a93, finish: 'satin' }],
-  ['ghost', 'Szellemszürke (sima)', { base: 0x8d959c, pattern: 'none', pc: 0x5a6470, pc2: 0x3d4650, finish: 'satin' }],
+  // real air forces
+  ['f16-grey', 'F-16 kétszürke', P({ base: 0x7d8589, pattern: 'hill', pc: 0x575d62, pc2: 0x575d62, under: 0xa4abb0, finish: 'satin' })],
+  ['flanker', 'Szu-27 kék foltos', P({ base: 0xa0afba, pattern: 'camo', pc: 0x7a8fa2, pc2: 0x5b6d80, under: 0xb4c6d1, finish: 'satin' })],
+  ['viggen', 'Svéd szilánk (Viggen)', P({ base: 0x66704a, pattern: 'splinter', pc: 0x3b4531, pc2: 0x9c8762, pc3: 0x2a2e29, under: 0xa5aaa8, finish: 'matte' })],
+  ['navy', 'Haditengerészeti szürke', P({ base: 0x7a8289, pattern: 'none', pc: 0x575d62, pc2: 0x575d62, under: 0xa7aeb3, finish: 'satin' })],
+  ['fulcrum', 'MiG-29 szürke-zöld', P({ base: 0xa2aaae, pattern: 'camo', pc: 0x748279, pc2: 0x748279, under: 0xb5c3c9, finish: 'satin' })],
+  ['sea', 'Vietnámi SEA (F-4)', P({ base: 0x9f8161, pattern: 'camo', pc: 0x3e4834, pc2: 0x5b6944, under: 0xc0c2b9, finish: 'matte' })],
+  ['israel', 'Izraeli sivatagi', P({ base: 0xbfa67b, pattern: 'camo', pc: 0x977955, pc2: 0x6b6a47, under: 0xaebfc8, finish: 'matte' })],
+  ['euro1', 'Európai erdei (Tornado)', P({ base: 0x4d5351, pattern: 'camo', pc: 0x38422e, pc2: 0x57604a, finish: 'matte' })],
+  ['gripen', 'Gripen szürke', P({ base: 0x7f888e, pattern: 'none', pc: 0x575d62, pc2: 0x575d62, under: 0x9fa8ae, finish: 'satin' })],
+  ['aggr-blue', 'Kék agresszor', P({ base: 0xa6b4c2, pattern: 'splinter', pc: 0x5d7a99, pc2: 0x34506e, under: 0xc0c8cf, finish: 'satin' })],
+  // more camouflages and display schemes
+  ['woodland', 'Erdei álca', P({ base: 0x5b6340, pattern: 'camo', pc: 0x2f3a24, pc2: 0x5a4a35, finish: 'matte' })],
+  ['desert', 'Sivatagi álca', P({ base: 0xc2a878, pattern: 'camo', pc: 0x9c7d52, pc2: 0x6f5a3e, finish: 'matte' })],
+  ['winter', 'Téli álca', P({ base: 0xd3d8dc, pattern: 'splinter', pc: 0x9aa3ab, pc2: 0x6a737c, finish: 'matte' })],
+  ['splinter', 'Északi szilánk', P({ base: 0x6f7a52, pattern: 'splinter', pc: 0x3b4229, pc2: 0x8a7d5c, finish: 'matte' })],
+  ['digi-urban', 'Városi digitális', P({ base: 0xa9aeb3, pattern: 'digital', pc: 0x70767c, pc2: 0x45494e, finish: 'satin' })],
+  ['digi-sea', 'Tengeri digitális', P({ base: 0x9aa9b6, pattern: 'digital', pc: 0x5f7387, pc2: 0x34465c, finish: 'satin' })],
+  ['digi-forest', 'Erdei digitális', P({ base: 0x6f7a52, pattern: 'digital', pc: 0x3e4630, pc2: 0xa3946c, finish: 'matte' })],
+  ['aggr-sand', 'Homok agresszor', P({ base: 0xcdb994, pattern: 'splinter', pc: 0x9b7f55, pc2: 0x6b5a45, finish: 'satin' })],
+  ['tiger', 'Tigris', P({ base: 0xd9a23a, pattern: 'tiger', pc: 0x1e1e1e, pc2: 0x1e1e1e, finish: 'gloss' })],
+  ['display', 'Bemutató sávok', P({ base: 0xeef0f2, pattern: 'tricolor', pc: 0xc8102e, pc2: 0x1c3f94, finish: 'gloss' })],
+  ['flames', 'Lángnyelvek', P({ base: 0x232528, pattern: 'flame', pc: 0xd8572a, pc2: 0xf2b134, finish: 'gloss' })],
+  ['checker', 'Sakktábla', P({ base: 0xf2c230, pattern: 'checker', pc: 0x1e1e1e, pc2: 0x1e1e1e, finish: 'gloss' })],
+  ['honeycomb', 'Méhsejt', P({ base: 0x4a5058, pattern: 'hex', pc: 0x2b2f34, pc2: 0x2b2f34, finish: 'satin' })],
+  ['navy-wave', 'Tengerész hullám', P({ base: 0x2c3e5c, pattern: 'wave', pc: 0x6d8db5, pc2: 0x4a6a93, finish: 'satin' })],
 ];
+export const REAL_PRESETS = 10;                // the first rows: real air forces
 export const PAINT_FINISH = [['matte', 'Matt'], ['satin', 'Selyemfényű'], ['gloss', 'Fényes'], ['metal', 'Fémes']];
+// how worn the paint is (render.js paintScheme): faded on top, touched-up panels, grime streaks along the airflow
+export const PAINT_WEAR = [[0, 'Új'], [1, 'Használt'], [2, 'Kopott']];
 export const EMBLEMS = [
   ['none', 'Nincs'], ['hu', 'Magyar háromszög'], ['star', 'Csillag'], ['roundel', 'Kokárda'], ['skull', 'Koponya'],
   ['bolt', 'Villám'], ['spade', 'Pikk ász'], ['wolf', 'Farkas'],
 ];
 const FINISH = { matte: [null, 0.78], satin: [null, 0.5], gloss: [null, 0.26], metal: [0.85, 0.3] };
 
-export const DEFAULT_PAINT = { on: false, base: 0x5b6340, finish: 'matte', pattern: 'camo', pc: 0x2f3a24, pc2: 0x5a4a35,
-  num: '', code: '', emblem: 'none', dc: 0xf2f2ee };
+export const DEFAULT_PAINT = { on: false, base: 0x5b6340, finish: 'matte', pattern: 'camo', pc: 0x2f3a24, pc2: 0x5a4a35, pc3: 0x5a4a35,
+  under: -1, wear: 1, num: '', code: '', emblem: 'none', dc: 0xf2f2ee };
 
 const col = (v, d) => (Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : d);
 const pick = (v, list, d) => (list.some(([k]) => k === v) ? v : d);
@@ -48,7 +66,8 @@ export function cleanPaint(p) {
   if (!p || typeof p !== 'object') return { ...d };
   return {
     on: p.on === true, base: col(p.base, d.base), finish: pick(p.finish, PAINT_FINISH, d.finish), pattern: pick(p.pattern, PAINT_PATTERNS, d.pattern),
-    pc: col(p.pc, d.pc), pc2: col(p.pc2, d.pc2), num: text(p.num, /[^0-9]/g, 3), code: text(p.code, /[^A-Z0-9]/g, 2),
+    pc: col(p.pc, d.pc), pc2: col(p.pc2, d.pc2), pc3: col(p.pc3, col(p.pc2, d.pc2)), under: col(p.under, -1),
+    wear: pick(p.wear, PAINT_WEAR, d.wear), num: text(p.num, /[^0-9]/g, 3), code: text(p.code, /[^A-Z0-9]/g, 2),
     emblem: pick(p.emblem, EMBLEMS, d.emblem), dc: col(p.dc, d.dc),
   };
 }
@@ -68,7 +87,9 @@ export function paintSkin(p) {
   const [metal, rough] = FINISH[p.finish];
   const decals = p.num || p.code || p.emblem !== 'none' ? { num: p.num, code: p.code, emblem: p.emblem, dc: p.dc } : null;
   return { id: 'paint-' + hash(JSON.stringify(p)), name: 'Saját festés', price: 0, color: 0xffffff, emissive: 0x000000, metal, rough,
-    repaint: p.base, pattern: p.pattern === 'none' ? null : p.pattern, pcolor: p.pc, pcolor2: p.pc2, decals };
+    repaint: p.base, pattern: p.pattern === 'none' ? null : p.pattern, pcolor: p.pc, pcolor2: p.pc2, decals,
+    // a camouflage on the airframe itself (render.js paintScheme); the other patterns go on the texture (skinart.js)
+    scheme: p.pattern in SCHEME_KIND ? { kind: SCHEME_KIND[p.pattern], c: [p.base, p.pc, p.pc2, p.pc3], under: p.under, wear: p.wear } : null };
 }
 
 // ------------------------------------------------------------------ decals
