@@ -308,7 +308,8 @@ export class CockpitDisplays {
   // ------------------------------------------------------- situation map
   sa(g, W, H, ac, world, info) {
     const hdg = Math.atan2(ac.forward.x, ac.forward.y), ch = Math.cos(hdg), sh = Math.sin(hdg);
-    const cx = W / 2, cy = H * 0.66, enemies = world.aircraft.filter((t) => t.alive && t.team !== ac.team);
+    // the enemies somebody on our side sees or has on radar (spot.js); on Easy all of them
+    const cx = W / 2, cy = H * 0.66, enemies = world.aircraft.filter((t) => t.alive && t.team !== ac.team && (!info.spot || info.spot.known(t, world.time)));
     const nearest = enemies.reduce((m, t) => Math.min(m, len(sub(t.pos, ac.pos))), Infinity);
     const toZone = info.zone ? Math.hypot(info.zone.x - ac.pos.x, info.zone.y - ac.pos.y) : 0;
     let range = 40000;
@@ -339,7 +340,7 @@ export class CockpitDisplays {
     if (info.zone) {
       const [zx, zy] = toS(info.zone);
       this.circle(g, zx, zy, info.zone.r * k, 'rgba(255,75,59,0.7)', 3, [14, 10]);
-      this.text(g, 'HARCI ZÓNA', zx, zy, 'rgba(255,75,59,0.85)', 20, 'center');
+      this.text(g, info.zone.label || 'HARCI ZÓNA', zx, zy, 'rgba(255,75,59,0.85)', 20, 'center');
     }
     // contacts: radar tracks filled, the rest of the picture (datalink) hollow
     for (const t of enemies) {

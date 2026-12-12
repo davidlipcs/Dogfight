@@ -76,5 +76,5 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 |---|---|---|
 | 1. Sérülés | kész | részek, látható sérülés, találati kamera, saját gép rajza, túlterhelés és sebességhatár |
 | 2. Visszajátszás és fotó mód | kész | felvétel (10 perc), visszajátszó idővonallal, sebességgel, 4 kamerával, gépváltással; kép és WebM videó; fotó mód (F2) |
-| 3. Új játékmenet | folyamatban | |
+| 3. Új játékmenet | kész | lőszerövek; bomba, rakéta, CCIP, földi célok visszalövő légvédelemmel, Csapásmérés küldetés; Tesztrepülés; Szimulátor mód; észlelés (szem, radar, kísérő; domb és felhő takar) |
 | 4. Fejlődés és világ | vár | |

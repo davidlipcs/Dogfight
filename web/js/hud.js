@@ -293,10 +293,13 @@ export class HUD {
       }
     }
   }
+  // enemy markers only on the jets somebody on our side sees (spot.js): a solid triangle for your own eyes, a
+  // dashed one with R (radar) or K (wingman) for the shared ones; the simulator level shows none
   targets(ac, world, cam) {
     if (!this.markers) return;
-    const u = this.u;
-    this.nearestEnemy = world.aircraft.filter((t) => t.alive && t.team !== ac.team)
+    const u = this.u, sp = this.spot, now = world.time, g = this.g;
+    const known = (t) => (sp ? sp.known(t, now) : 'eye');
+    this.nearestEnemy = world.aircraft.filter((t) => t.alive && t.team !== ac.team && known(t))
       .reduce((b, t) => (!b || len(sub(t.pos, ac.pos)) < len(sub(b.pos, ac.pos)) ? t : b), null);
     for (const t of world.aircraft) {
       if (t !== ac && t.alive && t.team === ac.team) {           // wingman: cyan ring with the distance
@@ -307,14 +310,18 @@ export class HUD {
         }
         continue;
       }
-      if (t === ac || !t.alive || t.team === ac.team) continue;
+      if (t === ac || !t.alive || t.team === ac.team || this.simMode) continue;
+      const src = known(t);
+      if (!src) continue;                                           // hidden: too far, behind a hill or in a cloud
       const d = len(sub(t.pos, ac.pos));
       if (d > 80000) continue;
       const p = this.project(cam, t.pos);
       if (!p) continue;
       if (t === this.lockTarget(ac, ac.selectedSpec)) continue;      // drawn by the lock box
-      this.poly([[p[0] - 8 * u, p[1] - 20 * u], [p[0] + 8 * u, p[1] - 20 * u], [p[0], p[1] - 10 * u]], ENEMY);
-      this.text((d / 1000).toFixed(1), p[0], p[1] - 30 * u, ENEMY, 11 * u + 2, 'center');
+      const tri = [[p[0] - 8 * u, p[1] - 20 * u], [p[0] + 8 * u, p[1] - 20 * u], [p[0], p[1] - 10 * u]];
+      if (src === 'eye') this.poly(tri, ENEMY);
+      else { g.setLineDash([4 * u, 3 * u]); this.poly(tri, ENEMY); g.setLineDash([]); }
+      this.text(`${(d / 1000).toFixed(1)}${src === 'radar' ? ' R' : src === 'wing' ? ' K' : ''}`, p[0], p[1] - 30 * u, ENEMY, 11 * u + 2, 'center');
       // in radar lock range and not locked yet: tell how
       // (a stealthy F-22 only shows up on radar much closer)
       const lockable = Math.min(ac.spec.radar.lockRange, radarRange(ac.spec.radar.searchRange, rcs(t, ac.pos)));
@@ -454,7 +461,7 @@ export class HUD {
   // the ground targets: red squares, the ones that shoot back amber triangles, with what they are when near
   groundMarks(ac, world, cam) {
     const gf = world.ground;
-    if (!gf || !this.markers) return;
+    if (!gf || !this.markers || this.simMode) return;
     const u = this.u, SHORT = { tank: 'TANK', truck: 'TEHER', sam: 'SAM', aaa: 'LÉGV', radar: 'RADAR', hangar: 'HANGÁR' };
     for (const t of gf.units) {
       if (t.deadAt !== null) continue;
@@ -803,6 +810,7 @@ export class HUD {
   }
   // missiles flying at the player: red marker (or edge arrow) with distance and time to impact
   incomingMissiles(ac, cam) {
+    if (this.simMode) return;                             // simulator: the RWR and the eyes only
     const u = this.u, blink = Math.floor(this.time * 6) % 2 === 0;
     for (const { missile: m, dist } of ac.rwr.incoming) {
       const p = this.project(cam, m.pos);

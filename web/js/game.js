@@ -34,6 +34,7 @@ import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
+import { Spotter } from './spot.js';
 
 
 // The fight happens on the far side of the map: the enemies live in the combat zone and never attack anyone
@@ -378,6 +379,7 @@ class Game {
     this.net = new NetSession(this);                 // playing together with a room of friends (session.js)
     addEventListener('gamepadconnected', (e) => this.hud.message(`KONTROLLER CSATLAKOZTATVA`, 'good', 3, 'pad'));
     this.state = Game.freshState();
+    this.spotter = new Spotter();
     this.player = null; this.pilot = null; this.helpVisible = false; this.locked = false; this.inMenu = false;
     this.stick = { x: 0, y: 0, idle: 0 };
     this.input.handlers.press = (k) => this.onKey(k);
@@ -440,6 +442,8 @@ class Game {
     return { wave: 0, kills: 0, deaths: 0, banner: '', subBanner: '', paused: true, waveTimer: FIRST_WAVE_DELAY, waveActive: false,
       score: 0, streak: 0, reserve: 0, reserveT: 0, spawned: 0, duelWins: 0, duelLosses: 0, duelStreak: 0, over: false, modeLine: '', credits: 0 };
   }
+  // simulator level (War Thunder plan 3.4): cockpit view only, no enemy markers, no mouse instructor
+  get simMode() { return !!this.opts && this.opts.mode === 'sim' && !this.opts.tutorial && !this.opts.benchmark; }
   // a new match on the same scene (terrain, models and the renderer stay)
   newMatch(opts) {
     this.opts = opts;
@@ -455,10 +459,11 @@ class Game {
     if (this.photo) this.stopPhoto(false);
     this.world = new World(this.terrain, Math.floor(Math.random() * 1e9));
     this.rnd = this.world.rnd; v.world = this.world;
+    this.spotter.setRule(opts.tutorial ? 'easy' : opts.difficulty); this.spotter.reset();
     this.rec.reset();
     this.state = Game.freshState();
     this.hud.messages = []; this.hud.killfeed = [];
-    this.cam.cockpit = false; this.cam.headYaw = 0; this.cam.headPitch = 0;
+    this.cam.cockpit = this.simMode; this.cam.headYaw = 0; this.cam.headPitch = 0;
     this.stick = { x: 0, y: 0, idle: 0 };
     this.player = null; this.wingman = null; this.killCam = null; this.followM = null;
     if (this.race) { this.race.dispose(); this.race = null; }
@@ -602,6 +607,7 @@ class Game {
     }
     w.addAircraft(ac);
     this.player = ac; this.pilot = new PlayerPilot(ac);
+    this.pilot.noInstructor = this.simMode;                    // simulator: the jet does what the stick says, nothing more
     this.cam.reset(ac);
     this.killCam = null; this.followM = null; this.threats.clear(); this.hitBy.clear();
     if (this.wingman && this.wingman.alive) this.wingman.pilot.lead = ac;
@@ -838,6 +844,7 @@ class Game {
       else this.hud.message(`Bullet time töltődik: ${Math.round(this.bt.charge * 100)}%`, 'info', 1.2, 'bt');
       return;
     }
+    if (this.simMode && (k === 'u' || k === 'v')) { this.hud.message('SZIMULÁTOR: csak kabinnézet', 'info', 1.5, 'sim'); return; }
     if (k === 'u') {
       this.missileCam = !this.missileCam; this.followM = null;
       this.hud.message(this.missileCam ? 'RAKÉTAKAMERA BE - a kilőtt rakétát követi (U = ki)' : 'RAKÉTAKAMERA KI', 'info', 2, 'mcam');
@@ -952,7 +959,7 @@ class Game {
     p.trigger = inp.mouse[0] || (pad && pad.held(PAD.RB)) || (tc && tc.hold.gun);
     p.cmHold = inp.key('x') || (pad && pad.held(PAD.LB)) || (tc && tc.hold.flare);
     if (!pad || !pad.held(PAD.L3)) cam.setFreeLook(inp.key('c') || inp.mouse[2]);
-    if (this.opts.assist) this.assistStep(dt);
+    if (this.opts.assist && !this.simMode) this.assistStep(dt);
     if (pad) {
       if (pad.pressed(PAD.A)) this.onKey('Space');
       if (pad.pressed(PAD.X)) this.onKey('t');
@@ -1191,6 +1198,11 @@ class Game {
     // the cockpit displays of the player's jet (drawn only while they can be seen)
     const nav = this.nav;
     nav.wave = st.wave; nav.enemies = this.enemiesAlive().length;
+    // spotting (spot.js): who sees which enemy; the drawn clouds hide them (none on the low preset)
+    const sp = this.spotter, vw = this.view;
+    sp.clouds = vw.clouds && vw.clouds.visible ? vw.cloudBlobs || [] : [];
+    sp.setLight(vw.timeOfDay); sp.update(sdt, this.world, this.player);
+    nav.spot = sp; this.hud.spot = sp; this.hud.simMode = this.simMode;
     this.hud.nav = this.race || this.scenario === 'free' ? null : nav; this.hud.tutorial = !!this.tutorial;     // race: no combat-zone marks
     const vis = this.view.visuals.get(this.player);
     if (vis && vis.screens && !vis.displays) vis.displays = new CockpitDisplays(this.player.spec, vis.screens);
@@ -2446,13 +2458,12 @@ async function boot() {
   const beltHint = () => { $('belt-hint').textContent = BELTS[pick('belt')].note; };
   for (const el of document.querySelectorAll('input[name=belt]')) el.addEventListener('change', () => { beltHint(); saveMenu(); });
   beltHint();
+  const MODE_HINT = { arcade: 'rakéták 10 s alatt újratöltődnek', realistic: 'újratöltés csak leszállás után',
+    sim: 'csak kabinnézet, egér = botkormány, nincs ellenségjelölő; újratöltés a bázison' };
   for (const el of document.querySelectorAll('input[name=mode]')) {
-    el.addEventListener('change', () => {
-      $('mode-hint').textContent = el.value === 'arcade' ? 'rakéták 10 s alatt újratöltődnek' : 'újratöltés csak leszállás után';
-      saveMenu();
-    });
+    el.addEventListener('change', () => { $('mode-hint').textContent = MODE_HINT[el.value]; saveMenu(); });
   }
-  if (pick('mode') !== 'arcade') $('mode-hint').textContent = 'újratöltés csak leszállás után';
+  $('mode-hint').textContent = MODE_HINT[pick('mode')] || MODE_HINT.arcade;
   $('start-ground').addEventListener('click', () => start(false));
   // controller on the main menu: A = continue the match (or take off from the runway), X = start in the air,
   // B = take off from the runway (new match)

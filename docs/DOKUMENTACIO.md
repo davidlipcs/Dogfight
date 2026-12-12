@@ -103,8 +103,9 @@ Azoknak, akik még sosem repültek ilyet: a játék egy egyszerű kezdőképerny
 | **Saját gép** | F-16C Viper · F/A-18E Super Hornet · F-15EX Eagle II · F-22A Raptor (a cím is vált: Viper / Rhino / Eagle / Raptor) |
 | **Fegyverzet** | AIM-9M és AIM-120A darabszám (− / +), „Alap” gomb; alatta a függesztési pontok sora mutatja, melyik állomásra mi kerül, mellette a rakéták száma és tömege |
 | **Ellenfél** | F-16C · F/A-18E · F-15EX · F-22A · Vegyes (a négy típus véletlenszerűen keverve) |
-| **Játékmód** | Arkád · Realisztikus |
-| **Nehézség** | Könnyű · Normál · Nehéz |
+| **Játékmód** | Arkád · Realisztikus · Szimulátor (csak kabin, nincs ellenségjelölő, nincs egeres instruktor; 6.14) |
+| **Lőszer** | Általános · Nyomjelzős · Páncéltörő · Gyújtó · Rejtett (6.11) |
+| **Nehézség** | Könnyű · Normál · Nehéz · Ász (a jelölők a nehézséggel ritkulnak, 6.14) |
 | **Ellenség** | 1–4 ellenség az első hullámban |
 | **Egér célzás / Botkormány** | két külön érzékenység-csúszka (5–200%, alap 60%), fordított Y; a szünet menüben (Esc) is állítható, a böngésző megjegyzi |
 | Gombok | Folytatás (ha fut meccs) · Felszállás a kifutóról · Indulás a levegőben · **Oktatás** |
@@ -538,6 +539,66 @@ Minden módban egyformán (az Arcade-ban is).
 * **Online:** a közös meccs közben is megy: a saját gép addig tartja magát (vízszintes repülés), a meccs
   eseményei számítanak, csak a képük és a hangjuk marad el.
 
+### 6.11 Lőszerövek (`web/js/weapons.js` – `BELTS`)
+
+* A menü „Lőszer” sorában: **általános** (vegyes), **nyomjelzős** (minden lövedék világít, könnyebb célozni,
+  de messziről látszik), **páncéltörő** (több sebzés a hajtóműre, a szárnyra és a földi páncélra: tank és
+  légvédelmi rakéta ×2,2), **gyújtó** (kisebb sebzés, de nagy eséllyel tüzet és szivárgást okoz), **rejtett**
+  (nyomjelző nélkül: nem látod, hova lősz, de az ellenfél sem látja, honnan jön).
+* Az öv a `Gun.belt`-ben él; a találat a `DamageModel.hit` `parts` (részenkénti szorzó) és `fire` (tűzesély)
+  opcióival hat. Online is átmegy (`bt` a csomagban), így a barátod a te nyomjelzőidet látja.
+
+### 6.12 Földi támadás (`web/js/ground.js`, `web/js/specs.js` – `AG_WEAPONS`, `agLoadout`)
+
+* **Fegyverek:** Mk 82 bomba (241 kg, 14 m-en belül halálos, 55 m-en belül sebez) és LAU-68 rakétakonténer
+  (7 Hydra 70 rakéta, 1200 m-re összetartó irányzással). Csapásmérésnél és tesztrepülésnél a gép a belső
+  szárny- és törzsállomásokon bombát, a második szárnypáron rakétát, a többin AIM-9M-et visz (belső
+  fegyverterű gépnél a fegyvertérben bomba). A **3** billentyű vált a bomba és a rakéta között; a
+  csapásmérés bombával indul.
+* **Repülés:** a bombák és rakéták (`Ordnance`) a rakéták listájában repülnek (`ag` jellel), légellenállással,
+  gravitációval, a rakéta 1,1 s-ig tolóerővel. A renderer, a visszajátszás és a rakétakamera így
+  ugyanúgy kezeli őket; az RWR és az AI nem törődik velük.
+* **Célzó (CCIP):** a HUD köre ugyanazzal a számítással (`impactPoint`) mutatja, hová esne a következő bomba
+  vagy rakéta; bombánál szaggatott esésvonal fut a repülésirány-jeltől. Ha egy cél alatta van, piros,
+  és villog az „OLDJ!” / „TŰZ!”. 200 m alatt, 4 s-nál rövidebb esésnél „TÚL ALACSONY” figyelmeztetés.
+* **Földi célok** (`GroundForces`): harckocsi (260 életpont, a gépágyú alig sebzi), teherautó, hangár
+  (nagy, 720 életpont), radar, légvédelmi ágyú (ZU-23, 2,4 km) és légvédelmi rakéta (hőkövető,
+  6,5 km, 4 rakéta, utána 11 s töltés). Az oszlop 6,5 m/s-mal halad az útvonalán, találatra megáll. A
+  légvédelem a nehézséggel élesedik: a tüzérség sorozatokban lő, hibája másodpercenként új irányba
+  vándorol (egyenesen átrepülve ér, kígyózva alig); a rakéta előbb követi a gépet (radarral
+  gyorsabban), csak hőkövető-távon belül indít, és az RWR-en „SA” lockként és indításként látszik.
+  Flare ellen jól véd.
+* **Rajz:** kis, kódból épített modellek (`GroundView`), forgó toronnyal, indítóval és radarantennával,
+  9 km-en túl (hangár 22 km) elrejtve; a megsemmisült egység kiégett feketére vált, a hangár összeroskad.
+  A helyük az időből számolható, így a visszajátszás is jó helyen mutatja őket.
+* **Csapásmérés** (menü: Küldetés → Csapásmérés): célterületek a harci zónában egymás után; a tankok,
+  teherautók és hangárok kellenek, a légvédelem és a radar csak pontot ér. A második területtől vadászok
+  is védik (legfeljebb 3). Pontok: tank 150, teherautó 60, légvédelem 200–250, hangár 300, terület
+  200 × sorszám, a nehézség szorzójával.
+
+### 6.13 Tesztrepülés (menü: Küldetés → Tesztrepülés)
+
+* Bármelyik gép, a bázis és a harci zóna között lőtérrel (8 álló, vissza nem lövő földi cél, 20 s múlva
+  újraépülnek) és 3 körbe repülő, vissza nem lövő céldrónnal. Végtelen gépágyú-lőszer, flare, chaff és
+  üzemanyag; a lőtt függesztők 1,5 s múlva visszakerülnek.
+* A menüben választható: fegyverzet (bomba + rakéta, vagy légiharc) és sérülés (be / ki). Pont nem jár.
+
+### 6.14 Szimulátor fokozat és észlelés (`web/js/spot.js`)
+
+* **Szimulátor** (menü: Játékmód → Szimulátor): csak kabinnézet (a V és a rakétakamera nem működik), nincs
+  ellenségjelölő, földi célpontjelölő és rakétajelölő a HUD-on (az RWR, a radar, a lock-négyzet és a
+  CCIP marad), és nincs egeres instruktor: az egér a botkormány, a középre engedett bot tartja a gép
+  helyzetét, a „Könnyű irányítás” sem segít. Az újratöltés a realisztikus szerint (a bázison).
+* **Észlelés** (`Spotter`, másodpercenként ötször): ellenségjelölő csak azon a gépen van, amelyiket valaki
+  a mi oldalunkon látja: a saját szemed (normál 12 km, nehéz 8 km, ász 5 km egy 12 m-es gépre; a
+  fesztávval és utánégetővel nő, alkonyatkor, borúban és éjjel csökken; domb és a kirajzolt felhők
+  takarnak), a radarod (normál és nehéz fokozatban minden kontakt, ászban csak a lockolt cél), vagy a
+  kísérőd szeme (ászban nem). A látótávon kívül került gép még néhány másodpercig jelölve marad (normál 8,
+  nehéz 4, ász 2 s). Saját szemmel látott gép tele háromszöget kap, a megosztott szaggatottat „R”
+  (radar) vagy „K” (kísérő) jellel. A kabin helyzettérképe is csak az ismert gépeket mutatja. Könnyű
+  fokozatban és a gyakorlásban minden gép jelölve marad, mint eddig.
+* A felhő csak akkor takar, ha ki van rajzolva (az alacsony grafikai szinten nincs felhő, ott nem takar).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -647,6 +708,8 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/damage.js` | sérülésmodell: részek (`partAt`, `partCentre`), `DamageModel` (találat, tűz, szivárgás, terhelés, hatás a repülésre, hálózati csomag), sebességhatár (`vneOf`) |
 | `js/damagefx.js` | látható sérülés: lyukak (instanced matricák), a leszakadt rész levágása shaderrel, a leszakadó darab |
 | `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja) |
+| `js/ground.js` | földi támadás: bombák és rakéták röppályája (`Ordnance`, `stepBallistic`, `impactPoint`), földi egységek és légvédelem (`GroundForces`, `UNITS`), modelljeik és rajzuk (`GroundView`, `storeModel`) |
+| `js/spot.js` | észlelés: ki látja az ellenséges gépet (szem, radar, kísérő; domb és felhő takar), mennyi ideig marad jelölve (`Spotter`, `SPOT_RULES`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
 | `js/mfd.js` | élő kabinkijelzők |
@@ -753,6 +816,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 44 | Itt vannak (fotók: T-6A szemből-ferdén és oldalról, T-38 oldalról) | a két T-6 fotóhoz és a T-38 fotóhoz kiszámoltam a kamerát (légcsavarkúp, vezérsík-csúcs, szárnyvég, stabilizátor-vég, kipufogó, kerekek), és a modellt a játék rajzolójával rávetítettem. **T-6A**: a főfutók 0,8 m-rel előrébb (mindkét fotó szerint); a kabintető 0,45 m-rel előbb ér véget és hátul alacsonyabb, mögötte a gerinc 0,1–0,25 m-rel lejjebb; a vezérsík csúcsa kétszer szélesebb, kevésbé nyilazott, hosszú gerincuszony nélkül; a kettős antenna helyett egy ferde antenna a kabintető mögött; a szárnytő 4 cm-rel lejjebb; új, mai festés (fehér/sötétkék, piros csík, „U.S. AIR FORCE”, sárga sáv a vezérsíkon, XL kód, krómozott kúp, sötétkék szárny-alsó). **T-38**: a hátsó kabintető magasabb és magasabban ér véget, mögötte a gerinc kb. 0,3 m-rel magasabb, a kabinkeretek a fotó szerint, a perem kicsit feljebb; a fotón látott Edwards-gép festése (ED kód, fekete kockasor, fekete „U.S. AIR FORCE”, csillag-sáv a beömlő mögött). Változatlan: a T-6 farokkúpjának vége (a fotókon nem egyértelmű), a T-38 orrfutó-ajtói és kerékméretei, a T-38 fotón látott tesztrúd (csak a tesztgépeken van) | – |
 | 45 | Mi az, amit a War Thunderből licenc nélkül meg tudnánk csinálni? Állíts össze tervet, és kövesd megállás nélkül (`docs/TERV_WAR_THUNDER.md`) | **1. szakasz, sérülés** (6.9 pont): a gép részenként sérül (pilóta, radar, tartály, hajtómű(vek), szárnyak, vezérsíkok), ez hat a repülésre (tolóerő, felhajtóerő, billenés, bólintás); tűz és szivárgás; halálos a halott pilóta, a leszakadt szárny, mindkét vezérsík és a kiégett tartály. Látszik: lyukak a találat helyén, füst, üzemanyagcsík, láng, a leszakadt szárny/vezérsík eltűnik a gépről és külön esik le. Találati kamera (kis kép az eltalált gépről és mi tört el), a saját gép rajza a sérülésekkel az RWR mellett, túlterhelés és sebességhatár (a szárny, a vezérsík letörhet), figyelmeztetéssel; az AI sérülten visszavonul és lassít a határ előtt. Minden módban egyforma | – |
 | 46 | (a War Thunder-terv 2. szakasza) | **Visszajátszás és fotó mód** (6.10 pont): az utolsó 10 perc felvétele, visszajátszás idővonallal, 0,25×–4× sebességgel, követő, kabin, szabad és mozi kamerával, bármelyik gépre váltva; kép (PNG) és videó (WebM, hanggal) mentése; fotó mód szabad kamerával (F2), érintőképernyőn is | – |
+| 47 | (a War Thunder-terv 3. szakasza) | **Új játékmenet** (6.11–6.14 pont): lőszerövek (általános, nyomjelzős, páncéltörő, gyújtó, rejtett); földi támadás: Mk 82 bomba és Hydra rakéta, CCIP célzó, harckocsioszlop, teherautók, hangárok, radar, visszalövő légvédelmi ágyú és rakéta, új küldetés: Csapásmérés; Tesztrepülés lőtérrel, céldrónokkal, végtelen lőszerrel, kikapcsolható sérüléssel; Szimulátor mód (csak kabin, nincs ellenségjelölő, nincs egeres instruktor); észlelés: jelölő csak a látható gépen, a domb és a felhő takar, a radar és a kísérő megosztja | – |
 
 ---
 

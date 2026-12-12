@@ -958,8 +958,10 @@ export class SceneView {
     CLOUD.base.value.set(2350, 3800);                // their bases are darker than their tops
     const mats = this.cloudMats = opac.map((o) => litCloudMaterial(tex, o));
     const puffs = [[], [], []];
+    this.cloudBlobs = [];                            // their dense cores: what hides a jet from the eye (spot.js)
     for (let k = 0; k < count; k++) {
       const cx = r.uniform(-lim, lim), cy = r.uniform(-lim, lim), cz = r.uniform(2600, 3600), size = r.uniform(500, 1100);
+      this.cloudBlobs.push({ x: cx, y: cy, z: cz + size * 0.05, r: size * 0.9 });
       const n = 4 + Math.floor(r() * 5);
       for (let p = 0; p < n; p++) {
         const g = Math.floor(r() * 3), sc = size * r.uniform(0.8, 1.4);

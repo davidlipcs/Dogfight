@@ -76,7 +76,8 @@ const PLAYER_G = 0.85;
 export class PlayerPilot {
   constructor(ac) { this.ac = ac; this.aim = ac.forward.clone(); this.pitch = null; this.roll = null; this.yaw = null; ac.pilot = this; }
   think() {}
-  get manual() { return this.pitch !== null || this.roll !== null; }
+  // noInstructor (simulator level): no mouse instructor - a centred stick holds the attitude, nothing flies for you
+  get manual() { return this.noInstructor || this.pitch !== null || this.roll !== null; }
   fly() {
     const c = this.ac.controls, fm = this.ac.fm;
     if (this.manual) {
