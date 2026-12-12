@@ -4,6 +4,8 @@ import { SKINS, PILOT_SKINS, MODS, exportSave, importSave } from './hangar.js';
 import { JET_MODS, KP_KILL, KP_GROUND, jetPrice } from './research.js';
 import { RARITY } from './skins.js';
 import { swatch, pilotSvg } from './skinart.js';
+import { loadPaint, savePaint, paintSkin } from './paint.js';
+import { PainterUI } from './painterui.js';
 import { AIRCRAFT, BANDITS, TRAINERS, PLANE_GROUPS } from './specs.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +34,10 @@ const TIPS = {
 
 export class HangarUI {
   // research: research.js (KP, own jets, modifications); onPick(k): a jet was taken, the menu selects it
-  constructor(hangar, career, onChange, research, onPick) {
+  // onPaint(): the own paint (paint.js) changed, the friends in the room get it
+  constructor(hangar, career, onChange, research, onPick, onPaint) {
+    this.onPaint = onPaint;
+    this.painter = new PainterUI((saved) => { this.tab = 'skins'; this.render(); if (saved) { $('hangar-msg').textContent = loadPaint().on ? 'A saját festésed elmentve – ezzel szállsz fel.' : 'Elmentve; a saját festés ki van kapcsolva.'; if (this.onPaint) this.onPaint(); } const b = document.querySelector('[data-act=paint-edit]'); if (b) b.focus(); else $('hangar-close').focus(); });
     this.h = hangar; this.career = career; this.onChange = onChange; this.r = research; this.onPick = onPick; this.tab = 'tree'; this.flt = { skins: 'all', pilots: 'all' }; this.own = { skins: false, pilots: false };
     $('hangar-close').addEventListener('click', () => this.close());
     $('hangar').addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); });
@@ -61,8 +66,12 @@ export class HangarUI {
   act(kind, id) {
     const h = this.h, fail = () => { $('hangar-msg').textContent = 'Nincs elég kredit – szerezz többet a levegőben!'; };
     $('hangar-msg').textContent = '';
-    if (kind === 'buy-skin') { if (!h.buySkin(id)) fail(); }
-    else if (kind === 'equip-skin') h.equipSkin(id);
+    // a bought or chosen paint of the shop takes the place of the own one
+    const ownOff = () => { const p = loadPaint(); if (p.on) { p.on = false; savePaint(p); if (this.onPaint) this.onPaint(); } };
+    if (kind === 'buy-skin') { if (!h.buySkin(id)) fail(); else ownOff(); }
+    else if (kind === 'equip-skin') { ownOff(); h.equipSkin(id); }
+    else if (kind === 'paint-edit') { this.painter.open((document.querySelector('input[name=plane]:checked') || {}).value); return; }
+    else if (kind === 'paint-on' || kind === 'paint-off') { const p = loadPaint(); p.on = kind === 'paint-on'; savePaint(p); if (this.onPaint) this.onPaint(); if (this.onChange) this.onChange(); }
     else if (kind === 'buy-pilot') { if (!h.buyPilot(id)) fail(); }
     else if (kind === 'equip-pilot') h.equipPilot(id === '-' ? null : id);
     else if (kind === 'flt') { const [t, v] = id.split(':'); this.flt[t] = v; }
@@ -128,8 +137,14 @@ export class HangarUI {
   }
   skins() {
     const d = this.h.data, list = SKINS.filter((s) => (this.flt.skins === 'all' || (this.flt.skins === 'real' ? s.real : s.rarity === this.flt.skins)) && (!this.own.skins || d.skins[s.id]));
-    return `<p class="hint">A festés a te gépedre kerül (minden típusra). Az ellenség marad gyári szürke. ${SKINS.length} festés van.</p>` + this.filters('skins', SKINS, d.skins) + '<div class="grid">' + list.map((s) => {
-      const own = !!d.skins[s.id], on = d.skin === s.id;
+    // the own paint (paint editor) first: free, on every jet, the friends see it too
+    const p = loadPaint(), ps = paintSkin({ ...p, on: true }), mine = p.on;
+    const card = `<div class="item paint-own${mine ? ' sel' : ''}"><img class="swatch" alt="" src="${swatch({ ...ps, color: p.base, pattern: p.pattern === 'none' ? null : p.pattern })}" style="width:56px;height:56px;border-radius:6px;object-fit:cover">`
+      + `<div><b>Saját festés</b><span>Saját alapszín, álcaminta, fényesség, orrszám, betűk és embléma – ingyen, minden gépeden. A barátaid online ugyanígy látják.</span></div>`
+      + `<div class="acts">${mine ? '<em>felszerelve</em><button type="button" class="small" data-act="paint-off">Kikapcsolom</button>' : (p.num || p.code || p.emblem !== 'none' || p.pattern !== 'none' || p.base !== 0x8d959c) ? '<button type="button" class="small" data-act="paint-on">Felszerelem</button>' : ''}`
+      + `<button type="button" class="small primary" data-act="paint-edit">Szerkesztő megnyitása</button></div></div>`;
+    return `<p class="hint">A festés a te gépedre kerül (minden típusra). Az ellenség marad gyári szürke. ${SKINS.length} festés van.</p>` + `<div class="grid">${card}</div>` + this.filters('skins', SKINS, d.skins) + '<div class="grid">' + list.map((s) => {
+      const own = !!d.skins[s.id], on = d.skin === s.id && !mine;
       const sw = `<img class="swatch" alt="" src="${swatch(s)}" style="width:56px;height:56px;border-radius:6px;object-fit:cover">`;
       const btn = on ? '<em>felszerelve</em>' : own ? `<button type="button" class="small" data-act="equip-skin" data-id="${s.id}">Felszerelem</button>`
         : `<button type="button" class="small primary" data-act="buy-skin" data-id="${s.id}">Megveszem</button>`;

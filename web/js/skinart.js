@@ -93,9 +93,48 @@ export function patterned(img, skin, max = 2048) {
   const iw = img.width || img.videoWidth || 1024, ih = img.height || img.videoHeight || 1024, k = Math.min(1, max / Math.max(iw, ih));
   const cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(iw * k)); cv.height = Math.max(8, Math.round(ih * k));
   const ctx = cv.getContext('2d');
+  if (skin.repaint != null) { repaint(ctx, img, cv.width, cv.height, skin); return cv; }
   ctx.drawImage(img, 0, 0, cv.width, cv.height);
-  drawPattern(ctx, cv.width, cv.height, skin.pattern, skin.pcolor, hash(skin.id), skin.pcolor2);
+  if (skin.pattern) drawPattern(ctx, cv.width, cv.height, skin.pattern, skin.pcolor, hash(skin.id), skin.pcolor2);
   return cv;
+}
+
+// paint.js: the own colour (and pattern) with the factory texture's fine detail on it.  The texture's average
+// brightness counts as "no change", so the colour comes out as chosen; thin things (panel lines, rivets, edges)
+// stay, squeezed to a few per cent, broad ones (shading, stains) at 30%, so the factory's letters and insignia
+// fade to a shadow instead of showing through.
+function repaint(ctx, img, w, h, skin) {
+  ctx.fillStyle = hex(skin.repaint); ctx.fillRect(0, 0, w, h);
+  if (skin.pattern) drawPattern(ctx, w, h, skin.pattern, skin.pcolor, hash(skin.id), skin.pcolor2);
+  const col = ctx.getImageData(0, 0, w, h), c = col.data;
+  const tex = document.createElement('canvas'); tex.width = w; tex.height = h;
+  const tx = tex.getContext('2d'); tx.drawImage(img, 0, 0, w, h);
+  const t = tx.getImageData(0, 0, w, h).data;
+  // the broad part: halved step by step (each step averages 2x2) to 1/32, then scaled back up smoothly
+  let small = tex, sw = w, sh = h;
+  while (sw > Math.max(8, w / 32)) {
+    const nw = Math.max(1, sw >> 1), nh = Math.max(1, sh >> 1), n = document.createElement('canvas');
+    n.width = nw; n.height = nh; n.getContext('2d').drawImage(small, 0, 0, nw, nh);
+    small = n; sw = nw; sh = nh;
+  }
+  const lo = document.createElement('canvas'); lo.width = w; lo.height = h;
+  const lx = lo.getContext('2d'); lx.imageSmoothingEnabled = true; lx.drawImage(small, 0, 0, w, h);
+  const b = lx.getImageData(0, 0, w, h).data;
+  // "no change": the median brightness of the painted texels (the atlas' empty black gaps left out)
+  const hist = new Uint32Array(256);
+  let cnt = 0;
+  for (let i = 0; i < t.length; i += 16) { const l = (t[i] * 0.3 + t[i + 1] * 0.59 + t[i + 2] * 0.11) | 0; if (l > 14 && t[i + 3] > 128) { hist[l]++; cnt++; } }
+  let mean = 128;
+  for (let l = 0, a = 0; l < 256; l++) { a += hist[l]; if (a >= cnt / 2) { mean = Math.max(24, l); break; } }
+  // a fine change is squeezed (tanh) to at most 12%: panel lines and rivets keep their shape, black letters
+  // and white stars become no darker than a panel line (a faint ghost, as on a repainted jet)
+  const K = 0.12;
+  for (let i = 0; i < t.length; i += 4) {
+    const l = t[i] * 0.3 + t[i + 1] * 0.59 + t[i + 2] * 0.11, m = b[i] * 0.3 + b[i + 1] * 0.59 + b[i + 2] * 0.11;
+    const f = 1 + K * Math.tanh((l - m) / mean / K) + Math.max(-0.15, Math.min(0.08, 0.3 * (m / mean - 1)));
+    c[i] = c[i] * f; c[i + 1] = c[i + 1] * f; c[i + 2] = c[i + 2] * f; c[i + 3] = t[i + 3];
+  }
+  ctx.putImageData(col, 0, 0);
 }
 
 const swatchCache = {};

@@ -16,6 +16,7 @@ import { Aircraft } from './sim.js';
 import { Missile, STT, SEARCH, BELTS } from './weapons.js';
 import { isGun } from './career.js';
 import { room, NetPilot, snapshot } from './net.js';
+import { paintSkin } from './paint.js';
 
 // the matches a room plays together, and how far apart the jets start side by side (m)
 export const NET_SCENS = new Set(['waves', 'pvp', 'race', 'canyon', 'tube', 'free']);
@@ -78,10 +79,12 @@ export class NetSession {
   ghosts() { return [...this.humans.values(), ...this.enemies.values()]; }
 
   // ------------------------------------------------------------------ ghosts
-  makeGhost(id, key, name, team, human) {
+  // paint: a friend's own paint scheme (paint.js, already checked by net.js), or null
+  makeGhost(id, key, name, team, human, paint = null) {
     const spec = human ? AIRCRAFT[key] || TRAINERS[key] || AIRCRAFT.f16 : BANDITS[key];
     if (!spec) return null;
-    const g = new Aircraft(spec, name, team, V(0, 0, -5000), 0, 0, { livery: 'viper', missiles: missilesFor(spec, !human) });
+    const g = new Aircraft(spec, name, team, V(0, 0, -5000), 0, 0, { livery: 'viper', missiles: missilesFor(spec, !human), skin: human && paint ? paintSkin(paint) : null });
+    g.paintKey = JSON.stringify(paint);
     new NetPilot(g);
     g.netId = id; g.human = human; g.specKey = key; g.lastSeen = now();
     if (human) g.tag = name.toUpperCase().slice(0, 14);
@@ -142,10 +145,10 @@ export class NetSession {
     if (!mem) return;
     let g = this.humans.get(from);
     // a new jet type, a wreck that was cleared away or a player back after respawning: a fresh ghost
-    if (g && (g.specKey !== mem.a || !this.world.aircraft.includes(g) || (m.al === 1 && !g.alive))) { this.drop(g); this.humans.delete(from); g = null; }
+    if (g && (g.specKey !== mem.a || g.paintKey !== JSON.stringify(mem.p || null) || !this.world.aircraft.includes(g) || (m.al === 1 && !g.alive))) { this.drop(g); this.humans.delete(from); g = null; }
     if (!g) {
       if (m.al !== 1) return;
-      g = this.makeGhost(from, mem.a, mem.n, this.sideOf(mem), true);
+      g = this.makeGhost(from, mem.a, mem.n, this.sideOf(mem), true, mem.p || null);
       if (!g) return;
       this.humans.set(from, g);
     }

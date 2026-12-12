@@ -332,7 +332,8 @@ export function buildProc(key, env, skin = null) {
   const m = cache[ck] || (cache[ck] = (() => {
     // the design colours are sRGB values: convert them, or the light greys come out white
     const paintCol = new THREE.Color(d.paint).convertSRGBToLinear(), accentCol = new THREE.Color(d.accent).convertSRGBToLinear();
-    if (skin && skin.id !== 'factory') { const t = new THREE.Color(skin.color).convertSRGBToLinear(); paintCol.multiply(t); accentCol.multiply(t); }
+    if (skin && skin.repaint != null) { paintCol.set(skin.repaint).convertSRGBToLinear(); accentCol.copy(paintCol).multiplyScalar(0.72); }   // paint.js: a new base colour
+    else if (skin && skin.id !== 'factory') { const t = new THREE.Color(skin.color).convertSRGBToLinear(); paintCol.multiply(t); accentCol.multiply(t); }
     const common = { side: THREE.DoubleSide, envMap: env, envMapIntensity: 0.4 };
     const metal = skin && skin.metal !== null && skin.id !== 'factory' ? skin.metal : 0.25, rough = skin && skin.rough !== null && skin.id !== 'factory' ? skin.rough : 0.55;
     const paint = new THREE.MeshStandardMaterial({ ...common, color: paintCol, metalness: metal, roughness: rough,

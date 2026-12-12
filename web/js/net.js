@@ -7,6 +7,7 @@
 //  * the old copy-paste codes (Link): an offer and an answer code copied by hand (Messenger, Discord...),
 //    nothing but STUN - one friend per code pair.
 // What the games say to each other is in session.js; this file only carries the messages.
+import { cleanPaint } from './paint.js';
 import { THREE } from './util.js';
 
 export const MAX_PLAYERS = 8;
@@ -211,7 +212,7 @@ class Room {
   startHost(me, code = null) {
     if (this.role === 'host') { if (code) this.code = code; this.changed(); return; }
     this.role = 'host'; this.myId = 'p0'; this.code = code;
-    this.members.set('p0', { id: 'p0', n: clip(me.n, 'Pilóta'), a: clip(me.a, 'f16'), tm: 0, sl: 0 });
+    this.members.set('p0', { id: 'p0', n: clip(me.n, 'Pilóta'), a: clip(me.a, 'f16'), p: paintOf(me.p), tm: 0, sl: 0 });
     this.setStatus('open');
   }
   addGuest(pipe) {
@@ -237,7 +238,7 @@ class Room {
     const mem = this.members.get(id);
     if (!mem) return;
     if (m.t === 'hello') {
-      mem.n = clip(m.n, mem.n); mem.a = clip(m.a, mem.a);
+      mem.n = clip(m.n, mem.n); mem.a = clip(m.a, mem.a); mem.p = paintOf(m.p);
       if (mem.fresh) { mem.fresh = false; this.deliver({ t: 'join', f: id, n: mem.n }); }
       this.roster();
       return;
@@ -256,7 +257,7 @@ class Room {
     if (mem) { this.roster(); this.deliver({ t: 'left', f: id, n: mem.n }); }
   }
   roster() {
-    const list = [...this.members.values()].map(({ id, n, a, tm, sl }) => ({ id, n, a, tm, sl }));
+    const list = [...this.members.values()].map(({ id, n, a, p, tm, sl }) => ({ id, n, a, p, tm, sl }));
     const s = JSON.stringify({ t: 'roster', f: 'p0', list });
     for (const p of this.pipes.values()) p.send(s);
     this.changed();
@@ -297,7 +298,7 @@ class Room {
       if (was) this.deliver({ t: 'closed' });
     };
     const welcome = new Promise((res, rej) => { this.welcome = { res, rej }; });
-    pipe.send(JSON.stringify({ t: 'hello', n: clip(me.n, 'Pilóta'), a: clip(me.a, 'f16') }));
+    pipe.send(JSON.stringify({ t: 'hello', n: clip(me.n, 'Pilóta'), a: clip(me.a, 'f16'), p: paintOf(me.p) }));
     return Promise.race([welcome, timeout(12000, 'a szoba nem fogadott – próbáld újra')]).finally(() => { this.welcome = null; });
   }
   fromHost(s) {
@@ -318,7 +319,7 @@ class Room {
       this.members = new Map();
       for (const e of m.list) {
         if (!e || typeof e.id !== 'string') continue;
-        this.members.set(e.id, { id: e.id, n: clip(e.n, 'Pilóta'), a: clip(e.a, 'f16'), tm: e.tm === 1 ? 1 : 0, sl: Number.isInteger(e.sl) ? e.sl : 0 });
+        this.members.set(e.id, { id: e.id, n: clip(e.n, 'Pilóta'), a: clip(e.a, 'f16'), p: paintOf(e.p), tm: e.tm === 1 ? 1 : 0, sl: Number.isInteger(e.sl) ? e.sl : 0 });
       }
       this.changed();
       this.deliver({ t: 'roster' });
@@ -332,8 +333,8 @@ class Room {
   // name and aircraft (sent again when a match starts: the jet may have changed in the menu)
   introduce(me) {
     if (!this.open) return;
-    if (this.role === 'host') { const m = this.members.get('p0'); m.n = clip(me.n, m.n); m.a = clip(me.a, m.a); this.roster(); }
-    else this.send({ t: 'hello', n: clip(me.n, 'Pilóta'), a: clip(me.a, 'f16') });
+    if (this.role === 'host') { const m = this.members.get('p0'); m.n = clip(me.n, m.n); m.a = clip(me.a, m.a); m.p = paintOf(me.p); this.roster(); }
+    else this.send({ t: 'hello', n: clip(me.n, 'Pilóta'), a: clip(me.a, 'f16'), p: paintOf(me.p) });
   }
   send(o) { this.out(o, false); }
   sendFast(o) { this.out(o, true); }
@@ -381,6 +382,8 @@ class Room {
   }
 }
 const clip = (s, dflt) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, 24) : dflt);
+// a player's own paint scheme (paint.js): checked field by field, null when there is none
+const paintOf = (p) => (p && typeof p === 'object' && p.on === true ? cleanPaint(p) : null);
 export const room = new Room();
 
 // ------------------------------------------------------------------ the other jets

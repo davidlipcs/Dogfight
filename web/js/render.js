@@ -13,6 +13,7 @@ import { Sky, SkyEnvironment, FOG, CLOUD, litCloudMaterial, cloudPuffTexture } f
 import { Post } from './post.js';
 import { GroundView, storeModel, STORE_MODELS } from './ground.js';
 import { WeatherFx, weatherTime, visibility, WEATHER } from './weather.js';
+import { decalCanvas, DECAL_ASPECT } from './paint.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.45, 0.55, 0.70).normalize();
 const HORIZON = new THREE.Color(0.72, 0.81, 0.90);
@@ -233,6 +234,7 @@ export class Models {
     // the crew seats for the damage model (damage.js: a round through the cockpit hits the pilot)
     for (const [m, t] of Object.entries(this.types)) if (t && t.eye) CREW[m] = { eye: [t.eye.x, t.eye.y, t.eye.z], rear: t.eyeRear ? [t.eyeRear.x, t.eyeRear.y, t.eyeRear.z] : null };
     this.skinCache = {};
+    this.decalCache = {}; this.decalMats = {};      // paint.js decals: where they sit on each model, their pictures
   }
   // Reference points of a Blender model in the aircraft frame (+Y forward, +Z up) and the effects hung on
   // them.  The flight model's origin sits spec.gearHeight above the ground; the model is shifted down so its
@@ -313,9 +315,10 @@ export class Models {
       if (!m.map || m.transparent) return m;
       const c = m.clone();
       c.color.setHex(skin.color); c.emissive.setHex(skin.emissive);
-      if (skin.pattern && m.map && m.map.image) {              // pattern over the factory paint texture (skinart.js)
+      if ((skin.pattern || skin.repaint != null) && m.map && m.map.image) {   // pattern / new colour over the factory paint texture (skinart.js)
         try {
           const t = new THREE.CanvasTexture(patterned(m.map.image, skin));
+          t.userData.own = true;
           t.flipY = m.map.flipY; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT; t.anisotropy = m.map.anisotropy;
           if ('colorSpace' in m.map) t.colorSpace = m.map.colorSpace; else t.encoding = m.map.encoding;
           c.map = t;
@@ -407,6 +410,7 @@ export class Models {
       const root = new THREE.Group(), { model, parts, gear } = buildProc(key, this.env, skin);
       root.add(model);
       Object.assign(root.userData, { model, parts, gear, gearPos: 1, bays: { doors: [], racks: {}, stores: {} } });
+      if (skin && skin.decals) this.addDecals(root, key, skin.decals);
       return root;
     }
     const root = new THREE.Group(), parts = {}, gear = [], bays = { doors: [], racks: {}, stores: {} };
@@ -421,7 +425,53 @@ export class Models {
     root.userData.gear = gear;
     root.userData.gearPos = 1;
     this.setupCanopy(root, key);
+    if (skin && skin.decals) this.addDecals(root, key, skin.decals);
     return root;
+  }
+  // ---- decals (paint.js): the number on the nose, an emblem and two letters on the fin.  Where they go is found
+  // once per model by casting rays at it (TriCast); each decal is a small grid laid onto the surface, hung on the
+  // part it sits on (a rudder takes its decal with it, a torn-off fin too)
+  paintedMeshes(root) {
+    const out = [];
+    root.traverse((o) => { if (o.isMesh && o.material && !o.material.transparent && o.visible && !o.userData.decal) out.push(o); });
+    return out;
+  }
+  addDecals(root, key, dec) {
+    if (this.decalCache[key] === undefined) {
+      try { this.decalCache[key] = decalLayout(root, this.paintedMeshes(root)); } catch (e) { console.warn('decals', e); this.decalCache[key] = null; }
+    }
+    const L = this.decalCache[key];
+    if (!L) return;
+    const meshes = this.paintedMeshes(root);
+    for (const s of L) {
+      const val = s.kind === 'num' ? dec.num : s.kind === 'code' ? dec.code : dec.emblem;
+      const host = meshes[s.mesh];
+      if (!val || val === 'none' || !host) continue;
+      const mk = `${s.kind}:${val}:${dec.dc}`;
+      const mat = this.decalMats[mk] || (this.decalMats[mk] = (() => {
+        const t = new THREE.CanvasTexture(decalCanvas(s.kind === 'emblem' ? val : 'text', val, dec.dc, s.kind === 'num' ? 3 : 2));
+        t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+        return new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.55, metalness: 0,
+          envMap: this.env, envMapIntensity: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      })());
+      const m = new THREE.Mesh(s.geo, mat);
+      m.receiveShadow = true; m.renderOrder = 1; m.userData.decal = true;
+      host.add(m);
+    }
+  }
+  // drops the own paints (paint.js) and decal pictures that nothing in these scenes shows any more, e.g. the ones
+  // tried in the paint editor; each paint is a set of large canvases.  `keep`: skin ids to hold on to.
+  trim(scenes, keep = []) {
+    const used = new Set();
+    for (const s of scenes) if (s) s.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) used.add(m); });
+    for (const [ck, mats] of Object.entries(this.skinCache)) {
+      const [key, id] = ck.split(':'), base = this.glbMat[key] || [];
+      const own = mats.filter((m) => !base.includes(m));
+      if (!id.startsWith('paint-') || keep.includes(id) || own.some((m) => used.has(m))) continue;
+      for (const m of own) { if (m.map && m.map.userData.own) m.map.dispose(); m.dispose(); }
+      delete this.skinCache[ck];
+    }
+    for (const [k, m] of Object.entries(this.decalMats)) if (!used.has(m)) { m.map.dispose(); m.dispose(); delete this.decalMats[k]; }
   }
   // the canopy on a hinge: its moving part (and the frame's) under a pivot at the hinge line; the windscreen and its
   // arch stay where they are
@@ -699,6 +749,149 @@ const PIECE = {
 const WRECK = [[0.42, 0.44, 0.46], [0.3, 0.31, 0.33], [0.2, 0.2, 0.21], [0.12, 0.12, 0.12]];
 
 const CLOUDS = { low: 0, medium: 70, high: 120, ultra: 200 };   // cloud groups per quality
+
+// --------------------------------------------------------------------- decals
+// Rays against one model's triangles (in the model's own frame: +Y nose, +Z up), sorted into slices along its
+// length so that a ray across the jet tests only the triangles near it.
+class TriCast {
+  constructor(root, meshes) {
+    root.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+    let n = 0;
+    for (const mesh of meshes) { const g = mesh.geometry; n += Math.floor((g.index ? g.index.count : g.attributes.position.count) / 3); }
+    const t = this.t = new Float32Array(n * 9), owner = this.owner = new Uint16Array(n);
+    const box = this.box = new THREE.Box3();
+    let k = 0;
+    meshes.forEach((mesh, mi) => {
+      m.multiplyMatrices(inv, mesh.matrixWorld);
+      const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index, cnt = idx ? idx.count : pos.count;
+      for (let i = 0; i + 2 < cnt; i += 3) {
+        for (let j = 0; j < 3; j++) {
+          v.fromBufferAttribute(pos, idx ? idx.getX(i + j) : i + j).applyMatrix4(m);
+          t[k * 9 + j * 3] = v.x; t[k * 9 + j * 3 + 1] = v.y; t[k * 9 + j * 3 + 2] = v.z;
+          box.expandByPoint(v);
+        }
+        owner[k++] = mi;
+      }
+    });
+    this.n = k;
+    const N = this.N = 64;
+    this.y0 = box.min.y; this.dy = (box.max.y - box.min.y) / N || 1;
+    this.slices = Array.from({ length: N }, () => []);
+    const sl = (y) => clamp(Math.floor((y - this.y0) / this.dy), 0, N - 1);
+    for (let i = 0; i < k; i++) {
+      const a = t[i * 9 + 1], b = t[i * 9 + 4], c = t[i * 9 + 7];
+      for (let s = sl(Math.min(a, b, c)); s <= sl(Math.max(a, b, c)); s++) this.slices[s].push(i);
+    }
+    this.stamp = new Uint32Array(k); this.tick = 0;
+  }
+  // the nearest hit of the ray o + d*t (d of unit length, 0 < t < far): { p, n (unit), mesh (index) } or null
+  cast(o, d, far) {
+    const t = this.t, y1 = o.y + d.y * far;
+    const s0 = clamp(Math.floor((Math.min(o.y, y1) - 0.05 - this.y0) / this.dy), 0, this.N - 1);
+    const s1 = clamp(Math.floor((Math.max(o.y, y1) + 0.05 - this.y0) / this.dy), 0, this.N - 1);
+    const tick = ++this.tick;
+    let best = far, hit = -1;
+    for (let s = s0; s <= s1; s++) for (const i of this.slices[s]) {
+      if (this.stamp[i] === tick) continue;
+      this.stamp[i] = tick;
+      const j = i * 9, ax = t[j], ay = t[j + 1], az = t[j + 2];
+      const e1x = t[j + 3] - ax, e1y = t[j + 4] - ay, e1z = t[j + 5] - az, e2x = t[j + 6] - ax, e2y = t[j + 7] - ay, e2z = t[j + 8] - az;
+      const px = d.y * e2z - d.z * e2y, py = d.z * e2x - d.x * e2z, pz = d.x * e2y - d.y * e2x;
+      const det = e1x * px + e1y * py + e1z * pz;
+      if (Math.abs(det) < 1e-12) continue;
+      const id = 1 / det, sx = o.x - ax, sy = o.y - ay, sz = o.z - az;
+      const u = (sx * px + sy * py + sz * pz) * id;
+      if (u < 0 || u > 1) continue;
+      const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+      const w = (d.x * qx + d.y * qy + d.z * qz) * id;
+      if (w < 0 || u + w > 1) continue;
+      const tt = (e2x * qx + e2y * qy + e2z * qz) * id;
+      if (tt > 1e-4 && tt < best) { best = tt; hit = i; }
+    }
+    if (hit < 0) return null;
+    const j = hit * 9;
+    const e1 = new THREE.Vector3(t[j + 3] - t[j], t[j + 4] - t[j + 1], t[j + 5] - t[j + 2]);
+    const e2 = new THREE.Vector3(t[j + 6] - t[j], t[j + 7] - t[j + 1], t[j + 8] - t[j + 2]);
+    return { p: o.clone().addScaledVector(d, best), n: e1.cross(e2).normalize(), mesh: this.owner[hit] };
+  }
+}
+const DEC_UP = new THREE.Vector3(0, 0, 1);
+// where the decals go on a model: [{ kind: 'num' | 'emblem' | 'code', mesh: index into paintedMeshes, geo }]
+function decalLayout(root, meshes) {
+  const tc = new TriCast(root, meshes), B = tc.box, len = B.max.y - B.min.y, span = B.max.x - B.min.x;
+  if (!tc.n || len < 3) return null;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), far = 80, out = [];
+  // the nose: the fuselage's top and bottom on the centre line a fifth of the way back
+  const yn = B.max.y - 0.2 * len;
+  const top = tc.cast(V(0, yn, B.max.z + 5), V(0, 0, -1), far), bot = tc.cast(V(0, yn, B.min.z - 5), V(0, 0, 1), far);
+  if (top && bot) {
+    const zc = bot.p.z + 0.55 * (top.p.z - bot.p.z), h = clamp(0.042 * len, 0.35, 0.8);
+    for (const sx of [1, -1]) out.push(decalSpot(tc, V(sx * (B.max.x + 5), yn, zc), V(-sx, 0, 0), h, 'num'));
+  }
+  // the fin (the outer one of two): its chord at two heights near the top, the decal ahead of the rudder
+  const fin = B.max.z - (top ? top.p.z : B.min.z + (B.max.z - B.min.z) * 0.5);
+  for (const [kind, f, h] of [['emblem', 0.32, clamp(0.058 * len, 0.45, 1.0)], ['code', 0.68, clamp(0.04 * len, 0.35, 0.72)]]) {
+    const z = B.max.z - f * fin;
+    for (const sx of [1, -1]) {
+      // the longest run of fin along the row (a one-step gap, e.g. the rudder's hinge line, does not end it)
+      const ys = [];
+      const step = 0.55 * len / 48;
+      for (let i = 0; i <= 48; i++) {
+        const y = B.min.y + i * step, r = tc.cast(V(sx * (B.max.x + 5), y, z), V(-sx, 0, 0), far);
+        ys.push(r && Math.abs(r.n.z) < 0.6 && Math.abs(r.p.x) < 0.3 * span ? y : null);
+      }
+      let ya = null, yb = null, best = 0;
+      for (let i = 0; i < ys.length; i++) {
+        if (ys[i] === null) continue;
+        let j = i;
+        while (j + 1 < ys.length && (ys[j + 1] !== null || (j + 2 < ys.length && ys[j + 2] !== null))) j += ys[j + 1] !== null ? 1 : 2;
+        if (ys[j] - ys[i] + step > best) { best = ys[j] - ys[i] + step; ya = ys[i]; yb = ys[j]; }    // (the run's samples, each a step wide)
+        i = j;
+      }
+      const w = h * DECAL_ASPECT[kind], hh = best >= w * 1.05 ? h : best >= w * 0.8 ? h * 0.75 : 0;    // a smaller decal on a narrow fin
+      if (!hh) continue;
+      out.push(decalSpot(tc, V(sx * (B.max.x + 5), ya + 0.6 * (yb - ya), z), V(-sx, 0, 0), hh, kind));
+    }
+  }
+  return out.filter(Boolean).map((s) => ({ ...s, geo: decalGeo(s, meshes[s.mesh], root) }));
+}
+// one decal: its centre on the surface and its frame (up as near to the sky as the surface allows; right so that
+// it reads from where it is seen), then a 7 x 4 grid laid onto the surface by rays along the normal
+function decalSpot(tc, o, d, h, kind) {
+  const hit = tc.cast(o, d, 80);
+  if (!hit) return null;
+  const n = hit.n.clone();
+  if (n.dot(d) > 0) n.negate();
+  const right = new THREE.Vector3().crossVectors(DEC_UP, n);
+  if (right.lengthSq() < 1e-4) return null;
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(n, right).normalize(), w = h * DECAL_ASPECT[kind];
+  const NX = 6, NY = 3, pos = [], uv = [], q = new THREE.Vector3(), back = n.clone().negate();
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    q.copy(hit.p).addScaledVector(right, (i / NX - 0.5) * w).addScaledVector(up, (j / NY - 0.5) * h);
+    const r = tc.cast(q.clone().addScaledVector(n, 0.35), back, 0.9);
+    const p = r ? r.p.addScaledVector(n, 0.012) : q.clone().addScaledVector(n, 0.012);
+    pos.push(p.x, p.y, p.z); uv.push(i / NX, j / NY);
+  }
+  return { kind, mesh: hit.mesh, pos, uv, NX, NY };
+}
+// the grid in the space of the part it hangs on
+function decalGeo(s, host, root) {
+  const toLocal = new THREE.Matrix4().copy(host.matrixWorld).invert().multiply(root.matrixWorld), v = new THREE.Vector3();
+  const pos = new Float32Array(s.pos.length);
+  for (let i = 0; i < s.pos.length; i += 3) { v.fromArray(s.pos, i).applyMatrix4(toLocal); pos[i] = v.x; pos[i + 1] = v.y; pos[i + 2] = v.z; }
+  const idx = [];
+  for (let j = 0; j < s.NY; j++) for (let i = 0; i < s.NX; i++) {
+    const a = j * (s.NX + 1) + i, b = a + 1, c = a + s.NX + 1, d = c + 1;
+    idx.push(a, b, d, a, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 
 // --------------------------------------------------------------------- scene
 const PIP_SIZE = new THREE.Vector2(), PIP_LOOK = new THREE.Vector3();

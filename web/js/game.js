@@ -19,6 +19,7 @@ import { Voice } from './voice.js';
 import { TouchControls, touchDevice } from './touch.js';
 import { Hangar } from './hangar.js';
 import { Research, KP_KILL, KP_GROUND, jetPrice } from './research.js';
+import { paintSkin, loadPaint } from './paint.js';
 import { HangarUI } from './shopui.js';
 import { Music } from './music.js';
 import { keyEditor, buildMap } from './keys.js';
@@ -600,7 +601,7 @@ class Game {
     const spec = this.opts.benchmark ? base : this.research.apply(hg.upgraded(base), this.opts.aircraft);   // research.js modifications
     const ac = new Aircraft(spec, `Te (${spec.callsign} 1)`, 'blue', pos, heading, speed, { isPlayer: true, livery: 'viper', lockAssist: true,
       missiles: missilesFor(spec, false), loadout: spec.trainer ? 'default' : this.agWanted() ? agLoadout(spec) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
-      outfit: hg.pilotSkin, skin: hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
+      outfit: hg.pilotSkin, skin: paintSkin(loadPaint()) || hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
     ac.gun.belt = BELTS[this.opts.belt] || BELTS.mixed;            // the ammunition belt chosen in the menu
     if (this.agWanted()) { const ks = ac.weaponKeys(); ac.select(ks.find((k) => ac.missileSpec(k).ag === 'bomb') || ks.find((k) => ac.missileSpec(k).ag) || ac.selected); }
     this.cam.eye = this.models.types[spec.model].eye.clone();
@@ -2086,9 +2087,10 @@ async function boot() {
   const arms = { 'AIM-9M': 0, 'AIM-120A': 0 };
   // hangar (shop): credits and paint
   const hangarUI = new HangarUI(hangar, career, () => refreshShop(), research,
-    (k) => { setPick('plane', k); const el = $('p-' + k); if (el) el.dispatchEvent(new Event('change')); });
+    (k) => { setPick('plane', k); const el = $('p-' + k); if (el) el.dispatchEvent(new Event('change')); },
+    () => { refreshShop(); if (room.open) room.introduce(me()); });      // the own paint changed: the room gets it
   const refreshShop = () => {
-    $('menu-credits').textContent = `${hangar.data.credits.toLocaleString('hu-HU')} kredit · ${research.kp.toLocaleString('hu-HU')} KP · festés: ${hangar.skin.name}`;
+    $('menu-credits').textContent = `${hangar.data.credits.toLocaleString('hu-HU')} kredit · ${research.kp.toLocaleString('hu-HU')} KP · festés: ${loadPaint().on ? 'Saját festés' : hangar.skin.name}`;
   };
   research.onChange(() => refreshShop());
   $('open-hangar').addEventListener('click', () => hangarUI.open());
@@ -2158,7 +2160,7 @@ async function boot() {
     try { n = localStorage.getItem('dogfight.netName') || ''; } catch (e) { /* private mode */ }
     return n || (window.dogfightCareerMode && window.dogfightCareerMode.s && window.dogfightCareerMode.s.callsign) || 'Pilóta';
   };
-  const me = () => ({ n: netName(), a: document.querySelector('input[name=plane]:checked').value });
+  const me = () => ({ n: netName(), a: document.querySelector('input[name=plane]:checked').value, p: loadPaint() });
   const start = (airStart, tutorial = false, benchmark = false, over = null) => {
     const difficulty = document.querySelector('input[name=diff]:checked').value;
     const enemies = Number($('enemies').value);

@@ -106,6 +106,7 @@ Azoknak, akik még sosem repültek ilyet: a játék egy egyszerű kezdőképerny
 | **Játékmód** | Arkád · Realisztikus · Szimulátor (csak kabin, nincs ellenségjelölő, nincs egeres instruktor; 6.14) |
 | **Lőszer** | Általános · Nyomjelzős · Páncéltörő · Gyújtó · Rejtett (6.11) |
 | **Nehézség** | Könnyű · Normál · Nehéz · Ász (a jelölők a nehézséggel ritkulnak, 6.14) |
+| **Időjárás** | Tiszta · Eső · Vihar · Köd (látótáv és észlelés is változik; a szünet menüben is, 6.16) |
 | **Ellenség** | 1–4 ellenség az első hullámban |
 | **Egér célzás / Botkormány** | két külön érzékenység-csúszka (5–200%, alap 60%), fordított Y; a szünet menüben (Esc) is állítható, a böngésző megjegyzi |
 | Gombok | Folytatás (ha fut meccs) · Felszállás a kifutóról · Indulás a levegőben · **Oktatás** |
@@ -599,6 +600,50 @@ Minden módban egyformán (az Arcade-ban is).
   fokozatban és a gyakorlásban minden gép jelölve marad, mint eddig.
 * A felhő csak akkor takar, ha ki van rajzolva (az alacsony grafikai szinten nincs felhő, ott nem takar).
 
+### 6.15 Fejlesztési fa (`web/js/research.js`, Hangár → Fejlesztési fa)
+
+* A gyakorlógépek (T-6, T-38, T-45) mindenkinek nyitva vannak. A vadászgépek közül **2-t ingyen** lehet
+  választani (🎁 a menüben és a fán; indításkor az első két választott gép magától a tiéd lesz).
+* A többi gépet **kutatóponttal (KP)** lehet kifejleszteni: 1 lelövés = 100 KP, földi cél 15–50 KP
+  (`KP_GROUND`); egy gép 1000 KP, kb. 10 lelövés. Tesztrepülés, oktatás és teljesítményteszt nem ad KP-t.
+  Aki már repült korábban, egyszer az eddig szerzett pontjai 60%-át kapja kezdő KP-nak.
+* Saját gépre egyszer beépíthető, kicsi és valósághű **fejlesztések** (`JET_MODS`): hajtómű +4% tolóerő
+  (400 KP), radar +12% hatótáv (400 KP), zavarótöltetek ×1,5 flare és chaff (250 KP), G-ruha +0,5 G
+  ájulási határ (250 KP). A kártya megmutatja, mennyi ez az adott gépen.
+* Zárolt gép (🔒) a menüben választható, de nem indítható (a gyorsindító és a menü megmondja, mennyi KP
+  kell, vagy hogy már elég); tesztrepülésben bármelyik kipróbálható. Online szobában a nem saját gép
+  helyett az első saját repül.
+* A régi, túl erős kredites fejlesztések (`UPGRADES`, pl. +15% tolóerő) megszűntek; az árukat a játék
+  egyszer visszaadta kreditben. Mentés: `dogfight-research` (benne van a mentésfájlban).
+
+### 6.16 Időjárás (`web/js/weather.js`; menü és szünet menü: Időjárás)
+
+| Időjárás | Kép | Látótáv a földön (kb.) | Szem az észlelésben |
+|---|---|---|---|
+| Tiszta | mint eddig | 67 km | 100% |
+| Eső | szürkébb, sötétebb ég és táj, eső a kamera körül, cseppek a kabintetőn | 12 km | 75% |
+| Vihar | sötét felhők, villámok a felhőkben (a felhő gyullad ki, a képernyő nem), mennydörgés hangsebességgel késve | 9 km | 60% |
+| Köd | sűrű, sötétszürke köd, fent ritkul | 4 km | 100% |
+
+* A köd sűrűsége a magassággal csökken (`visibility(alt)`), ezért fent messzebbre látni. Az észlelés
+  (6.14) a látótáv 80%-án túl nem lát gépet.
+* Esőcseppek: közepes 1400, szép 2400, ultra 3600 csepp; az alacsony szinten nincs eső-háló és kabintető-csepp
+  (a köd és a szürkeség ott is megvan), így az nem lassul.
+
+### 6.17 Festésszerkesztő (`web/js/paint.js`, `web/js/painterui.js`; Hangár → Festések → Saját festés)
+
+* **Saját festés**: alapszín (bármilyen szín, gyorsválasztó valódi légierő-színekkel), minta (foltos álca,
+  szilánk, digitális, tigris, csíkos, hullám, kockás, láng) két színnel, felület (matt, selyemfényű, fényes,
+  fémes), **orrszám** (max. 3 számjegy, az orr két oldalán), **betűk** (max. 2, a függőleges vezérsíkon) és
+  **embléma** (magyar háromszög, csillag, kokárda, koponya, villám, pikk, farkas) saját matricaszínnel.
+* Élő 3D előnézet a kiválasztott gépen (egérrel vagy ujjal forgatható); a festés minden gépedre kerül.
+  A gyári textúra panelvonalai megmaradnak, a gyári feliratok és jelzések halvány árnyékká fakulnak.
+* A matricák helyét a játék minden gépen sugarakkal keresi meg (orr középvonala, a vezérsík húrja; ikerfarkú
+  gépen a külső oldalon), és a felületre simítja őket. Szétesésnél a darabokon is megmaradnak.
+* Mentés a böngészőben (`dogfight-paint`, a mentésfájlban is). Online szobában a barátaid ugyanígy látják a
+  gépedet (a festés a szoba névsorában utazik, ellenőrzött értékekkel). Bolti festés felszerelése vagy
+  vásárlása kikapcsolja a saját festést; a „Felszerelem” gomb visszakapcsolja.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -710,6 +755,10 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja) |
 | `js/ground.js` | földi támadás: bombák és rakéták röppályája (`Ordnance`, `stepBallistic`, `impactPoint`), földi egységek és légvédelem (`GroundForces`, `UNITS`), modelljeik és rajzuk (`GroundView`, `storeModel`) |
 | `js/spot.js` | észlelés: ki látja az ellenséges gépet (szem, radar, kísérő; domb és felhő takar), mennyi ideig marad jelölve (`Spotter`, `SPOT_RULES`) |
+| `js/research.js` | fejlesztési fa: KP, 2 ingyenes gép, gép kifejlesztése, gépenkénti fejlesztések (`Research`, `JET_MODS`, `KP_KILL`, `KP_GROUND`) |
+| `js/weather.js` | időjárás: égbolt- és ködbeállítás (`WEATHER`, `weatherTime`), látótáv (`visibility`), eső, kabintető-cseppek, villám a felhőkben (`WeatherFx`) |
+| `js/paint.js` | saját festés: adatok és ellenőrzés (`cleanPaint`), mentés, festésből bőr (`paintSkin`), matricaképek (`decalCanvas`) |
+| `js/painterui.js` | a festésszerkesztő ablaka élő 3D előnézettel (`PainterUI`) |
 | `js/wreck.js` | a lelőtt gép szétvágása darabokra (`splitAircraft`), a repülő roncsdarabok (`Wrecks`), a katapultált pilóta ejtőernyővel (`Parachute`) |
 | `js/glb.js` | `.glb`-olvasó |
 | `js/mfd.js` | élő kabinkijelzők |
@@ -817,6 +866,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 45 | Mi az, amit a War Thunderből licenc nélkül meg tudnánk csinálni? Állíts össze tervet, és kövesd megállás nélkül (`docs/TERV_WAR_THUNDER.md`) | **1. szakasz, sérülés** (6.9 pont): a gép részenként sérül (pilóta, radar, tartály, hajtómű(vek), szárnyak, vezérsíkok), ez hat a repülésre (tolóerő, felhajtóerő, billenés, bólintás); tűz és szivárgás; halálos a halott pilóta, a leszakadt szárny, mindkét vezérsík és a kiégett tartály. Látszik: lyukak a találat helyén, füst, üzemanyagcsík, láng, a leszakadt szárny/vezérsík eltűnik a gépről és külön esik le. Találati kamera (kis kép az eltalált gépről és mi tört el), a saját gép rajza a sérülésekkel az RWR mellett, túlterhelés és sebességhatár (a szárny, a vezérsík letörhet), figyelmeztetéssel; az AI sérülten visszavonul és lassít a határ előtt. Minden módban egyforma | – |
 | 46 | (a War Thunder-terv 2. szakasza) | **Visszajátszás és fotó mód** (6.10 pont): az utolsó 10 perc felvétele, visszajátszás idővonallal, 0,25×–4× sebességgel, követő, kabin, szabad és mozi kamerával, bármelyik gépre váltva; kép (PNG) és videó (WebM, hanggal) mentése; fotó mód szabad kamerával (F2), érintőképernyőn is | – |
 | 47 | (a War Thunder-terv 3. szakasza) | **Új játékmenet** (6.11–6.14 pont): lőszerövek (általános, nyomjelzős, páncéltörő, gyújtó, rejtett); földi támadás: Mk 82 bomba és Hydra rakéta, CCIP célzó, harckocsioszlop, teherautók, hangárok, radar, visszalövő légvédelmi ágyú és rakéta, új küldetés: Csapásmérés; Tesztrepülés lőtérrel, céldrónokkal, végtelen lőszerrel, kikapcsolható sérüléssel; Szimulátor mód (csak kabin, nincs ellenségjelölő, nincs egeres instruktor); észlelés: jelölő csak a látható gépen, a domb és a felhő takar, a radar és a kísérő megosztja | – |
+| 48 | (a War Thunder-terv 4. szakasza) | **Fejlődés és világ** (6.15–6.17 pont): fejlesztési fa 2 ingyenes géppel, kutatóponttal (kb. 10 lelövés = 1 gép) és kicsi, valósághű gépenkénti fejlesztésekkel (a régi túl erős fejlesztések ára visszajár); időjárás: eső (kabintető-cseppekkel), vihar (villám a felhőkben, mennydörgés), köd, a látótáv és az észlelés is változik; festésszerkesztő: saját szín, álcaminta, fényesség, orrszám, betűk, embléma, élő 3D előnézet, online is látszik | – |
 
 ---
 
