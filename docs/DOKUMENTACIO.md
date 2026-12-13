@@ -1026,6 +1026,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 59 | 6.4 Barátos extrák | szobai eredménytábla dobogóval, visszajátszás mentése és megnyitása fájlból (6.26) | – |
 | 60 | Főmenü-javítás | a „Főmenü” gomb előbb letörli a meccs minden képét (HUD, üzenetek, rádió, tábla), és csak utána tölt (`wipeScreen`) | – |
 | 61 | Ajtó-elv | nincs új képernyő: minden mód önálló, a Főmenü gomb elfelejti a meccs / küldetés / szoba állását; megmarad a karrier, oktatás, történet-csillagok, KP, profil (6.27) | – |
+| 62 | Gépelés javítás | a játék billentyűkezelője nem veszi el a betűket, ha szövegmezőbe (név, szobakód, rádió) írsz | – |
 
 ---
 

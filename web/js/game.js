@@ -219,11 +219,14 @@ class FlightCamera {
 }
 
 // ------------------------------------------------------------------- input
+// is the key going into a text box?  (then the game must neither take it nor block it)
+const typing = (e) => { const t = e.target; return !!t && (t.tagName === 'TEXTAREA' || t.isContentEditable || (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button)$/.test(t.type))); };
 class Input {
   constructor(el) {
     this.el = el; this.held = new Set(); this.codeName = new Map(); this.mouse = [false, false, false];
     this.handlers = {}; this.dx = 0; this.dy = 0; this.mx = 0; this.my = 0; this.inside = false;
     addEventListener('keydown', (e) => {
+      if (typing(e) && e.key !== 'Escape') return;                       // a text box (name, room code, radio): the keys are for the text
       const name = this.tr(Input.name(e));
       if (['Space', 'Tab', 'F1', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || name.length === 1) {
         if (!e.ctrlKey && !e.metaKey) e.preventDefault();
