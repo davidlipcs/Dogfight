@@ -477,14 +477,14 @@ export class HUD {
   groundMarks(ac, world, cam) {
     const gf = world.ground;
     if (!gf || !this.markers || this.simMode) return;
-    const u = this.u, SHORT = { tank: 'TANK', truck: 'TEHER', sam: 'SAM', aaa: 'LÉGV', radar: 'RADAR', hangar: 'HANGÁR' };
+    const u = this.u, SHORT = { tank: 'TANK', truck: 'TEHER', sam: 'SAM', aaa: 'LÉGV', radar: 'RADAR', hangar: 'HANGÁR', ship: 'HAJÓ', destroyer: 'ROMBOLÓ', bomber: 'BOMBÁZÓ' };
     for (const t of gf.units) {
       if (t.deadAt !== null) continue;
       const d = len(sub(t.pos, ac.pos));
       if (d > 14000) continue;
       const p = this.project(cam, V(t.pos.x, t.pos.y, t.pos.z + t.def.h + 2));
       if (!p) continue;
-      const threat = t.kind === 'sam' || t.kind === 'aaa', col = threat ? AMBER : ENEMY, k = (d < 3000 ? 7 : 4.5) * u;
+      const threat = t.kind === 'sam' || t.kind === 'aaa' || t.kind === 'destroyer', col = threat ? AMBER : ENEMY, k = (d < 3000 ? 7 : 4.5) * u;
       if (threat) this.poly([[p[0], p[1] - k * 1.2], [p[0] + k, p[1] + k * 0.8], [p[0] - k, p[1] + k * 0.8]], col);
       else this.rect(p[0], p[1], k, k, col);
       if (d < 4500) this.text(SHORT[t.kind], p[0], p[1] - k - 6 * u, col, 10 * u + 2, 'center');

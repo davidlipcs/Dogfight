@@ -894,6 +894,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/damage.js` | sérülésmodell: részek (`partAt`, `partCentre`), `DamageModel` (találat, tűz, szivárgás, terhelés, hatás a repülésre, hálózati csomag), sebességhatár (`vneOf`) |
 | `js/damagefx.js` | látható sérülés: lyukak (instanced matricák), a leszakadt rész levágása shaderrel, a leszakadó darab |
 | `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja), fájlba mentés / megnyitás (`packReplay`, `unpackReplay`) |
+| `js/strike.js` | csapás-bevetés a Hadi tábláról (`StrikeMission`): csapatok, légibázis, tengeri kötelék, SEAD; a Mission felületét adja, a célok `GroundForces` egységek |
 | `js/hexwar.js` | Hadi tábla: 3D világtérkép valódi partvonalakkal (`HexMap`, `loadWorld`), a csapatok táblamodellje (`makeBoard`, `stepBoard`, `nudgeBoard`), a világ durva szárazföld-maszkja |
 | `js/ground.js` | földi támadás: bombák és rakéták röppályája (`Ordnance`, `stepBallistic`, `impactPoint`), földi egységek és légvédelem (`GroundForces`, `UNITS`), modelljeik és rajzuk (`GroundView`, `storeModel`) |
 | `js/spot.js` | észlelés: ki látja az ellenséges gépet (szem, radar, kísérő; domb és felhő takar), mennyi ideig marad jelölve (`Spotter`, `SPOT_RULES`) |
@@ -1031,6 +1032,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 63 | Navy: tengeri bevetések | a Navy pilóta bevetései víz felett vannak: BFM-vizsga és riadó Hawaii–Oahu, légtérrendészet Izland / Atlanti-óceán, a háborúban csak a tengeri frontok (`sea: true`) | – |
 | 64 | Navy: hordozóról indulás | a Navy bevetései katapulttal indulnak az anyahajóról, a leszállás fékezőkötéllel a fedélzeten; nincs séta / ellenőrzés / torony (a gyakorló riadó marad a bázison) | – |
 | 65 | Hadi tábla 1/3 | a háborús karrier hadműveleti központjában „🗺 Hadi tábla”: 3D asztali világtérkép valódi partvonalakkal és országhatárokkal (Natural Earth 110m, `assets/world.json`; a hex-rács csak a csapatok láthatatlan alapja), a hatalmak csapatai figurákként (harckocsi, hajó, légibázis, légvédelem); jobb oldali panel hexára kattintva, „Küldetés indítása” a frontra; a csapatok maguk harcolnak naponta (`stepBoard`), a te bevetésed eredménye beleszól (`nudgeBoard`). A következő szakaszok: földi csapás / tengeri / bázis-támadás küldetések, légvédelem és bombázó-rajok | – |
+| 66 | Hadi tábla 2/3 | a térképen az ellenséges csapatra / légibázisra / hajókötelékre / légvédelemre kattintva külön csapás-küldetés indul (bomba-felszereléssel); sikeres csapás gyengíti a célt a táblán (`strikeBoard`); új földi egységek: szállítóhajó, romboló (légvédelmes), földön álló bombázó | – |
 
 ---
 

@@ -9,12 +9,13 @@ import { CALLS, recognise } from './radio.js';
 import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
-import { HexMap, loadWorld, stepBoard, nudgeBoard } from './hexwar.js';
+import { HexMap, loadWorld, stepBoard, nudgeBoard, strikeBoard } from './hexwar.js';
+import { STRIKE_KINDS } from './strike.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, seenFleet, totalFleet, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, budgetOf, COST } from './campaign.js';
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
 const TODS = [['day', 'nappal'], ['overcast', 'borult'], ['sunset', 'naplemente'], ['night', 'éjszaka']];
-const KINDS = { sweep: 'Légtérfölény (sweep)', cap: 'Légtérvédelmi járőr (CAP)' };
+const KINDS = { sweep: 'Légtérfölény (sweep)', cap: 'Légtérvédelmi járőr (CAP)', strike: 'Csapásmérés (a Hadi táblán választva)' };
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'dogfight-career2', ROSTER_KEY = 'dogfight-roster';
@@ -318,7 +319,7 @@ export class CareerMode {
   }
   // ---- launching a flight and the debriefing after it
   async fly(m, place, after) {
-    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, scenario: 'waves', tutorial: false, wingman: 0, tod: m.tod || 'day',
+    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, agLoad: m.kind === 'strike', scenario: 'waves', tutorial: false, wingman: 0, tod: m.tod || 'day',
       portraits: m.portraits || {},
       activity: (g) => new Sortie(g, { ...m, permadeath: this.s.permadeath }, (r) => { this.handleFate(r); this.saveLog(m, r); after(r); }) }, place);
   }
@@ -418,7 +419,7 @@ export class CareerMode {
   }
   async hexBoard() {
     await loadWorld();
-    this.hexmap = new HexMap(document.body, this.war, { onClose: () => {}, onMission: (f) => { this.s.assigned = f.id; this.s.order = null; this.save(); this.warRoom(); this.briefing(f.id); } });
+    this.hexmap = new HexMap(document.body, this.war, { onClose: () => {}, onMission: (f, h, opt) => { this.s.assigned = f.id; this.s.order = this.makeOrder(f.id, opt && opt.strike ? { kind: 'strike', strike: opt.strike, hex: h ? { c: h.c, r: h.r } : null } : {}); this.save(); this.warRoom(); this.briefing(f.id); } });
   }
   passDays(n) { for (let i = 0; i < n; i++) { simulateDay(this.war); stepBoard(this.war); if (this.war.day % 4 === 0) aiDiplomacy(this.war); if (this.roster) restDay(this.roster); } this.rollAlert(n); this.save(); }
   // the enemy may strike without warning: whatever your rank, the alarm sounds the moment you come back to the
@@ -461,14 +462,15 @@ export class CareerMode {
     const foe = enemies[Math.floor(Math.random() * enemies.length)];
     const big = Math.random() < 0.35 + rank * 0.05;
     const nRed = big ? 4 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 2);   // at most 6; the Mission sends them in groups of 4
-    const red = pickTypes(w.powers[foe].fleet, nRed).map((t) => ({ type: t, n: 1, power: foe }));
+    const red = over.strike ? [] : pickTypes(w.powers[foe].fleet, nRed).map((t) => ({ type: t, n: 1, power: foe }));
     const blue = [], nBlue = Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
     for (const t of pickTypes(w.powers.us.fleet, nBlue)) blue.push({ type: t === 'f22' && Math.random() < 0.5 ? 'f15' : t, n: 1, power: 'us', label: 'USAF' });
     for (const id of Object.keys(POWERS)) if (id !== 'us' && alliedWith(w, 'us', id) && f.sides.includes(id)) for (const t of pickTypes(w.powers[id].fleet, trustOf(w, 'us', id) >= 85 ? 4 : trustOf(w, 'us', id) >= 70 ? 3 : 2)) blue.push({ type: t, n: 1, power: id, label: POWERS[id].short });
     const role = rank < 1 ? 'wing' : 'lead';
     return { front: frontId, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: Math.random() * Math.PI * 2,
       kind: over.kind || (Math.random() < 0.3 ? 'cap' : 'sweep'), jet: over.jet || this.fleetJet(), tod: over.tod || 'day',
-      scramble: over.scramble !== undefined ? over.scramble : Math.random() < 0.3, flight: this.autoFlight(role, 1) };
+      strike: over.strike || null, hex: over.hex || null,
+      scramble: over.scramble !== undefined ? over.scramble : over.strike ? false : Math.random() < 0.3, flight: this.autoFlight(role, 1) };
   }
   order(frontId) {
     if (!this.s.order || this.s.order.front !== frontId) { this.s.order = this.makeOrder(frontId); this.save(); }
@@ -477,7 +479,7 @@ export class CareerMode {
   missionOf(o) {
     const f = FRONTS.find((x) => x.id === o.front);
     const m = { kind: o.kind, role: o.role, playerType: o.jet, red: o.red, blue: o.blue.map((b) => ({ ...b })), skill: o.skill, minutes: o.minutes, bearing: o.bearing, front: o.front,
-      title: `${f.name}: ${o.red.length} ${POWERS[o.foe].short} gép`, callsign: `${this.s.callsign} 1-${o.role === 'wing' ? 2 : 1}`, scramble: o.scramble, tod: o.tod };
+      strike: o.strike, hex: o.hex, title: o.strike ? `${f.name}: ${STRIKE_KINDS[o.strike][0]}` : `${f.name}: ${o.red.length} ${POWERS[o.foe].short} gép`, callsign: `${this.s.callsign} 1-${o.role === 'wing' ? 2 : 1}`, scramble: o.scramble, tod: o.tod };
     this.applyFlight(m, o.flight);
     return m;
   }
@@ -494,6 +496,8 @@ export class CareerMode {
       <h1>${o.scramble ? '🚨 RIADÓ!' : 'Parancs'}</h1>
       <p><b>${f.name}</b> – ${f.why}</p>
       ${o.scramble ? '<p>„Nincs idő a részletekre! Az ellenség már úton van. <b>Fuss a gépedhez</b>, a kifutó mellett áll, járatva. Indulj, a többit rádión kapod.”</p>'
+        : o.strike ? `<p>Feladat: <b>${STRIKE_KINDS[o.strike][0]}</b> – ${STRIKE_KINDS[o.strike][1]} Fegyver: bombák (3-as gomb). ${TODS.find((t) => t[0] === o.tod)[1]}</p>
+           <p>A gépeden (<b>${jetName(o.jet)}</b>) előbb fel kell venned a felszerelést, át kell vizsgálnod a kabint, engedélyt kérsz, és csak aztán szállsz fel. A cél a térképen kiválasztott hely fölött van.</p>`
         : `<p>Feladat: <b>${KINDS[o.kind]}</b> · ellenség: <b>${o.red.length} gép</b> (${o.foe ? POWERS[o.foe].short : ''}: ~${redTxt}) · ${TODS.find((t) => t[0] === o.tod)[1]}</p>
            <p>A gépeden (<b>${jetName(o.jet)}</b>) előbb fel kell venned a felszerelést, át kell vizsgálnod a kabinban mindent, engedélyt kérsz a toronytól, és csak aztán szállsz fel. Hazafelé le kell szállnod, és a bevetés végén kézzel írt jelentést adsz le.</p>`}
       ${this.crewHtml(o)}
@@ -556,12 +560,13 @@ export class CareerMode {
   afterWarMission(m, foe, r, flight) {
     const w = this.war;
     const losses = { [foe]: {}, us: {} };
-    for (const t of r.redLost) losses[foe][t] = (losses[foe][t] || 0) + 1;
+    if (m.kind !== 'strike') for (const t of r.redLost) losses[foe][t] = (losses[foe][t] || 0) + 1;
     for (const t of r.blueLost) losses.us[t] = (losses.us[t] || 0) + 1;
     const trust = {};
     for (const b of m.blue) if (b.power !== 'us') trust[b.power] = (trust[b.power] || 0) + (r.won ? 4 : 1);
     if (!m.blue.some((b) => b.power === 'eu') && FRONTS.find((f) => f.id === m.front).sides.includes('eu') && r.won) trust.eu = 3;   // you helped Europe's front
     nudgeBoard(w, m.front, r.won);
+    if (m.kind === 'strike') strikeBoard(w, m.hex, r.won, r.destroyed || 0, r.targets || 0);
     applyMission(w, { losses, front: m.front, won: r.won, trust, trustWhy: 'közös harc a fronton', intel: 0.02 });
     // whoever you fight trusts you less: every enemy jet you shoot down costs trust with its country, and a little
     // with the countries allied to it (they saw it, too)

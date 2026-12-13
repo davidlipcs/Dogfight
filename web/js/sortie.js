@@ -13,6 +13,7 @@
 // the few metres to the jet that waits on the runway, hot, and go.
 import { V, len, sub, DEG } from './util.js';
 import { Mission } from './mission.js';
+import { StrikeMission } from './strike.js';
 import { SPOTS } from './base.js';
 
 const $ = (id) => document.getElementById(id);
@@ -145,7 +146,7 @@ export class Sortie {
   // the mission (and with it the flight standing next to you) exists from the start of the take-off
   startMission() {
     if (this.mission || this.drill) return;                  // a drill has no enemy
-    this.mission = new Mission(this.g, { ...this.m, groundStart: true, embedded: true }, (r) => this.fightOver(r));
+    this.mission = new (this.m.kind === 'strike' ? StrikeMission : Mission)(this.g, { ...this.m, groundStart: true, embedded: true }, (r) => this.fightOver(r));
     this.mission.quiet = true;
   }
   startFight() {

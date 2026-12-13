@@ -503,7 +503,7 @@ class Game {
   }
   get scenario() { return this.opts.tutorial ? 'waves' : this.opts.scenario || 'waves'; }
   // bombs and rockets under the wings: strike, and the test flight when its armament is set to it
-  agWanted() { return !this.opts.tutorial && (this.scenario === 'strike' || (this.scenario === 'test' && this.opts.testArm !== 'aa')); }
+  agWanted() { return !this.opts.tutorial && (this.opts.agLoad || this.scenario === 'strike' || (this.scenario === 'test' && this.opts.testArm !== 'aa')); }
   // the optional guided flight (main menu -> Oktatás); no enemy waves while it runs
   startTutorial() {
     $('tutorial').hidden = true;

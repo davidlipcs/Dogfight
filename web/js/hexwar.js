@@ -157,6 +157,14 @@ export function nudgeBoard(w, frontId, won) {
   }
 }
 
+// a strike on the map: the hit hex loses strength in proportion to what the player destroyed
+export function strikeBoard(w, hex, won, destroyed, targets) {
+  const b = w.board; if (!b || !hex) return;
+  const frac = targets ? destroyed / targets : won ? 1 : 0, dmg = won ? Math.max(2, Math.round(frac * 3)) : frac > 0.4 ? 1 : 0;
+  for (const u of b.units) if (u.c === hex.c && u.r === hex.r && atWar(w, w.player, u.side)) u.n -= dmg;
+  b.units = b.units.filter((u) => u.n > 0);
+}
+
 // ---- the 3D view
 const hexColour = (owner, land) => { const base = new THREE.Color(land ? 0x66705a : 0x12304a); return owner ? base.lerp(new THREE.Color(POWERS[owner].colour), land ? 0.55 : 0.4) : base; };
 
@@ -331,12 +339,18 @@ export class HexMap {
     const rel = (s) => s === me ? 'saját' : alliedWith(w, me, s) ? 'szövetséges' : atWar(w, me, s) ? 'ellenség' : 'tűzszünet';
     const units = here.map((u) => `<div class="hw-unit" style="--c:${POWERS[u.side].colour}"><b>${kindName(u.kind)}</b><span>${POWERS[u.side].name} · ${rel(u.side)} · erő ${u.n}/5</span></div>`).join('');
     const canFly = f && !(w.over);
+    const foes = here.filter((u) => atWar(w, me, u.side)), mine = here.filter((u) => u.side === me || alliedWith(w, me, u.side));
+    const opts = [];
+    const KIND_STRIKE = { army: 'army', airbase: 'airbase', fleet: 'naval', sam: 'sead' };
+    const seen = new Set();
+    for (const u of foes) { const k = KIND_STRIKE[u.kind]; if (k && !seen.has(k)) { seen.add(k); opts.push({ strike: k, label: STRIKE_LABEL[k] }); } }
+    if (!foes.length && mine.some((u) => u.kind === 'army' || u.kind === 'fleet')) opts.push({ strike: 'army', label: 'Légi támogatás a saját csapatnak' });
     this.info.innerHTML = `<h3>${f ? f.name : (land ? 'Szárazföld' : 'Nyílt víz')}</h3>
       <p class="hw-sub">${land ? 'szárazföld' : 'tenger'}${own ? ' · ' + POWERS[own].name + ' területe' : ' · gazdátlan'}</p>
       ${f ? `<p>${f.why}</p>` : ''}${units || '<p class="hw-sub">Itt nincs csapat.</p>'}
-      <button type="button" class="primary hw-go" ${canFly ? '' : 'disabled'}>${canFly ? 'Küldetés indítása' : 'Itt nincs front'}</button>`;
-    const go = this.info.querySelector('.hw-go');
-    if (go && canFly) go.onclick = () => { const cb = this.opts.onMission; this.close(); if (cb) cb(f, h, here); };
+      ${canFly ? opts.map((o, i) => `<button type="button" class="primary hw-go" data-o="${i}">${o.label}</button>`).join('') : ''}
+      <button type="button" class="${opts.length ? '' : 'primary '}hw-go" data-o="air" ${canFly ? '' : 'disabled'}>${canFly ? (opts.length ? 'Légi csata a fronton' : 'Küldetés indítása') : 'Itt nincs front'}</button>`;
+    for (const go of this.info.querySelectorAll('.hw-go')) if (canFly) go.onclick = () => { const cb = this.opts.onMission, o = go.dataset.o === 'air' ? null : opts[Number(go.dataset.o)]; this.close(); if (cb) cb(f, h, o); };
   }
   frame(t) {
     const v = this.view, c = this.cam;
@@ -346,6 +360,7 @@ export class HexMap {
     this.renderer.render(this.scene, c);
   }
 }
+const STRIKE_LABEL = { army: '💥 Csapás a csapatokra', airbase: '💥 Légibázis támadása', naval: '💥 Tengeri csapás', sead: '💥 Légvédelem lerombolása (SEAD)' };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // ---- the little figures
