@@ -356,6 +356,15 @@
   .cr-pick b { font: 600 18px var(--display); color: #fff; }
   .cr-pick span { font-size: 13px; color: var(--muted); }
   .cr-award { color: var(--caution); font-weight: 600; }
+  .hexwar { position: fixed; inset: 0; z-index: 9000; background: #0a1622; font: 14px system-ui, sans-serif; color: #e8eef5; }
+  .hexwar canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .hw-top { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 14px; align-items: center; padding: 10px 16px; background: linear-gradient(#000b, #0000); }
+  .hw-top span { opacity: .75; } .hw-top .hw-x { margin-left: auto; }
+  .hw-side { position: absolute; right: 12px; top: 56px; width: min(320px, 44vw); max-height: calc(100% - 76px); overflow: auto; background: #0d1a28ee; border: 1px solid #2d4a66; border-radius: 10px; padding: 12px 14px; }
+  .hw-side h3 { margin: 0 0 4px; } .hw-sub { opacity: .7; margin: 2px 0 8px; font-size: 12px; }
+  .hw-unit { border-left: 4px solid var(--c); padding: 4px 8px; margin: 6px 0; background: #ffffff0d; border-radius: 4px; } .hw-unit span { display: block; font-size: 12px; opacity: .8; }
+  .hw-go { width: 100%; margin-top: 10px; padding: 10px; font-size: 15px; }
+  @media (max-width: 640px) { .hw-side { top: auto; bottom: 8px; right: 8px; left: 8px; width: auto; max-height: 40%; } }
   .cr-war { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; }
   .cr-war h2, .cr-war h3 { margin: 6px 0; }
   .cr-fronts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 10px 0; }

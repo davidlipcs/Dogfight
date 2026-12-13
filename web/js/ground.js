@@ -83,6 +83,9 @@ export const UNITS = {
   aaa: { name: 'Légvédelmi gépágyú', hp: 60, gunK: 0.8, blastK: 1.2, r: 2.6, h: 2.0, score: 200 },
   radar: { name: 'Radar', hp: 80, gunK: 1, blastK: 1.3, r: 4, h: 7, score: 200 },
   hangar: { name: 'Hangár', hp: 720, gunK: 0.05, blastK: 1, r: 17, h: 10, score: 300, primary: true },
+  ship: { name: 'Szállítóhajó', hp: 900, gunK: 0.05, blastK: 1, r: 24, h: 14, score: 300, primary: true },
+  destroyer: { name: 'Rombolóhajó (légvédelem)', hp: 700, gunK: 0.06, blastK: 1, r: 20, h: 14, score: 450, primary: true },
+  bomber: { name: 'Bombázó a földön', hp: 240, gunK: 0.5, blastK: 1.2, r: 14, h: 5, score: 350, primary: true },
 };
 const AAA_RANGE = 2400, SAM_RANGE = 6500, SAM_ROUNDS = 4, SAM_RELOAD = 11;
 const AAA_TRACER = [1, 0.62, 0.34, 0.95, 0.28, 0.08];        // their tracers glow orange-red
@@ -108,12 +111,23 @@ export class GroundForces {
     }
     return [x, y];
   }
+  // open water near (x, y) for ships
+  findSea(x, y, spread = 6000) {
+    const T = this.terrain, r = this.rnd;
+    for (let i = 0; i < 60; i++) {
+      const a = r() * Math.PI * 2, d = i === 0 ? 0 : spread * Math.sqrt(r()), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+      let ok = T.rawHeight(px, py) < -4;
+      for (let k = 0; k < 6 && ok; k++) { const b = k * Math.PI / 3; if (T.rawHeight(px + Math.cos(b) * 150, py + Math.sin(b) * 150) > -2) ok = false; }
+      if (ok) return [px, py];
+    }
+    return [x, y];
+  }
   addUnit(kind, site, x, y, yaw, extra = {}) {
     const def = UNITS[kind];
     const u = { kind, def, site, hp: def.hp, x, y, yaw, along: 0, deadAt: null, pos: V(x, y, this.terrain.height(x, y)), hitAt: V(),
       aimYaw: yaw, aimPitch: 0.2, reload: 2 + this.rnd() * 4, fired: 0, track: 0, burst: 0, pause: 0, acc: 0, err: V(), ...extra };
-    if (kind === 'sam' || kind === 'aaa' || kind === 'radar') {
-      u.shooter = { name: kind === 'sam' ? 'Strela-10' : kind === 'aaa' ? 'ZU-23' : 'radar', team: 'red', pos: u.pos, vel: V(), forward: V(Math.sin(yaw), Math.cos(yaw), 0),
+    if (kind === 'sam' || kind === 'aaa' || kind === 'radar' || kind === 'destroyer') {
+      u.shooter = { name: kind === 'sam' || kind === 'destroyer' ? 'Strela-10' : kind === 'aaa' ? 'ZU-23' : 'radar', team: 'red', pos: u.pos, vel: V(), forward: V(Math.sin(yaw), Math.cos(yaw), 0),
         alive: true, blastMult: 1, kills: 0, ground: true, tracerColor: AAA_TRACER };
     }
     this.units.push(u); site.units.push(u);
@@ -204,7 +218,7 @@ export class GroundForces {
     if (this.passive) return;
     for (const u of this.units) {
       if (u.deadAt !== null) continue;
-      if (u.kind === 'sam') this.samStep(u, dt, world, radarUp.has(u.site));
+      if (u.kind === 'sam' || u.kind === 'destroyer') this.samStep(u, dt, world, radarUp.has(u.site) || u.kind === 'destroyer');
       else if (u.kind === 'aaa') this.aaaStep(u, dt, world);
     }
   }
@@ -330,7 +344,7 @@ export class GroundForces {
     if (u.hp > 0) return;
     u.deadAt = world.time; u.hp = 0;
     if (u.shooter) u.shooter.alive = false;
-    const big = u.kind === 'hangar' ? 2.6 : u.kind === 'sam' || u.kind === 'radar' ? 1.6 : 1.2;
+    const big = u.kind === 'hangar' || u.kind === 'ship' || u.kind === 'destroyer' ? 2.6 : u.kind === 'sam' || u.kind === 'radar' ? 1.6 : 1.2;
     world.emit('explosion', { pos: V(u.pos.x, u.pos.y, u.pos.z + u.def.h * 0.5), size: big, ground: true, kind: 'strike' });
     world.emit('groundkill', { unit: u, killer: shooter, weapon });
   }
@@ -424,6 +438,23 @@ function buildModels() {
     body: merge([part(new THREE.CylinderGeometry(12, 12, 34, 14, 1, true, -Math.PI / 2, Math.PI), CONCRETE),
       part(new THREE.CircleGeometry(12, 14, 0, Math.PI), [0.3, 0.31, 0.27], 0, -17, 0, Math.PI / 2, 0, 0),
       part(new THREE.CircleGeometry(11.6, 14, Math.PI, Math.PI), [0.2, 0.21, 0.19], 0, 17, 0, -Math.PI / 2, 0, 0), box(26, 38, 0.3, [0.36, 0.36, 0.33], 0, 0, -0.1)]),
+    top: null, pivot: [0, 0, 0], squash: true,
+  };
+  const HULL = [0.34, 0.37, 0.4], HULL_D = [0.2, 0.22, 0.25], GREY = [0.52, 0.54, 0.56];
+  M.ship = {
+    body: merge([box(11, 70, 5, HULL_D, 0, 0, -1), part(new THREE.ConeGeometry(5.5, 12, 4), HULL_D, 0, 41, 1.5, -Math.PI / 2, 0, Math.PI / 4), box(9, 14, 7, GREY, 0, -22, 4), box(7, 8, 4, HULL, 0, -22, 11),
+      box(8, 14, 3, [0.45, 0.2, 0.15], 0, 8, 4), box(8, 14, 3, [0.2, 0.3, 0.45], 0, 24, 4)]),
+    top: null, pivot: [0, 0, 0], squash: true,
+  };
+  M.destroyer = {
+    body: merge([box(10, 78, 5, HULL, 0, 0, -1), part(new THREE.ConeGeometry(5, 14, 4), HULL, 0, 45, 1.5, -Math.PI / 2, 0, Math.PI / 4), box(8, 16, 7, GREY, 0, -4, 4), box(5, 8, 5, GREY, 0, -4, 11),
+      cylY(0.4, 12, STEEL, 0, -4, 16), box(6, 10, 2, HULL_D, 0, 26, 4), cylY(0.5, 8, STEEL, 0, 28, 6.5), box(6, 10, 2, HULL_D, 0, -30, 4)]),
+    top: merge([box(1.6, 8, 0.4, STEEL, 0, 0, 0), ...[-1, 1].map((sx) => cylY(0.4, 6, MISSILE, sx * 1.8, -3, 0.5))]), pivot: [0, 8, 6], squash: true, elevate: true, dead: [0.1, 0.2, 0.1],
+  };
+  M.bomber = {
+    body: merge([part(new THREE.CylinderGeometry(2.2, 1.6, 40, 8), GREY, 0, 0, 3.4, Math.PI / 2, 0, 0), part(new THREE.ConeGeometry(2.2, 6, 8), GREY, 0, 22, 3.4),
+      box(46, 6, 0.6, GREY, 0, 2, 3, 0), box(14, 4, 0.5, GREY, 0, -17, 4.2), box(0.5, 4, 6, GREY, 0, -17, 5),
+      ...[-9, -4, 4, 9].map((xx) => part(new THREE.CylinderGeometry(0.9, 0.9, 5, 8), STEEL, xx, 3, 2.2)), wheel(0.9, 0.5, TRACK, -2.5, 4, 0.9), wheel(0.9, 0.5, TRACK, 2.5, 4, 0.9)]),
     top: null, pivot: [0, 0, 0], squash: true,
   };
   return M;

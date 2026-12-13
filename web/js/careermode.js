@@ -9,6 +9,7 @@ import { CALLS, recognise } from './radio.js';
 import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
+import { HexMap, stepBoard, nudgeBoard } from './hexwar.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, seenFleet, totalFleet, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, budgetOf, COST } from './campaign.js';
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
@@ -396,6 +397,7 @@ export class CareerMode {
         <div class="cr-fronts">${frontBtns}</div>
         <div class="buttons">${away ? `<button type="button" class="primary" id="cr-wait">${this.s.pow ? 'Hadifogságban…' : 'Kórházban…'} (még ${away}) – teljen az idő ▶</button>`
           : `<button type="button" class="primary" id="cr-fly">📋 Parancs és eligazítás: ${(FRONTS.find((f) => f.id === assigned) || {}).name}</button>`}
+          <button type="button" id="cr-board">🗺 Hadi tábla</button>
           <button type="button" id="cr-log">Napló (${(this.s.logbook || []).length})</button>
           ${canCommand ? '<button type="button" id="cr-roster">Pilóták (kiküldés)</button>' : ''}
           ${canPolitics ? '<button type="button" id="cr-politics">Politika</button>' : ''}
@@ -407,13 +409,17 @@ export class CareerMode {
     </div>`, 'Karrier · hadműveleti központ');
     for (const b of this.root.querySelectorAll('[data-front]')) b.onclick = () => { if (canChoose) { this.s.assigned = b.dataset.front; this.s.order = null; this.save(); this.warRoom(); } };
     if ($('cr-fly')) $('cr-fly').onclick = () => this.briefing(assigned);
+    if ($('cr-board')) $('cr-board').onclick = () => this.hexBoard();
     if ($('cr-log')) $('cr-log').onclick = () => this.logbookScreen(() => this.warRoom());
     if ($('cr-wait')) $('cr-wait').onclick = () => { this.passDays(DAYS); if (this.s.hospital) this.s.hospital--; if (this.s.pow) this.s.pow--; this.save(); this.warRoom(); };
     $('cr-skip').onclick = () => { this.passDays(1); this.warRoom(); };
     if ($('cr-roster')) $('cr-roster').onclick = () => this.rosterScreen(assigned);
     if ($('cr-politics')) $('cr-politics').onclick = () => this.politics();
   }
-  passDays(n) { for (let i = 0; i < n; i++) { simulateDay(this.war); if (this.war.day % 4 === 0) aiDiplomacy(this.war); if (this.roster) restDay(this.roster); } this.rollAlert(n); this.save(); }
+  hexBoard() {
+    this.hexmap = new HexMap(document.body, this.war, { onClose: () => {}, onMission: (f) => { this.s.assigned = f.id; this.s.order = null; this.save(); this.warRoom(); this.briefing(f.id); } });
+  }
+  passDays(n) { for (let i = 0; i < n; i++) { simulateDay(this.war); stepBoard(this.war); if (this.war.day % 4 === 0) aiDiplomacy(this.war); if (this.roster) restDay(this.roster); } this.rollAlert(n); this.save(); }
   // the enemy may strike without warning: whatever your rank, the alarm sounds the moment you come back to the
   // operations room - no briefing, no button.  Some of them are only readiness exercises (nobody says so)
   rollAlert(n) {
@@ -554,6 +560,7 @@ export class CareerMode {
     const trust = {};
     for (const b of m.blue) if (b.power !== 'us') trust[b.power] = (trust[b.power] || 0) + (r.won ? 4 : 1);
     if (!m.blue.some((b) => b.power === 'eu') && FRONTS.find((f) => f.id === m.front).sides.includes('eu') && r.won) trust.eu = 3;   // you helped Europe's front
+    nudgeBoard(w, m.front, r.won);
     applyMission(w, { losses, front: m.front, won: r.won, trust, trustWhy: 'közös harc a fronton', intel: 0.02 });
     // whoever you fight trusts you less: every enemy jet you shoot down costs trust with its country, and a little
     // with the countries allied to it (they saw it, too)
