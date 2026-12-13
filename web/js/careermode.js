@@ -317,7 +317,7 @@ export class CareerMode {
   }
   // ---- launching a flight and the debriefing after it
   async fly(m, place, after) {
-    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, scenario: 'waves', tutorial: false, wingman: 0, tod: m.tod || 'day',
+    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, scenario: 'waves', tutorial: false, wingman: 0, tod: m.tod || 'day',
       portraits: m.portraits || {},
       activity: (g) => new Sortie(g, { ...m, permadeath: this.s.permadeath }, (r) => { this.handleFate(r); this.saveLog(m, r); after(r); }) }, place);
   }

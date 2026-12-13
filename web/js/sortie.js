@@ -30,7 +30,14 @@ export class Sortie {
     game.state.subBanner = ''; game.state.banner = '';
     game.cam.cockpit = false;
     const w = b.walker;
-    if (this.scramble) {
+    // the Navy flies from the carrier: the jet waits on the catapult, no walk, checks or tower (the take-off is the shot)
+    this.carrier = !!(game.opts.carrierStart && game.carrier && game.carrier.active !== false && !this.drill);
+    if (this.carrier) {
+      game.radio.cleared.takeoff = game.radio.cleared.taxi = true;
+      this.panel.hidden = true;
+      this.setPhase('takeoff'); this.startMission();
+      game.state.subBanner = 'KATAPULT: adj teljes gázt (Shift tartva, 100%), és a katapult kilő az orr felé  ·  utána húzd az orrot (S), G = futómű';
+    } else if (this.scramble) {
       b.park(p, SPOTS.alertJet, 0, true);
       w.kit = true;
       w.enter([SPOTS.alertHut[0] + 4, SPOTS.alertHut[1] + 24], 270);
@@ -155,11 +162,13 @@ export class Sortie {
     g.world.aircraft = g.world.aircraft.filter((a) => a === p || a.team === 'blue' && a.alive);
     g.world.missiles = [];
     if (!p.alive || p.ejected) { this.setPhase('log'); this.openLog(); return; }
-    g.radio.say('awacs', `${g.radio.callsign}, vector ${g.radio.homeBearing()} for home, runway three six, report inbound.`, 1200);
+    g.radio.say('awacs', this.carrier ? `${g.radio.callsign}, vector ${g.radio.homeBearing()} for the boat, report inbound and call the ball.`
+      : `${g.radio.callsign}, vector ${g.radio.homeBearing()} for home, runway three six, report inbound.`, 1200);
     this.setPhase('rtb');
   }
   landed() {
     const p = this.p, f = this.b.field;
+    if (this.carrier) return p.onGround && p.speed < 2.5 && this.g.carrier.onDeck(p.pos.x, p.pos.y);     // trapped on the deck
     return p.onGround && p.speed < 2.5 && f.onPaved(p.pos.x, p.pos.y) && !this.g.carrier.onDeck(p.pos.x, p.pos.y);
   }
   climbOut() {
@@ -221,7 +230,10 @@ export class Sortie {
       if (!p.alive || p.ejected) { this.setPhase('log'); this.result = { won: false, why: 'crash', status: p.ejected ? 'ejected' : 'shot_down', kills: 0, blueLost: [this.m.playerType], redLost: [], radio: 0 }; this.openLog(); }
       if (this.phaseT % 1 < dt) this.render();
     } else if (this.phase === 'rtb') {
-      if (this.landed()) { this.setPhase('shutdown'); g.hud.message('Megálltál. E = hajtómű leállítása, kiszállás', 'good', 6, 'sd'); }
+      if (this.carrier && this.landed()) {
+        g.hud.message('Elkapta a fékezőkötél. Üdv a fedélzeten! Jelentés és napló.', 'good', 5, 'sd');
+        this.panel.hidden = false; this.setPhase('log'); this.openLog();
+      } else if (this.landed()) { this.setPhase('shutdown'); g.hud.message('Megálltál. E = hajtómű leállítása, kiszállás', 'good', 6, 'sd'); }
       else if (!p.alive) { this.setPhase('log'); this.result.status = 'shot_down'; this.openLog(); }
       if (this.phaseT % 1 < dt) this.render();
     } else if (this.phase === 'kit' || this.phase === 'walk' || this.phase === 'walkback') {

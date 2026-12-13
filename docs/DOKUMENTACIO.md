@@ -1028,6 +1028,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 61 | Ajtó-elv | nincs új képernyő: minden mód önálló, a Főmenü gomb elfelejti a meccs / küldetés / szoba állását; megmarad a karrier, oktatás, történet-csillagok, KP, profil (6.27) | – |
 | 62 | Gépelés javítás | a játék billentyűkezelője nem veszi el a betűket, ha szövegmezőbe (név, szobakód, rádió) írsz | – |
 | 63 | Navy: tengeri bevetések | a Navy pilóta bevetései víz felett vannak: BFM-vizsga és riadó Hawaii–Oahu, légtérrendészet Izland / Atlanti-óceán, a háborúban csak a tengeri frontok (`sea: true`) | – |
+| 64 | Navy: hordozóról indulás | a Navy bevetései katapulttal indulnak az anyahajóról, a leszállás fékezőkötéllel a fedélzeten; nincs séta / ellenőrzés / torony (a gyakorló riadó marad a bázison) | – |
 
 ---
 
