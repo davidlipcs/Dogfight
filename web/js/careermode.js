@@ -32,7 +32,7 @@ const STAGES = [
   { id: 'class3', name: 'Rádióóra 3 – AWACS, üzemanyag, parancsok, az idegen gép kikérdezése', lessons: ['radio5', 'radio6', 'radio7'] },
   { id: 'bfm', name: 'Vadászgép-átképzés: légiharc egy oktató ellen' },
   { id: 'wings', name: 'Szárnyavatás – hadnagy' },
-  { id: 'qra', name: 'Légtérrendészet (Baltikum) – 3 bevetés kísérőként (2-es)' },
+  { id: 'qra', name: 'Légtérrendészet (Baltikum, Navy: Atlanti-óceán) – 3 bevetés kísérőként (2-es)' },
   { id: 'qralead', name: 'Kötelékvezető – 2 bevetés vezérként' },
   { id: 'ww3', name: 'A 3. világháború' },
 ];
@@ -160,11 +160,14 @@ export class CareerMode {
     if (id === 't6') { this.course('t6', 't6'); return; }
     if (id === 'branch') { this.branch(); return; }
     if (id === 'adv') { this.course(this.s.branch === 'navy' ? 't45' : 't38', this.s.branch === 'navy' ? 't45' : 't38'); return; }
-    if (id === 'bfm') { this.fly({ kind: 'bfm', role: 'lead', wingman: false, playerType: this.fleetJet(), red: [{ type: this.fleetJet(), n: 1, power: 'us' }], skill: 'easy', title: 'Légiharc-gyakorlat', bearing: 0 }, null, (r) => { if (r.won) { this.next(); this.award('BFM-vizsga'); } this.debrief(r); }); return; }
+    if (id === 'bfm') { this.fly({ kind: 'bfm', role: 'lead', wingman: false, playerType: this.fleetJet(), red: [{ type: this.fleetJet(), n: 1, power: 'us' }], skill: 'easy', title: 'Légiharc-gyakorlat', bearing: 0 }, this.homePlace(), (r) => { if (r.won) { this.next(); this.award('BFM-vizsga'); } this.debrief(r); }); return; }
     if (id === 'wings') { this.wings(); return; }
     if (id === 'qra' || id === 'qralead') { this.qra(id === 'qralead' ? 'lead' : 'wing'); return; }
     if (id === 'ww3') { this.warStart(); return; }
   }
+  // the Navy flies over the sea: its fronts are the maritime ones, and training and home flights go to an island base
+  myFronts(w, me) { return FRONTS.filter((f) => f.sides.includes(me) && frontEnemies(w, f.id).length && (this.s.branch !== 'navy' || f.sea)); }
+  homePlace() { return this.s.branch === 'navy' ? { lat: 21.45, lon: -157.95, name: 'Hawaii – Oahu (a Csendes-óceán közepén)' } : null; }
   fleetJet() { return this.s.jet || (this.s.branch === 'navy' ? 'fa18' : 'f16'); }
   // ---- the classroom: the instructor explains the calls, then a test (type or say them)
   classroom(stage) {
@@ -270,7 +273,7 @@ export class CareerMode {
       callsign: `${this.s.callsign} 1-${role === 'wing' ? 2 : 1}`, scramble: true, tod: 'day' };
     const flight = this.autoFlight(role);
     this.applyFlight(m, flight);
-    this.fly(m, { lat: 57.6, lon: 24.6, name: 'Baltikum (Észtország)' }, (r) => {
+    this.fly(m, this.s.branch === 'navy' ? { lat: 63.98, lon: -22.6, name: 'Izland – az Atlanti-óceán felett' } : { lat: 57.6, lon: 24.6, name: 'Baltikum (Észtország)' }, (r) => {
       this.s.sorties++; this.s.radio.push(r.radio); this.radioAvg();
       const fl = this.flightFates(flight, r);
       if (r.won) { this.s.qra = done + 1; if (this.s.qra >= n) { this.s.qra = 0; this.next(); if (role === 'wing') { this.s.rank = 1; this.award('Előléptetés: főhadnagy'); } } }
@@ -380,7 +383,7 @@ export class CareerMode {
         <small>${Object.entries(fleet).map(([k, v]) => `${k.toUpperCase()} ${exact ? '' : '~'}${v}`).join(' · ')}</small>
         ${id !== me ? `<small>bizalom: ${Math.round(trustOf(w, me, id))} · ${alliedWith(w, me, id) ? '<b>SZÖVETSÉGES</b>' : atWar(w, me, id) ? 'háborúban' : 'tűzszünet'}</small>` : ''}</div>`;
     };
-    const fronts = FRONTS.filter((f) => f.sides.includes(me) && frontEnemies(w, f.id).length);
+    const fronts = this.myFronts(w, me);
     const assigned = this.s.assigned && fronts.find((f) => f.id === this.s.assigned) ? this.s.assigned : (fronts[Math.floor(w.day / 3) % Math.max(1, fronts.length)] || {}).id;
     this.s.assigned = assigned;
     const canChoose = rank >= 3, canCommand = rank >= 4, canPolitics = rank >= 5;
@@ -417,7 +420,7 @@ export class CareerMode {
     const w = this.war;
     if (!w || !w.started || w.over || this.s.alert || this.s.hospital || this.s.pow || !this.s.alive) return;
     if (Math.random() >= 1 - Math.pow(0.93, n)) return;
-    const fronts = FRONTS.filter((f) => f.sides.includes(w.player) && frontEnemies(w, f.id).length);
+    const fronts = this.myFronts(w, w.player);
     if (!fronts.length) return;
     this.s.alert = { front: fronts[Math.floor(Math.random() * fronts.length)].id, drill: Math.random() < 0.3 };
   }
@@ -428,7 +431,7 @@ export class CareerMode {
     const m = this.missionOf(o);
     m.alert = true; m.drill = a.drill; m.scramble = true;
     m.title = a.drill ? 'RIADÓ' : `RIADÓ! ${POWERS[o.foe].short} támadás a bázis ellen`;
-    this.fly(m, null, (r) => this.afterAlert(m, o, r));        // at the home base: the map is already there, nothing to wait for
+    this.fly(m, this.homePlace(), (r) => this.afterAlert(m, o, r));        // at the home base: the map is already there, nothing to wait for
   }
   afterAlert(m, o, r) {
     this.s.order = null;
@@ -524,7 +527,7 @@ export class CareerMode {
   // rank 3+: where, what kind, when, with what
   planScreen(o) {
     const w = this.war, me = w.player;
-    const fronts = FRONTS.filter((f) => f.sides.includes(me) && frontEnemies(w, f.id).length);
+    const fronts = this.myFronts(w, me);
     const jets = ['f16', 'f35', 'fa18', 'f15', 'f22'].filter((k) => (w.powers.us.fleet[k] || 0) > 0);
     const opt = (name, val, cur, text) => `<label class="cr-chip"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><span>${text}</span></label>`;
     this.frame(`<h2>Tervezés</h2><p class="hint">Őrnagyként te döntesz: hova, milyen feladatra, mikor és mivel megyünk.</p>

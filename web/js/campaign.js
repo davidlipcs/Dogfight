@@ -42,15 +42,15 @@ export const NATION_NAMES = { us: 'USA', uk: 'Egyesült Királyság', fr: 'Franc
 export const FRONTS = [
   { id: 'baltic', name: 'Baltikum', lat: 57.6, lon: 24.6, sides: ['eu', 'us', 'ru'], why: 'Észtország, Lettország, Litvánia légtere' },
   { id: 'poland', name: 'Lengyel–belarusz határ', lat: 52.6, lon: 23.4, sides: ['eu', 'us', 'ru'], why: 'a Suwałki-folyosó' },
-  { id: 'blacksea', name: 'Fekete-tenger', lat: 44.6, lon: 33.6, sides: ['eu', 'us', 'ru'], why: 'a Krím és a tengeri útvonalak' },
-  { id: 'arctic', name: 'Észak-Norvégia', lat: 69.6, lon: 19.0, sides: ['eu', 'us', 'ru'], why: 'a Kola-félsziget bázisai' },
+  { id: 'blacksea', name: 'Fekete-tenger', lat: 44.6, lon: 33.6, sides: ['eu', 'us', 'ru'], why: 'a Krím és a tengeri útvonalak', sea: true },
+  { id: 'arctic', name: 'Észak-Norvégia', lat: 69.6, lon: 19.0, sides: ['eu', 'us', 'ru'], why: 'a Kola-félsziget bázisai', sea: true },
   { id: 'hungary', name: 'Magyarország', lat: 47.5, lon: 19.05, sides: ['eu', 'ru'], why: 'Európa szíve – a magyar Gripenek otthona' },
-  { id: 'alaska', name: 'Alaszka – Bering-szoros', lat: 64.8, lon: -165.0, sides: ['us', 'ru'], why: 'Amerika és Oroszország 80 km-re' },
-  { id: 'taiwan', name: 'Tajvani-szoros', lat: 24.4, lon: 119.6, sides: ['us', 'cn'], why: 'a Csendes-óceán kulcsa' },
-  { id: 'scs', name: 'Dél-kínai-tenger', lat: 15.5, lon: 114.5, sides: ['us', 'cn'], why: 'mesterséges szigetek, kifutópályákkal' },
-  { id: 'japan', name: 'Japán-tenger', lat: 40.0, lon: 134.5, sides: ['us', 'cn', 'ru'], why: 'három nagyhatalom találkozik' },
+  { id: 'alaska', name: 'Alaszka – Bering-szoros', lat: 64.8, lon: -165.0, sides: ['us', 'ru'], why: 'Amerika és Oroszország 80 km-re', sea: true },
+  { id: 'taiwan', name: 'Tajvani-szoros', lat: 24.4, lon: 119.6, sides: ['us', 'cn'], why: 'a Csendes-óceán kulcsa', sea: true },
+  { id: 'scs', name: 'Dél-kínai-tenger', lat: 15.5, lon: 114.5, sides: ['us', 'cn'], why: 'mesterséges szigetek, kifutópályákkal', sea: true },
+  { id: 'japan', name: 'Japán-tenger', lat: 40.0, lon: 134.5, sides: ['us', 'cn', 'ru'], why: 'három nagyhatalom találkozik', sea: true },
   { id: 'siberia', name: 'Amur-folyó (orosz–kínai határ)', lat: 48.4, lon: 135.1, sides: ['ru', 'cn'], why: 'a két szomszéd régi vitája' },
-  { id: 'atlantic', name: 'Izland – az Atlanti-óceán kapuja', lat: 63.98, lon: -22.6, sides: ['us', 'eu'], why: 'Keflavík és a GIUK-rés: itt csak az európai légierővel kerülsz szembe' },
+  { id: 'atlantic', name: 'Izland – az Atlanti-óceán kapuja', lat: 63.98, lon: -22.6, sides: ['us', 'eu'], why: 'Keflavík és a GIUK-rés: itt csak az európai légierővel kerülsz szembe', sea: true },
   { id: 'india', name: 'Himalája – Ladakh', lat: 34.2, lon: 77.6, sides: ['cn', 'us'], why: 'a világ teteje' },
 ];
 
