@@ -45,7 +45,20 @@ const SEAS = [   // inland seas cut out of the land
   [[47, 45], [53, 47], [54, 40], [50, 37], [49, 40]],
 ];
 const inPoly = (p, x, y) => { let o = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
-const isLandAt = (x, y) => LAND.some((p) => inPoly(p, x, y)) && !SEAS.some((p) => inPoly(p, x, y));
+let WORLD = null;       // real coastlines (Natural Earth 110m): { land: rings, borders: rings }, loaded by loadWorld()
+export async function loadWorld() {
+  if (WORLD) return WORLD;
+  try {
+    const j = await (await fetch('assets/world.json')).json();
+    for (const k of ['land', 'borders']) j[k] = j[k].map((ring) => { let wrap = false; for (let i = 1; i < ring.length; i++) if (Math.abs(ring[i][0] - ring[i - 1][0]) > 180) wrap = true; if (wrap) { let off = 0; ring = ring.map(([x, y], i, A) => { if (i && Math.abs(x - A[i - 1][0]) > 180) off += x < A[i - 1][0] ? 360 : -360; return [x + off, y]; }); } let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of ring) { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y; } return { ring, wrap, box: [a, b, c, d] }; });
+    WORLD = j; GRID = null;
+  } catch (e) { /* offline build without the file: the coarse outlines below stay */ }
+  return WORLD;
+}
+const isLandAt = (x, y) => {
+  if (WORLD) { let o = false; for (const { ring, box, wrap } of WORLD.land) { if (y < box[2] || y > box[3]) continue; let hit = false; for (const xs of wrap ? [x, x + 360, x - 360] : [x]) if (xs >= box[0] && xs <= box[1] && inPoly(ring, xs, y)) hit = true; if (hit) o = !o; } return o; }
+  return LAND.some((p) => inPoly(p, x, y)) && !SEAS.some((p) => inPoly(p, x, y));
+};
 let GRID = null;
 function grid() {
   if (GRID) return GRID;
@@ -155,7 +168,7 @@ export class HexMap {
     el.className = 'hexwar';
     el.innerHTML = `<canvas></canvas>
       <div class="hw-top"><b>🗺 Hadi tábla</b><span>${w.day}. nap</span><button type="button" class="hw-x">✕ Vissza</button></div>
-      <div class="hw-side"><div class="hw-info"><h3>Világtérkép</h3><p>Kattints egy hexára vagy egy figurára. Egér: forgatás (bal gomb), mozgatás (jobb gomb), görgő: zoom.</p></div></div>`;
+      <div class="hw-side"><div class="hw-info"><h3>Világtérkép</h3><p>Kattints egy helyre vagy egy figurára. Egér: forgatás (bal gomb), mozgatás (jobb gomb), görgő: zoom.</p></div></div>`;
     root.appendChild(el);
     this.canvas = el.querySelector('canvas');
     el.querySelector('.hw-x').onclick = () => this.close();
@@ -176,12 +189,12 @@ export class HexMap {
     const s = this.scene = new THREE.Scene();
     s.fog = new THREE.Fog(0x0a1622, 330, 900);
     this.cam = new THREE.PerspectiveCamera(42, 1, 1, 1500);
-    this.view = { x: 5, z: -22, dist: 235, yaw: 0, pitch: 1.05 };
+    this.view = { x: 5, z: -14, dist: 215, yaw: 0, pitch: 1.05 };
     s.add(new THREE.HemisphereLight(0xcfe3ff, 0x2a3a2a, 0.9));
     const sun = new THREE.DirectionalLight(0xfff1d8, 1.1); sun.position.set(-80, 140, 60); s.add(sun);
     // table
-    const t = new THREE.Mesh(new THREE.BoxGeometry(420, 4, 190), new THREE.MeshStandardMaterial({ color: 0x1b1410, roughness: 0.8 }));
-    t.position.set(0, -2.6, -2); s.add(t);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(372, 4, 156), new THREE.MeshStandardMaterial({ color: 0x1b1410, roughness: 0.8 }));
+    t.position.set(0, -3, -12); s.add(t);
     this.tokens = new THREE.Group(); s.add(this.tokens);
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(R * 0.62, 0.22, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
     this.ring.rotation.x = Math.PI / 2; this.ring.visible = false; s.add(this.ring);
@@ -203,23 +216,52 @@ export class HexMap {
     }
     return own;
   }
-  rebuild() {
-    const g = this.grid || null;
-    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
-    const geo = new THREE.CylinderGeometry(R * 0.97, R * 0.97, 1, 6);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05 });
-    const n = COLS * ROWS, mesh = this.mesh = new THREE.InstancedMesh(geo, mat, n);
-    const own = this.own = this.owners(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-      const i = r * COLS + c, land = isLand(c, r), h = land ? 1.8 : 0.5;
-      p.set(hexLon(c, r), h / 2, -hexLat(r)); sc.set(1, h, 1);
-      m.compose(p, q, sc); mesh.setMatrixAt(i, m);
-      const col = hexColour(own[i], land);
-      col.offsetHSL(0, 0, ((c * 7 + r * 13) % 5) * 0.004);
-      mesh.setColorAt(i, col);
+  rebuild() {   // the map is one picture: real coastlines and borders, the held ground tinted by the owner
+    const own = this.own = this.owners();
+    const PPD = 8, Wp = 360 * PPD, Hp = 144 * PPD;     // lon -180..180, lat 84..-60
+    const X = (lon) => (lon + 180) * PPD, Y = (lat) => (84 - lat) * PPD;
+    const mk = () => { const c = document.createElement('canvas'); c.width = Wp; c.height = Hp; return c; };
+    const trace = (g, rings) => { g.beginPath(); for (const { ring, wrap } of rings) for (const off of wrap ? [-360, 0, 360] : [0]) { ring.forEach(([x, y], i) => (i ? g.lineTo(X(x + off), Y(y)) : g.moveTo(X(x + off), Y(y)))); g.closePath(); } };
+    const cv = mk(), g = cv.getContext('2d');
+    const sea = g.createLinearGradient(0, 0, 0, Hp); sea.addColorStop(0, '#16385a'); sea.addColorStop(0.5, '#10304f'); sea.addColorStop(1, '#0d2a48');
+    g.fillStyle = sea; g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = 'rgba(160,200,235,0.07)'; g.lineWidth = 1;     // graticule
+    for (let lo = -180; lo <= 180; lo += 15) { g.beginPath(); g.moveTo(X(lo), 0); g.lineTo(X(lo), Hp); g.stroke(); }
+    for (let la = -60; la <= 80; la += 15) { g.beginPath(); g.moveTo(0, Y(la)); g.lineTo(Wp, Y(la)); g.stroke(); }
+    const land = WORLD ? WORLD.land : LAND.map((ring) => ({ ring }));
+    // coast shadow + shallow water halo
+    trace(g, land); g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(70,130,175,0.22)'; g.lineWidth = 10; g.stroke();
+    g.strokeStyle = 'rgba(70,130,175,0.14)'; g.lineWidth = 22; g.stroke();
+    // land: earthy, latitude-dependent (desert band, green, tundra), with soft noise
+    const lc = mk(), lg = lc.getContext('2d');
+    const grad = lg.createLinearGradient(0, 0, 0, Hp);
+    for (const [la, col] of [[84, '#c9d2d6'], [66, '#8a9a7a'], [52, '#5f7f4c'], [38, '#78864f'], [26, '#b39b6a'], [12, '#6f8a45'], [0, '#3f7040'], [-14, '#6f8a45'], [-26, '#a99a67'], [-40, '#5f7f4c'], [-60, '#cfd6d8']]) grad.addColorStop((84 - la) / 144, col);
+    lg.fillStyle = grad; lg.fillRect(0, 0, Wp, Hp);
+    let sd = 7; const rn = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    for (let i = 0; i < 2600; i++) { const x = rn() * Wp, y = rn() * Hp, r = 12 + rn() * 46; const rg = lg.createRadialGradient(x, y, 0, x, y, r); const l = rn() < 0.5; rg.addColorStop(0, l ? 'rgba(255,255,230,0.09)' : 'rgba(20,30,10,0.10)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); lg.fillStyle = rg; lg.fillRect(x - r, y - r, r * 2, r * 2); }
+    // who holds what: soft colour pools around the troops, land and sea
+    const us = this.w.board.units;
+    for (const u of us) {
+      const lon = hexLon(u.c, u.r), lat = hexLat(u.r), col = POWERS[u.side].colour, rad = (u.kind === 'army' ? 5.6 : u.kind === 'fleet' ? 4.2 : 3.2) * PPD;
+      for (const [ctx, a] of [[lg, 0.5], [g, 0.0]]) {
+        if (!a) continue;
+        const rg = ctx.createRadialGradient(X(lon), Y(lat), 0, X(lon), Y(lat), rad); rg.addColorStop(0, col + '99'); rg.addColorStop(0.6, col + '55'); rg.addColorStop(1, col + '00');
+        ctx.fillStyle = rg; ctx.fillRect(X(lon) - rad, Y(lat) - rad, rad * 2, rad * 2);
+      }
     }
-    mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
-    this.scene.add(mesh);
+    const sc = mk(), sg = sc.getContext('2d');      // sea tint of fleets
+    for (const u of us) if (u.kind === 'fleet') { const lon = hexLon(u.c, u.r), lat = hexLat(u.r), rad = 5 * PPD, col = POWERS[u.side].colour; const rg = sg.createRadialGradient(X(lon), Y(lat), 0, X(lon), Y(lat), rad); rg.addColorStop(0, col + '66'); rg.addColorStop(1, col + '00'); sg.fillStyle = rg; sg.fillRect(X(lon) - rad, Y(lat) - rad, rad * 2, rad * 2); }
+    g.drawImage(sc, 0, 0);
+    g.save(); trace(g, land); g.clip('evenodd'); g.drawImage(lc, 0, 0); g.restore();
+    // borders and coast line
+    if (WORLD) { g.strokeStyle = 'rgba(20,25,15,0.55)'; g.lineWidth = 1.2; trace(g, WORLD.borders); g.stroke(); }
+    trace(g, land); g.strokeStyle = 'rgba(15,25,20,0.8)'; g.lineWidth = 1.8; g.stroke();
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.map.dispose(); this.mesh.material.dispose(); }
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(360, 144), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, metalness: 0 }));
+    this.mesh.rotation.x = -Math.PI / 2; this.mesh.position.set(0, 0.5, -12);
+    this.scene.add(this.mesh);
     this.buildTokens();
   }
   buildTokens() {
@@ -227,7 +269,7 @@ export class HexMap {
     const me = this.w.player;
     for (const u of this.w.board.units) {
       const f = figure(u.kind, new THREE.Color(POWERS[u.side].colour));
-      const land = isLand(u.c, u.r), y = land ? 1.8 : 0.5;
+      const y = 0.5;
       f.position.set(hexLon(u.c, u.r), y, -hexLat(u.r));
       f.userData.unit = u;
       f.rotation.y = (u.side === me || alliedWith(this.w, me, u.side)) ? 0 : Math.PI;
@@ -261,7 +303,7 @@ export class HexMap {
   pan(dx, dy) {
     const v = this.view, k = v.dist * 0.0016, cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
     v.x -= (dx * cy + dy * sy * Math.sin(v.pitch)) * k * 1.0; v.z -= (-dx * sy + dy * cy * Math.sin(v.pitch)) * k * 1.0;
-    v.x = clamp(v.x, -190, 190); v.z = clamp(v.z, -100, 70);
+    v.x = clamp(v.x, -180, 180); v.z = clamp(v.z, -84, 60);
   }
   pick(e) {
     const rc = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
@@ -275,7 +317,7 @@ export class HexMap {
     this.sel = h;
     if (!h) { this.ring.visible = false; return; }
     const land = isLand(h.c, h.r);
-    this.ring.visible = true; this.ring.position.set(hexLon(h.c, h.r), (land ? 1.8 : 0.5) + 0.3, -hexLat(h.r));
+    this.ring.visible = true; this.ring.position.set(hexLon(h.c, h.r), 0.9, -hexLat(h.r));
     this.showInfo(h);
   }
   frontNear(h) {

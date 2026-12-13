@@ -9,7 +9,7 @@ import { CALLS, recognise } from './radio.js';
 import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
-import { HexMap, stepBoard, nudgeBoard } from './hexwar.js';
+import { HexMap, loadWorld, stepBoard, nudgeBoard } from './hexwar.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, seenFleet, totalFleet, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, budgetOf, COST } from './campaign.js';
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
@@ -416,7 +416,8 @@ export class CareerMode {
     if ($('cr-roster')) $('cr-roster').onclick = () => this.rosterScreen(assigned);
     if ($('cr-politics')) $('cr-politics').onclick = () => this.politics();
   }
-  hexBoard() {
+  async hexBoard() {
+    await loadWorld();
     this.hexmap = new HexMap(document.body, this.war, { onClose: () => {}, onMission: (f) => { this.s.assigned = f.id; this.s.order = null; this.save(); this.warRoom(); this.briefing(f.id); } });
   }
   passDays(n) { for (let i = 0; i < n; i++) { simulateDay(this.war); stepBoard(this.war); if (this.war.day % 4 === 0) aiDiplomacy(this.war); if (this.roster) restDay(this.roster); } this.rollAlert(n); this.save(); }
