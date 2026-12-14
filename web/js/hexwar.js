@@ -127,6 +127,7 @@ export function stepBoard(w) {
   }
   // support units of a dead army go home; every 3rd day the survivors get stronger and the dead come back later
   b.units = b.units.filter((u) => !dead.has(u.id));
+  raidStep(w, b);
   if (w.day % 3 === 0) for (const u of b.units) if (u.n < 4 && !(w.powers[u.side] || {}).out) u.n += 1;
   if (w.day % 5 === 0) for (const f of FRONTS) for (const s of f.sides) {
     const kind = f.sea ? 'fleet' : 'army';
@@ -137,6 +138,56 @@ export function stepBoard(w) {
     }
   }
 }
+// bomber raids: a power's airbase sends bombers at an enemy airbase / army / fleet of the same front. They fly for two
+// days; on arrival the target loses strength unless the raid was stopped. A raid at the player's side is held until the
+// player's scramble decides it (`pending`, set by the career: careermode.js).
+function raidStep(w, b) {
+  b.raids = b.raids || [];
+  const powers = Object.keys(POWERS).filter((s) => !(w.powers[s] || {}).out);
+  for (const s of powers) {
+    if (b.raids.length >= 6 || rnd(w) > 0.28) continue;
+    const bases = b.units.filter((u) => u.side === s && u.kind === 'airbase');
+    if (!bases.length) continue;
+    const from = bases[Math.floor(rnd(w) * bases.length)];
+    const targets = b.units.filter((u) => u.front === from.front && atWar(w, s, u.side) && (u.kind === 'airbase' || u.kind === 'army' || u.kind === 'fleet'));
+    if (!targets.length) continue;
+    const t = targets[Math.floor(rnd(w) * targets.length)];
+    b.raids.push({ id: b.nextId++, side: s, kind: 'bomber', from: { c: from.c, r: from.r }, to: { c: t.c, r: t.r }, target: t.id, tside: t.side, front: from.front, eta: 2, n: 3, lon: hexLon(from.c, from.r), lat: hexLat(from.r) });
+  }
+  for (const r of b.raids) {
+    if (r.pending) { if (w.day - (r.pendingDay ?? w.day) > 2) raidHits(w, b, r); continue; }      // an alarm never answered
+    r.eta--;
+    const k = Math.max(0, Math.min(1, 1 - r.eta / 2));
+    r.lon = hexLon(r.from.c, r.from.r) + (hexLon(r.to.c, r.to.r) - hexLon(r.from.c, r.from.r)) * (0.35 + 0.65 * k);
+    r.lat = hexLat(r.from.r) + (hexLat(r.to.r) - hexLat(r.from.r)) * (0.35 + 0.65 * k);
+    if (r.eta <= 0) raidHits(w, b, r);
+  }
+  b.raids = b.raids.filter((r) => !r.done);
+}
+function raidHits(w, b, r) {
+  r.done = true;
+  const t = b.units.find((u) => u.id === r.target);
+  if (!t) return;
+  t.n -= 2;
+  const f = FRONTS.find((x) => x.id === r.front);
+  if (t.side === w.player || alliedWith(w, w.player, t.side)) w.log.unshift({ day: w.day, text: `${POWERS[r.side].short} bombázók találták el: ${kindName(t.kind).toLowerCase()} (${f ? f.name : ''})` });
+  b.units = b.units.filter((u) => u.n > 0);
+}
+// the player's interception decides a raid: stopped = it turns back, otherwise it hits now
+export function resolveRaid(w, id, stopped) {
+  const b = w.board; if (!b || !b.raids) return;
+  const r = b.raids.find((x) => x.id === id); if (!r) return;
+  if (stopped) { r.done = true; w.log.unshift({ day: w.day, text: `Elfogtuk a ${POWERS[r.side].short} bombázókat, a támadás elmaradt` }); }
+  else raidHits(w, b, r);
+  b.raids = b.raids.filter((x) => !x.done);
+}
+// a fresh raid at the player's own units (the career sounds the klaxon for it)
+export function raidOnPlayer(w) {
+  const b = w.board; if (!b || !b.raids) return null;
+  return b.raids.find((r) => !r.pending && !r.done && r.tside === w.player && atWar(w, w.player, r.side)) || null;
+}
+export const samNear = (w, h) => (w.board ? w.board.units.filter((u) => u.kind === 'sam' && atWar(w, w.player, u.side) && dist(u, h) < 2.6).length : 0);
+
 function stepToward(u, foe, b) {
   let best = null, bd = dist(u, foe);
   const occ = new Set(b.units.map((x) => x.r * COLS + x.c));
@@ -287,6 +338,15 @@ export class HexMap {
       }
       this.tokens.add(f);
     }
+    for (const r of this.w.board.raids || []) {
+      const f = figure('bomber', new THREE.Color(POWERS[r.side].colour));
+      f.position.set(r.lon, 4.5, -r.lat); f.userData.raid = r;
+      f.rotation.y = Math.atan2(hexLon(r.to.c, r.to.r) - r.lon, hexLat(r.to.r) - r.lat) - Math.PI / 2;
+      this.tokens.add(f);
+      const pts = [new THREE.Vector3(r.lon, 4.4, -r.lat), new THREE.Vector3(hexLon(r.to.c, r.to.r), 1.2, -hexLat(r.to.r))];
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: POWERS[r.side].colour, dashSize: 1.2, gapSize: 0.8 }));
+      ln.computeLineDistances(); this.tokens.add(ln);
+    }
     this.select(this.sel, true);
   }
   bind() {
@@ -338,16 +398,18 @@ export class HexMap {
     const f = this.frontNear(h), me = w.player;
     const rel = (s) => s === me ? 'saját' : alliedWith(w, me, s) ? 'szövetséges' : atWar(w, me, s) ? 'ellenség' : 'tűzszünet';
     const units = here.map((u) => `<div class="hw-unit" style="--c:${POWERS[u.side].colour}"><b>${kindName(u.kind)}</b><span>${POWERS[u.side].name} · ${rel(u.side)} · erő ${u.n}/5</span></div>`).join('');
-    const canFly = f && !(w.over);
+    const canFly = !!f && !w.over;
     const foes = here.filter((u) => atWar(w, me, u.side)), mine = here.filter((u) => u.side === me || alliedWith(w, me, u.side));
     const opts = [];
     const KIND_STRIKE = { army: 'army', airbase: 'airbase', fleet: 'naval', sam: 'sead' };
     const seen = new Set();
+    const raids = (w.board.raids || []).filter((r) => { const rh = hexAt(r.lon, r.lat); return rh && dist(rh, h) < 1.3; });
+    for (const r of raids) if (atWar(w, me, r.side)) opts.push({ intercept: r.id, side: r.side, label: `🛩 ${POWERS[r.side].short} bombázók elfogása` });
     for (const u of foes) { const k = KIND_STRIKE[u.kind]; if (k && !seen.has(k)) { seen.add(k); opts.push({ strike: k, label: STRIKE_LABEL[k] }); } }
     if (!foes.length && mine.some((u) => u.kind === 'army' || u.kind === 'fleet')) opts.push({ strike: 'army', label: 'Légi támogatás a saját csapatnak' });
     this.info.innerHTML = `<h3>${f ? f.name : (land ? 'Szárazföld' : 'Nyílt víz')}</h3>
       <p class="hw-sub">${land ? 'szárazföld' : 'tenger'}${own ? ' · ' + POWERS[own].name + ' területe' : ' · gazdátlan'}</p>
-      ${f ? `<p>${f.why}</p>` : ''}${units || '<p class="hw-sub">Itt nincs csapat.</p>'}
+      ${f ? `<p>${f.why}</p>` : ''}${raids.map((r) => `<div class="hw-unit" style="--c:${POWERS[r.side].colour}"><b>Bombázó-raj</b><span>${POWERS[r.side].name} · ${rel(r.side)} · célba ér: ${r.pending ? 'riadó!' : r.eta + ' nap'}</span></div>`).join('')}${units || (raids.length ? '' : '<p class="hw-sub">Itt nincs csapat.</p>')}
       ${canFly ? opts.map((o, i) => `<button type="button" class="primary hw-go" data-o="${i}">${o.label}</button>`).join('') : ''}
       <button type="button" class="${opts.length ? '' : 'primary '}hw-go" data-o="air" ${canFly ? '' : 'disabled'}>${canFly ? (opts.length ? 'Légi csata a fronton' : 'Küldetés indítása') : 'Itt nincs front'}</button>`;
     for (const go of this.info.querySelectorAll('.hw-go')) if (canFly) go.onclick = () => { const cb = this.opts.onMission, o = go.dataset.o === 'air' ? null : opts[Number(go.dataset.o)]; this.close(); if (cb) cb(f, h, o); };

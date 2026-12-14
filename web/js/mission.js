@@ -110,7 +110,7 @@ export class Mission {
       g.world.addAircraft(ac);
       return ac;
     };
-    this.blue = [];
+    this.blue = []; this.mk = mk; this.blueSpec = blueSpec;
     // the flight on the runway next to you (a sortie from the base): lead / wingman and the allies stand in rows
     // behind the start line and take off one after the other; they are handed over to their fighting pilots in the air
     const field = g.terrain.airfield, onRunway = !!m.groundStart && m.groundFlight !== false;
@@ -178,6 +178,9 @@ export class Mission {
         ac.fm.pos = add(add(P, mul(side, 22000)), mul(this.dir, 3000)); ac.fm.pos.z = this.scn === 'liner' ? 3600 : 7000;
         new TransitPilot(ac, route, this.scn === 'liner' ? 0.55 : 0.78);
         ac.passive = true;
+      } else if (spec.bomber) {             // bombers head for the base in a straight line; only their escorts fight
+        const lim2 = g.terrain.half - 6000, route = [V(f.x, f.y, pos.z), add(V(f.x, f.y, 0), mul(this.dir, -40000))].map((q) => V(clamp(q.x, -lim2, lim2), clamp(q.y, -lim2, lim2), pos.z));
+        new TransitPilot(ac, route, 0.7); ac.passive = true;
       } else new AIPilot(ac, m.skill || 'normal', this.area);
       this.red.push(ac);
       return ac;
@@ -203,6 +206,7 @@ export class Mission {
   heard(call) {
     if (this.pending && (call.id === this.pending.id || (this.pending.id === 'ack' && call.id === 'ack'))) { this.calls.made++; this.pending = null; }
     if (call.id === 'tally' && this.m.kind === 'intercept') this.tally = true;
+    if (call.id === 'backup' && !this.over) { this.backup(); return; }
     if (this.m.kind !== 'intercept' || this.over) return;
     const t = this.red[0], cs = this.g.radio.callsign;
     if (call.id === 'interrogate' && this.phase === 'contact' && !this.answered) { this.answered = true; this.interrogated(t); }
@@ -362,6 +366,24 @@ export class Mission {
     if (this.t % 1 < dt) this.render();
   }
   bearingTo(a) { return String(Math.round(((Math.atan2(a.pos.x - this.p.pos.x, a.pos.y - this.p.pos.y) / DEG) + 360) % 360)).padStart(3, '0'); }
+  // REQUEST BACKUP: when the enemy outnumbers your side, AWACS sends a pair (more for a big gap), once per sortie
+  backup() {
+    const g = this.g, p = this.p, cs = g.radio.callsign, say = (t) => g.radio.say('awacs', t, 1200);
+    const reds = this.red.filter((a) => a.alive).length + this.reserveRed.length, blues = this.blue.filter((a) => a.alive).length + (p.alive ? 1 : 0);
+    if (this.m.kind === 'intercept' || this.m.kind === 'bfm') { say(`${cs}, Magic, negative, no assets for this task.`); return; }
+    if (this.backupSent) { say(`${cs}, Magic, negative, all assets committed. You are on your own.`); return; }
+    if (reds <= blues) { say(`${cs}, Magic, negative, you are not outnumbered. ${reds} hostiles, ${blues} friendlies.`); return; }
+    this.backupSent = true;
+    const n = Math.min(4, reds - blues + 1), spec = this.blueSpec(this.m.playerType), back = norm(V(-p.forward.x, -p.forward.y, 0), V(0, -1, 0));
+    for (let i = 0; i < n; i++) {
+      const pos = add(p.pos, add(mul(back, 9000 + i * 400), V(back.y * (i - (n - 1) / 2) * 900, -back.x * (i - (n - 1) / 2) * 900, 0)));
+      pos.z = Math.max(p.pos.z, g.terrain.height(pos.x, pos.y) + 1500);
+      const ac = this.mk(spec, 'blue', pos, Math.atan2(-back.x, -back.y), `Erősítés ${i + 1} (${spec.short})`);
+      new AIPilot(ac, this.m.allySkill || 'normal', this.area); this.blue.push(ac);
+    }
+    say(`${cs}, Magic, copy. ${n === 2 ? 'Two' : n === 3 ? 'Three' : 'Four'} ${spec.short} scrambled to your position, one minute out.`);
+    g.hud.message(`ERŐSÍTÉS ÚTON: ${n} ${spec.short} jön a segítségedre`, 'good', 5, 'backup');
+  }
   finish(won, why = null) {
     if (this.over) return;
     this.over = true;

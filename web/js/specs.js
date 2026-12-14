@@ -519,6 +519,8 @@ export const BANDITS = {
   j20: { ...J20, gMax: 7, rollRate: 180, alphaLimit: 22 },
   f35: { ...F35A, name: 'F-35A (ellenfél)', gMax: 7.2, rollRate: 190, alphaLimit: 24 },
   liner: LINER,
+  // a strategic bomber of the war map's raids (drawn with the airliner model for now): slow, big, unarmed
+  bomber: { ...LINER, id: 'bomber', name: 'Tu-95MS (bombázó)', short: 'Bombázó', callsign: 'Bear', hp: 320, bomber: true },
 };
 export const F16C_BANDIT = BANDITS.f16;
 

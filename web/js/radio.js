@@ -46,6 +46,7 @@ export const CALLS = [
   { id: 'weapons_free_req', say: 'REQUEST WEAPONS FREE', alt: ['WEAPONS FREE', 'HOSTILE ACT', 'REQUEST ENGAGE', 'REQUEST CLEARANCE TO ENGAGE'], to: 'awacs', lesson: 'radio7', hu: 'tűzengedélyt kérsz (ha az idegen gép lőtt rád)' },
   // ---- AWACS (the airborne radar: who is where)
   { id: 'picture', say: 'PICTURE', alt: ['REQUEST PICTURE', 'BOGEY DOPE', 'DECLARE', 'BRAA'], to: 'awacs', lesson: 'radio5', hu: 'hol vannak az ellenséges gépek? (irány, táv, magasság)' },
+  { id: 'backup', say: 'REQUEST BACKUP', alt: ['BACKUP', 'NEED BACKUP', 'REQUEST SUPPORT', 'REINFORCEMENTS', 'NEED HELP'], to: 'awacs', lesson: 'radio5', hu: 'erősítést kérsz, ha az ellenség túlerőben van' },
   { id: 'checking_in', say: 'CHECKING IN', alt: ['ON STATION', 'CHECK IN'], to: 'awacs', lesson: 'radio5', hu: 'bejelentkezel az AWACS-hoz' },
 ];
 

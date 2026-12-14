@@ -24,6 +24,7 @@ export class StrikeMission {
     const gf = this.gf = g.world.ground = new GroundForces(g.terrain, Math.floor(Math.random() * 1e9), { skill });
     this.type = m.strike || 'army';
     this.site = this.build(gf, this.type, P);
+    if (m.sam) this.extraSam(gf, this.site, Math.min(3, m.sam));
     g.nav.zone = { x: this.site.x, y: this.site.y, r: 3000, engage: 9000, label: 'CÉLTERÜLET' };
     g.state.missionLine = (m.title || 'CSAPÁSMÉRÉS').toUpperCase();
     this.goal = this.site.units.filter(GOAL[this.type]);
@@ -58,6 +59,14 @@ export class StrikeMission {
     }
     for (const u of site.units) gf.place(u, gf.time);
     return site;
+  }
+  // the war map's SAM batteries around the target join its defence
+  extraSam(gf, site, n) {
+    for (let i = 0; i < n; i++) {
+      const a = gf.rnd() * 6.28, d = 900 + gf.rnd() * 700, sea = this.type === 'naval';
+      const [x, y] = sea ? gf.findSea(site.x + Math.cos(a) * d, site.y + Math.sin(a) * d, 500) : gf.findLand(site.x + Math.cos(a) * d, site.y + Math.sin(a) * d, 600);
+      const u = gf.addUnit(sea ? 'destroyer' : 'sam', site, x, y, a); gf.place(u, gf.time);
+    }
   }
   get p() { return this.g.player; }
   update(dt) {
