@@ -95,7 +95,10 @@ export class Aircraft {
       const ev = this.fm.contactEvent;
       if (ev === 'crash') { this.crash(world, this.fm.crashReason); return; }
       if (ev === 'tailstrike') { world.emit('message', { to: this, text: 'FAROKÜTÉS!', level: 'bad' }); this.takeDamage(30, null, 'tailstrike', world); }
-      else if (ev === 'touchdown' && this.fm.sinkRate > 3) world.emit('message', { to: this, text: 'KEMÉNY LANDOLÁS', level: 'warn' });
+      else if (ev === 'touchdown' && this.fm.landNote) {
+        world.emit('message', { to: this, text: this.fm.landNote, level: this.fm.landDamage ? 'bad' : 'warn' });
+        if (this.fm.landDamage) this.takeDamage(this.fm.landDamage, null, 'landing', world);
+      }
       this.damageStep(dt, world);
       if (!this.alive) return;
       this.stressStep(dt, world);

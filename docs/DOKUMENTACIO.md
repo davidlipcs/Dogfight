@@ -1033,6 +1033,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 64 | Navy: hordozóról indulás | a Navy bevetései katapulttal indulnak az anyahajóról, a leszállás fékezőkötéllel a fedélzeten; nincs séta / ellenőrzés / torony (a gyakorló riadó marad a bázison) | – |
 | 65 | Hadi tábla 1/3 | a háborús karrier hadműveleti központjában „🗺 Hadi tábla”: 3D asztali világtérkép valódi partvonalakkal és országhatárokkal (Natural Earth 110m, `assets/world.json`; a hex-rács csak a csapatok láthatatlan alapja), a hatalmak csapatai figurákként (harckocsi, hajó, légibázis, légvédelem); jobb oldali panel hexára kattintva, „Küldetés indítása” a frontra; a csapatok maguk harcolnak naponta (`stepBoard`), a te bevetésed eredménye beleszól (`nudgeBoard`). A következő szakaszok: földi csapás / tengeri / bázis-támadás küldetések, légvédelem és bombázó-rajok | – |
 | 66 | Hadi tábla 2/3 | a térképen az ellenséges csapatra / légibázisra / hajókötelékre / légvédelemre kattintva külön csapás-küldetés indul (bomba-felszereléssel); sikeres csapás gyengíti a célt a táblán (`strikeBoard`); új földi egységek: szállítóhajó, romboló (légvédelmes), földön álló bombázó | – |
+| 67 | Enyhébb kemény leszállás | süllyedés földetéréskor (m/s): szárazföldi gép 3 fölött figyelmeztetés, 4,5 fölött sérül a futómű (sebzés), 7,5 fölött csuklik össze (becsapódás); hordozós gép (F/A-18, T-45) 5 / 7,5 / 10,5. Orral érkezés −10°-ig és dőlés 20°-ig sérüléssel túlélhető (régen 4,2 m/s, −3°, 12° azonnali robbanás) | – |
 
 ---
 

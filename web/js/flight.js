@@ -22,7 +22,10 @@ const G_ONSET = 10;
 const SPOOL_UP_CORE = 0.30, SPOOL_DOWN_CORE = 0.40, SPOOL_UP_AB = 0.07, SPOOL_DOWN_AB = 0.25;
 export const GEAR_HEIGHT = 2.05;                      // F-16 (each spec has its own gearHeight)
 const GEAR_TIME = 4, GEAR_CD = 0.022, FLAP_CL = 0.22, FLAP_CD = 0.012;
-const MU_PAVED = 0.02, MU_GRASS = 0.07, MU_BRAKE = 0.45, MAX_SINK = 4.2, MAX_BANK = 12;
+const MU_PAVED = 0.02, MU_GRASS = 0.07, MU_BRAKE = 0.45, MAX_BANK = 20;
+// sink rate at touchdown (m/s): [hard (warning), gear damaged, gear fails = crash]. Land jets' gear is built for
+// ~3 m/s (10 ft/s) and holds about twice that; carrier jets slam onto the deck at 5-7 m/s by design.
+const SINK_LAND = [3, 4.5, 7.5], SINK_NAVY = [5, 7.5, 10.5];
 const NWS_RATE = 0.45;
 
 export class Controls {
@@ -217,10 +220,11 @@ export class FlightModel {
     const bank = Math.atan2(-r.z, this.up.z) / DEG;
     this.sinkRate = Math.max(0, -this.vel.z);
     let reason = '';
+    const L = s.carrier || s.id === 'fa18' ? SINK_NAVY : SINK_LAND, sink = this.sinkRate;
     if (this.gearPos < 0.98) reason = this.gearPos < 0.1 ? 'futómű nélkül értél földet' : 'a futómű nem volt kint';
-    else if (this.sinkRate > MAX_SINK) reason = `túl kemény földetérés (${this.sinkRate.toFixed(1)} m/s)`;
+    else if (sink > L[2]) reason = `a futómű összecsuklott: túl kemény földetérés (${sink.toFixed(1)} m/s)`;
     else if (Math.abs(bank) > MAX_BANK) reason = 'szárnyvéggel értél földet';
-    else if (pitch < -3) reason = 'orral értél földet';
+    else if (pitch < -10) reason = 'orral értél földet';
     else if (pitch > (s.tailStrike ?? 13) + 7) reason = 'farokkal értél földet';
     else if (terrain.slope(this.pos.x, this.pos.y) > 6 * DEG) reason = 'egyenetlen terep';
     else if (terrain.isWater && terrain.isWater(this.pos.x, this.pos.y)) reason = 'a tengerbe csapódtál';
@@ -229,6 +233,11 @@ export class FlightModel {
     }
     this.onGround = true;
     this.contactEvent = pitch > (s.tailStrike ?? 13) + 2 ? 'tailstrike' : 'touchdown';
+    // survivable but rough: the gear, the nose wheel or a wingtip takes the hit (damage instead of a fireball)
+    this.landDamage = 0; this.landNote = sink > L[0] ? 'KEMÉNY LANDOLÁS' : '';
+    if (sink > L[1]) { this.landDamage += 10 + 25 * (sink - L[1]) / (L[2] - L[1]); this.landNote = 'KEMÉNY LANDOLÁS – a futómű megsérült'; }
+    if (pitch < -3) { this.landDamage += 8 + 3 * (-3 - pitch); this.landNote = 'ORRFUTÓVAL ÉRTÉL LE – az orrfutó megsérült'; }
+    if (Math.abs(bank) > 12) { this.landDamage += 8 + 3 * (Math.abs(bank) - 12); this.landNote = 'DŐLÉSBEN ÉRTÉL LE – a szárnyvég súrolta a földet'; }
     this.groundPitch = Math.max(0, pitch) * DEG;
     this.omega = V(); this.nzCmd = 1;
     this.pos.z = groundZ + this.gearHeight; this.vel.z = 0; this.groundZ = groundZ;
