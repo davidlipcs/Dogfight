@@ -70,6 +70,7 @@ export class Race {
     const s0 = dot(sub(prev, r.c), r.n), s1 = dot(sub(ac.pos, r.c), r.n);
     if (s0 < 0 && s1 >= 0) {
       const hit = add(prev, mul(sub(ac.pos, prev), s0 / (s0 - s1))), off = len(sub(hit, r.c));
+      this.lastOff = off;                                         // how far from the middle (school.js scores it)
       if (off <= this.R) {
         this.next++; this.running = true;
         if (this.next >= this.rings.length) {

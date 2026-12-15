@@ -78,6 +78,66 @@ rakétát és ágyút használnak, notcholnak, flare-t és chaffot szórnak.
 - **Rangok**: századostól te választod a kísérőidet (arckép és képességek alapján), őrnagytól a helyet, az időpontot és a gépet is. Alatta a vezért, kísérőt és feladatot kapod.
 - **Javítások**: a T-6 kabinja (a szemmagasság hibás volt), nincs utánégető a T-6 és a T-45 gépen, rendes betonburkolat az aprón.
 
+## Plus 6 – izgalmasabb karrier, vizsgák és harc
+
+A karrier közepe eddig sok üresjáratot hozott: mindig ugyanaz a felszerelés-séta-ellenőrzés, hosszú odarepülés,
+vizsgák pontozás nélkül. Most minden szakaszban történik valami, és minden számít.
+
+**Az üres szakaszok rövidek**
+- **Időgyorsítás (4)** és **robotpilóta (5)**: odafelé a harcig, hazafelé a végső egyenes elejéig a gép magától repül ×4
+  gyorsítással; a hátsó ülésben az oktató körén is gyorsítható. Kontaktusra, rakétára, vészhelyzetre magától leáll.
+  Telefonon: ⏩ IDŐ és ROBOTPILÓTA gomb.
+- **Elsőre teljes, utána ugorható rituálé**: az első bevetésen végigcsinálod (felszerelés, séta, kabinellenőrzés,
+  engedélyek, kiszállás, kézzel írt napló), utána az eligazításon **⚡ Egyből a kifutóra** (járó hajtóművel, engedéllyel
+  állsz a pályán, a leszállás után rögtön a jelentés jön), a naplóban **⚡ Gyors napló**: kész mondatok abból, ami
+  történt (lelövések, a rivális, a fordulatok, a vészhelyzet, tanulság) – szerkeszthető.
+
+**Vizsgák, amik vizsgák** (`web/js/exam.js`)
+- **Élő pontozás**: minden manőver azonnal pontot kap a HUD-on – elemelkedési sebesség és a pálya tengelye, futómű be
+  időben, minden gyűrű (minél közelebb a közepéhez, annál több, TELITALÁLAT), a G-forduló, a hangsebesség, a földetérés
+  (süllyedés: VAJPUHA LANDOLÁS, helye a küszöb után, tengely, sebesség), a fékezőkötél száma, minden rádióhívás.
+  Farokütés, engedély nélküli felszállás, pattanás, lezuhanás: pontlevonás.
+- **Vizsgalap jeggyel**: 5 jeles … 1 elégtelen, minden sor a pontjával, rekord (legjobb %), javítóvizsga jobb jegyért;
+  elégtelennel újra kell repülni. A centrifugán kívül minden kiképző lépésnek van jegye (rádióvizsgák, hátsó ülés,
+  T-6, T-38 / T-45, légiharc-vizsga).
+- **Váratlan helyzet minden vizsgán** (sosem ugyanaz kétszer egymás után): **madárütés** (leesik a teljesítmény →
+  MAYDAY, vészleszállás), **hajtóműtűz** a T-38-on (gáz alapjáratra, amíg kialszik, egy hajtóművel haza), **beragadt
+  futómű** (+2,5 G-vel kell kirázni), **átstartolás** (a torony elküld, mert egy gép áll a pályán – ott is látod), a
+  hordozón **wave-off**. A gyors és helyes reakció pontot ér.
+- **Hátsó ülés**: minden válasz pontja attól függ, milyen gyorsan jön; emelkedés után kigyullad a **CHIP lámpa** (MAYDAY),
+  utána az oktató **átadja a gépet** („YOU HAVE CONTROL”): te repülöd a keresztszél- és hátszél-szakaszt a zöld
+  jelekhez, 450 m-en (pontozva), és ha veszélyes, visszaveszi.
+- **Az első egyedüli repülés** saját jelenettel kezdődik (üres hátsó ülés), felszálláskor a torony köszönti, a sikeres
+  vizsga után a hagyományos „solo dunk” (bedobnak a medencébe), kitüntetéssel.
+- **Rádióvizsga visszaszámlálással**: 12 másodperc kérdésenként, gyorsasági pont, sorozat-bónusz, jegy és rekord.
+
+**Bevetések, amik nem egyformák**
+- **Fokozódó történet**: hírek a karrier minden szakaszán, egyre feszültebb világ; a légtérrendészet egyre merészebb
+  (egy kihívó „Fekete Kobra”, bajba jutott utasszállító, egy támadó, aztán a Kobra rád fog), és **a háború egy éles
+  QRA-bevetés közepén tör ki** („This is not a drill!” – fegyver szabad, több ellenséges gép jön át a határon).
+- **Váratlan fordulatok repülés közben**: **bombázók** indulnak a bázis ellen (ha átjutnak, a bázis megsérül), vagy a
+  társadat **lelövi egy SAM**, katapultál, és **fedezned kell 90 másodpercig**, amíg a mentőhelikopter odaér (CSAR);
+  **hazafelé** néha hajtóműtűz, madárütés vagy üzemanyag-szivárgás – MAYDAY és vészleszállás.
+- **Visszatérő rivális**: a **Fekete Kobra** (fekete–vörös Szu-35, később Szu-57) újra meg újra felbukkan, beszól a
+  rádión, keményebb gép és pilóta; ha lelövöd, katapultál és visszajön – harmadszorra elfogják. Ha ő lő le, bosszút
+  állhatsz. A **századtársad** (az első QRA vezéred) versenyez veled a lelövésekben.
+- A Történet módban is: a 4. fejezetben valódi bombázók jönnek, a 6.-ban a kísérődet kell fedezni, a 7.-ben a
+  „Vörös Ász” saját festéssel repül.
+
+**Szabad játék és haverokkal** (`web/js/arcade.js`, `web/js/aces.js`)
+- **Bónuszok a lelövésekre**: ELSŐ VÉR, BOSSZÚ (aki utoljára lelőtt), MEGMENTŐ (a társadra támadót), HAJSZÁLON (rakétával
+  a nyakadon), HOSSZÚ LÖVÉS (12 km felett), KÉSKÖZELBŐL (ágyúval 350 m-en belül), FÖLD FELETT, AZ UTOLSÓ RAKÉTÁVAL,
+  BOMBÁZÓ – mind saját felirattal és ponttal.
+- **Ász-főellenségek**: minden 5. hullám ÁSZ-HULLÁM, néha magától is jön egy: névvel (Vörös Báró, Szürke Farkas,
+  Jégtigris, Kísértet, Vörös Sárkány, Pöröly), saját festéssel, erősebb géppel és pilótával, **vérdíjjal** (500–1250
+  pont), rádiós beszólásokkal. Ha lelő, a következő hullámban visszajön: bosszú!
+- **Hullám-változatok**: bombázók a bázis felé, lopakodó raj, lesből támadás hátulról, kísérendő szállítógép,
+  éjszakai roham (sötétedés a hullám idejére). Minden hullám nagy felirattal indul.
+- **Pilótaszint**: minden pont XP; szintlépéskor KP-jutalom és új cím (Újonc → … → Legenda). A HUD-on, a szünet
+  menüben és a pilótakártyán látszik.
+- **Meccs végi összesítő**: pont, lelövés, halál, legjobb sorozat, ágyú- és rakétatalálat, lelőtt ászok, repült idő,
+  **a legjobb pillanat**, a bónuszok, és a töltődő XP-csík a szintlépéssel. „Még egy meccs” gomb.
+
 ## Valósághűbb gépek (12 javítás mind a 17 gépen)
 
 - **Saját kabin minden gépben:** a képernyők száma és helye, középső vagy oldalsó bot, HUD (az F-35-ben nincs, ott a sisak a kijelző), F-22 középső konzol, orosz gépeken türkiz falak és mutatós műszerek. A műszerfal kézközelben van, a kabinkád zárt (nem látszik be a törzs).
@@ -370,6 +430,8 @@ Csak dugd be (vagy kapcsold be Bluetooth-on), a játék magától felismeri. A m
 | **F** | AIM-9M **lock** / elengedés (ha a keresőben nincs semmi: a legforróbb ellenség ±30°-on belül) |
 | Y | következő radarcél kijelölése |
 | M | célpont-, harci zóna- és bázisjelölők ki/be |
+| **4** | **időgyorsítás** ×2 / ×4, amíg nem történhet semmi (nincs ellenség 20 km-en belül, nincs rakéta a levegőben, nincs radar-befogás, elég magasan vagy, behúzott futóművel); ha ez megváltozik, magától visszaáll valós időre, és kiírja, miért |
+| **5** | **robotpilóta** az AWACS-vektoron: a gép magától a harcig (vagy haza, a végső egyenes elejéig) repül, biztonságos magasságban, ×4 gyorsítással; egér, W/A/S/D vagy a tűzgomb = átveszed |
 | H vagy F1 | súgó (szünetelteti a játékot) |
 | P | szünet |
 | Esc | menü: Folytatás, Főmenü (új játék, beállítások – onnan a Folytatással vissza a meccsbe), Súgó |

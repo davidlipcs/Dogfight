@@ -291,6 +291,7 @@ export class Aircraft {
   takeDamage(amount, source, weapon, world, at = null, opts = {}) {
     if (!this.alive) return;
     if (this.invulnerable) { world.emit('shielded', { target: this, source, weapon }); return; }   // tutorial
+    if (this.toughness) amount /= this.toughness;            // a named ace's jet takes more (aces.js)
     this.hp -= amount; this.lastAttacker = source; this.lastHitTime = world.time;
     if (at) {
       const part = partAt(this.spec, at);

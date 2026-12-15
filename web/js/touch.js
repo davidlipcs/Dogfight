@@ -35,6 +35,8 @@ const CSS = `
 #touch .t-gear { right: calc(env(safe-area-inset-right) + 26vmin); }
 #touch .t-ir { right: calc(env(safe-area-inset-right) + 38vmin); }
 #touch .t-tvc { right: calc(env(safe-area-inset-right) + 50vmin); }
+#touch .t-warp { right: calc(env(safe-area-inset-right) + 62vmin); }
+#touch .t-ap { right: calc(env(safe-area-inset-right) + 74vmin); font-size: 2vmin; }
 #rotate-hint { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(5,9,12,.92); color: #dfe6ea;
   font: 600 20px "Oswald", sans-serif; text-align: center; padding: 24px; }
 @media (orientation: portrait) { body.touch-play #rotate-hint { display: grid; } }
@@ -45,6 +47,7 @@ const BUTTONS = [
   ['t-flare', 'FLARE', 'hold', 'flare'], ['t-wpn', 'FEGY-<br>VER', 'tap', 'weapon'], ['t-brake', 'FÉK', 'hold', 'brake'],
   ['t-top t-pause', '❚❚', 'tap', 'pause'], ['t-top t-view', 'NÉZET', 'tap', 'v'], ['t-top t-gear', 'FUTÓMŰ', 'tap', 'g'],
   ['t-top t-ir', 'IR LOCK', 'tap', 'f'], ['t-top t-tvc', 'TVC', 'tap', 'Tab'],
+  ['t-top t-warp', '⏩ IDŐ', 'tap', '4'], ['t-top t-ap', 'ROBOT-<br>PILÓTA', 'tap', '5'],
 ];
 
 export class TouchControls {

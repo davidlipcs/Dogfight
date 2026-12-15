@@ -10,6 +10,7 @@ and a beginner is having fun within 30 seconds. Graphics alone do not get there.
 4. Controls and assists
 5. Onboarding for people who do not like the genre
 6. HUD and UI polish
+7. Pacing a long campaign (the boring middle)
 
 ## 1. Camera
 - **Spring follow, not rigid**: critically damped spring on position (ω≈8-12) and a slower one on look
@@ -65,3 +66,25 @@ Every input gets an answer on three channels: visual, audio, haptic.
 - UI motion: 150-250 ms ease-out transitions, hover/press states, sound on click.
 - Readable on phones: min 14 px text, touch targets ≥ 44 px, safe-area insets.
 - Localise all text (this user: Hungarian UI).
+
+## 7. Pacing a long campaign (the boring middle)
+(From "a karrier felénél unalmas" in Dogfight: the fix that was asked for and built.)
+- **Make empty legs short, not gone**: time compression (x2/x4) that drops to x1 by itself on any contact, missile,
+  lock, low height or gear down, and says why; a transit autopilot to the fight and home to the final-approach gate.
+- **Rituals once**: a long ceremony (kit, walk, checklist, handwritten log) is great the first time; after it, offer
+  a shortcut ("straight to the runway", a generated log the player can edit). Never remove the full path.
+- **Every exam is scored live**: points pop on the HUD the moment a manoeuvre is flown (take-off speed and centre
+  line, each ring by distance to its centre, touchdown sink/zone/centre line/speed, radio reply time); a grade sheet
+  with the school grade, a record and a retake for a better grade.
+- **Something always goes wrong, differently**: one incident per check ride, never the same twice in a row (bird
+  strike, engine fire, stuck gear, go-around with a real aircraft on the runway, wave-off). Each one is an action to
+  take (MAYDAY, throttle idle, pull G), scored by how fast.
+- **Hand the player the controls in "watch" segments** (the instructor's "you have control"), with marks to fly to,
+  a scored height band, and the instructor taking it back when it gets dangerous (grace period; mouse-aim banks hard).
+- **Stories that escalate**: headlines between stages, bolder intruders, the war breaking out during a live sortie,
+  a named rival who comes back (and a squadron mate to race for kills).
+- **Free play hooks**: named kills (first blood, revenge, saved a friend, long shot, close call), named aces with a
+  bounty and a nemesis, a wave that announces itself and is different (bombers, stealth, ambush, escort, night), XP
+  and levels, an end-of-match summary with the best moment and a filling XP bar.
+- Test these flows headless by flying them with the game's own pilots (InstructorPilot, AIPilot with
+  `invulnerable`) and a patched `game.warp.check` to run many physics steps per frame.

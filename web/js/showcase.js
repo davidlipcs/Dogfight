@@ -3,6 +3,7 @@
 // camera going round the jet on the flight line (base.js Walker.idle).  Plain HTML strings, no state here.
 import { BR, fmtBR } from './specs.js';
 import { ACHIEVEMENTS, formatTime } from './career.js';
+import { levelOf } from './arcade.js';
 
 const COUNTRY = {
   f16: 'USA', fa18: 'USA', f15: 'USA', f15a: 'USA (NASA)', f22: 'USA', f35: 'USA', t6: 'USA', t38: 'USA', t45: 'USA',
@@ -48,6 +49,7 @@ export function pilotCard({ name, career, kp, tasks }) {
     <div class="sc-kp">${kp} <small>KP</small></div>
     <div class="sc-pbar"><i style="width:${Math.round(r.frac * 100)}%"></i></div>
     <div class="sc-pnext">${r.next ? `még ${r.need} lelövés: <b>${r.next}</b>` : 'a legmagasabb rang'}</div>
+    ${(() => { const lv = levelOf(d.xp || 0); return `<div class="sc-level"><b>${lv.level}. szint</b> · ${lv.title}<div class="sc-xbar"><i style="width:${Math.round(lv.frac * 100)}%"></i></div><small>${lv.into} / ${lv.need} XP</small></div>`; })()}
     <div class="sc-stats">
       <div><b>${d.kills || 0}</b><span>lelövés</span></div>
       <div><b>${d.matches || 0}</b><span>bevetés</span></div>

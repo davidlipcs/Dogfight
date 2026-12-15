@@ -95,7 +95,7 @@ class Speaker {
       const v = this.voices.find((x) => (female ? /female|zira|samantha|jenny|aria|susan|karen/i : /male|david|mark|guy|daniel|alex|fred/i).test(x.name)) || this.voices[0];
       if (v) u.voice = v;
       u.lang = v ? v.lang : 'en-US';
-      u.rate = who === 'awacs' ? 1.15 : 1.05; u.pitch = { tower: 0.9, awacs: 1.1, wing: 1.0, lead: 0.85, instructor: 0.8 }[who] || 1;
+      u.rate = who === 'awacs' ? 1.15 : who === 'ace' ? 0.95 : 1.05; u.pitch = { tower: 0.9, awacs: 1.1, wing: 1.0, lead: 0.85, instructor: 0.8, ace: 0.6 }[who] || 1;
       u.volume = this.volume;
       this.synth.speak(u);
     } catch (e) { /* no voices */ }
@@ -111,7 +111,7 @@ const asset = (p) => (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p.replace
 export class Radio {
   constructor(game) {
     this.g = game; this.speaker = new Speaker(); this.log = []; this.open = false; this.listeners = [];
-    this.callsign = 'VIPER 1-1'; this.unlocked = null; this.portraits = {};            // null: everything (free play)
+    this.callsign = 'VIPER 1-1'; this.unlocked = null; this.portraits = {}; this.names = {};   // null: everything (free play)
     this.cleared = { taxi: false, takeoff: false, land: false };
     this.SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
     this.listening = false;
@@ -228,7 +228,7 @@ export class Radio {
     if (!el) return;
     // on screen at once: one message on a phone, three on a computer (the older ones scroll off)
     const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 500;
-    el.innerHTML = this.log.slice(phone ? -1 : -3).map((l) => `<div class="rl ${l.who}">${this.portraits[l.who] || PORTRAITS[l.who] ? `<img src="${this.portraits[l.who] || asset(PORTRAITS[l.who])}" alt="">` : ''}<b>${NAMES[l.who] || l.who}</b> ${l.text}</div>`).join('');
+    el.innerHTML = this.log.slice(phone ? -1 : -3).map((l) => `<div class="rl ${l.who}">${this.portraits[l.who] || PORTRAITS[l.who] ? `<img src="${this.portraits[l.who] || asset(PORTRAITS[l.who])}" alt="">` : ''}<b>${this.names[l.who] || NAMES[l.who] || l.who}</b> ${l.text}</div>`).join('');
     clearTimeout(this.fade);
     el.classList.remove('old');
     this.fade = setTimeout(() => el.classList.add('old'), 9000);

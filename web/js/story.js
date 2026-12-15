@@ -13,6 +13,8 @@ const $ = (id) => document.getElementById(id);
 const KP = [0, 20, 40, 70];                      // the KP for the best result of a chapter (paid once per extra star)
 const TOTAL = (id) => `story-${id}`;
 
+// the Red Ace of chapter 7 (aces.js): his own paint, a tougher jet, the best pilot, and the voice on the radio
+const RED_ACE = { id: 'redace', name: 'Vörös Ász', en: 'Red Ace', hello: 'This is the Red Ace. Who wants to die today?', paint: { base: 0x8f1410, pattern: 'flame', pc: 0x121212 } };
 // the story is made up: the "Keleti Szövetség" (Eastern Alliance) attacks the Baltic allies
 export const CHAPTERS = [
   { id: 1, title: 'Első szárnyak', scene: 'takeoff', kind: 'bfm', role: 'wing', jet: 'f16', tod: 'day', bearing: 80, skill: 'normal', minutes: 8,
@@ -27,7 +29,7 @@ export const CHAPTERS = [
     red: [{ type: 'mig29', n: 2, power: 'ru' }, { type: 'su35', n: 1, power: 'ru' }],
     story: 'A Keleti Szövetség átlépte a határt, a békének vége. A szövetséges légierő minden gépe levegőben van, és te is köztük.',
     orders: 'Tisztítsd meg az eget: az összes ellenséges gépet le kell lőni.' },
-  { id: 4, title: 'A konvoj', scene: 'flares', kind: 'cap', role: 'lead', jet: 'fa18', tod: 'overcast', bearing: 100, skill: 'normal', minutes: 6,
+  { id: 4, title: 'A konvoj', scene: 'flares', kind: 'cap', role: 'lead', jet: 'fa18', tod: 'overcast', bearing: 100, skill: 'normal', minutes: 6, twist: 'bombers',
     red: [{ type: 'su35', n: 3, power: 'ru' }, { type: 'mig29', n: 2, power: 'ru' }],
     story: 'Mentőkonvoj indul a kikötőből. Ha a bombázók átjutnak, nem lesz mit megvédeni. Mától te vezeted a párost: a kísérőd követi a parancsaidat.',
     orders: 'Tartsd a légteret 6 percig. Aki átjön, azt le kell lőni.' },
@@ -35,12 +37,12 @@ export const CHAPTERS = [
     red: [{ type: 'su35', n: 3, power: 'ru' }, { type: 'mig31', n: 1, power: 'ru' }],
     story: 'Éjszaka jön a támadás: a MiG-31-esek nagy magasságból, nagy távolságból lőnek. A radarod az egyetlen szemed.',
     orders: 'Vedd fel a harcot a radarral. A MiG-31 a legveszélyesebb: előbb őt.' },
-  { id: 6, title: 'Napnyugta', scene: 'pass', kind: 'cap', role: 'lead', jet: 'f35', tod: 'sunset', bearing: 40, skill: 'hard', minutes: 8,
+  { id: 6, title: 'Napnyugta', scene: 'pass', kind: 'cap', role: 'lead', jet: 'f35', tod: 'sunset', bearing: 40, skill: 'hard', minutes: 8, twist: 'csar',
     red: [{ type: 'su35', n: 4, power: 'ru' }, { type: 'su57', n: 1, power: 'ru' }],
     story: 'Az ellenség tartalékot dob be: ötödik generációs Szu-57-es is van köztük. A napnyugta fénye elvakít, a harc pedig nem szünetel.',
     orders: 'Tartsd a légteret 8 percig. A Szu-57 nehezen észrevehető, figyeld a radart.' },
   { id: 7, title: 'Vörös Ász', scene: 'guns', kind: 'sweep', role: 'lead', jet: 'f22', tod: 'day', bearing: 70, skill: 'ace', minutes: 12,
-    red: [{ type: 'su57', n: 2, power: 'ru' }, { type: 'j20', n: 1, power: 'cn' }, { type: 'su35', n: 2, power: 'ru' }],
+    red: [{ type: 'su57', n: 1, power: 'ru', ace: RED_ACE }, { type: 'su57', n: 1, power: 'ru' }, { type: 'j20', n: 1, power: 'cn' }, { type: 'su35', n: 2, power: 'ru' }],
     story: 'Az ellenség legjobb pilótái jönnek. A rádióban csak egy hangot hallani: „Itt a Vörös Ász. Ki akar ma meghalni?”',
     orders: 'Győzd le az ász századát. Ez a legnehezebb eddig.' },
   { id: 8, title: 'Végső csapás', scene: 'missile', kind: 'sweep', role: 'lead', jet: 'f22', tod: 'overcast', bearing: 110, skill: 'ace', minutes: 14,
@@ -49,7 +51,8 @@ export const CHAPTERS = [
     orders: 'Minden ellenséges gépet le kell lőni. Sok sikert, vezér!' },
 ];
 
-export const starsOf = (r) => (!r || !r.won ? 0 : r.status !== 'ok' ? 1 : (r.blueLost || []).length > 0 ? 2 : 3);
+// (a flight mate shot down but rescued while you covered him counts as come home)
+export const starsOf = (r) => (!r || !r.won ? 0 : r.status !== 'ok' ? 1 : (r.blueLost || []).length - (r.csar === 'rescued' ? 1 : 0) > 0 ? 2 : 3);
 
 export class Story {
   // launch: (opts, place) -> Promise<game> (game.js); research: the KP store; onClose: back to the main menu
@@ -103,7 +106,7 @@ export class Story {
   }
   missionOf(c) {
     return { kind: c.kind, role: c.role, playerType: c.jet, red: c.red.map((r) => ({ ...r })), blue: [], skill: c.skill, minutes: c.minutes, bearing: c.bearing * DEG,
-      title: `${c.id}. ${c.title}`, callsign: 'VIPER 1-1', tod: c.tod, scenario: c.scenario, wingman: c.wingman, brief: c.brief, story: true };
+      title: `${c.id}. ${c.title}`, callsign: 'VIPER 1-1', tod: c.tod, scenario: c.scenario, wingman: c.wingman, brief: c.brief, story: true, twist: c.twist || null };
   }
   async fly(c) {
     this.pin(null); this.root.hidden = true;

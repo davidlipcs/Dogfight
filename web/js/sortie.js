@@ -15,6 +15,8 @@ import { V, len, sub, DEG } from './util.js';
 import { Mission } from './mission.js';
 import { StrikeMission } from './strike.js';
 import { SPOTS } from './base.js';
+import { Incident, INCIDENT_NAME } from './exam.js';
+import { finalGate, carrierGate } from './timewarp.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -38,6 +40,16 @@ export class Sortie {
       this.panel.hidden = true;
       this.setPhase('takeoff'); this.startMission();
       game.state.subBanner = 'KATAPULT: adj teljes gázt (Shift tartva, 100%), és a katapult kilő az orr felé  ·  utána húzd az orrot (S), G = futómű';
+    } else if (m.quick) {
+      // "straight to the runway" (after the first full sortie): kit, walk, checks and the tow are done off screen
+      b.park(p, SPOTS.alertJet, 0, true);
+      p.fm.parkBrake = false; p.controls.throttle = 0.3;
+      game.radio.cleared.takeoff = game.radio.cleared.taxi = true;
+      game.cam.cockpit = false;
+      this.panel.hidden = false;
+      this.setPhase('takeoff'); this.startMission();
+      game.hud.message('A kifutón állsz, járó hajtóművel – a torony engedélyt adott. FELSZÁLLÁS!', 'good', 5, 'tow');
+      game.radio.say('tower', `${game.radio.callsign}, wind calm, runway three six, cleared for takeoff.`, 900);
     } else if (this.scramble) {
       b.park(p, SPOTS.alertJet, 0, true);
       w.kit = true;
@@ -115,6 +127,7 @@ export class Sortie {
   }
   heard(call) {
     const f = this.flags;
+    if (this.incident) this.incident.heard(call);
     if (call.id === 'radio_check') f.radio = true;
     if (this.phase === 'preflight' || this.phase === 'taxi') {
       if (call.id === 'request_taxi') { if (this.phase === 'preflight' && this.pre.every((c) => c.ok())) this.setPhase('taxi'); }
@@ -231,15 +244,51 @@ export class Sortie {
       if (!p.alive || p.ejected) { this.setPhase('log'); this.result = { won: false, why: 'crash', status: p.ejected ? 'ejected' : 'shot_down', kills: 0, blueLost: [this.m.playerType], redLost: [], radio: 0 }; this.openLog(); }
       if (this.phaseT % 1 < dt) this.render();
     } else if (this.phase === 'rtb') {
+      this.rtbIncident(dt);
+      if (p.onGround && this.wasGround === false && this.incident) { this.incident.touchdown(); this.landedOk = true; }
+      this.wasGround = p.onGround;
       if (this.carrier && this.landed()) {
         g.hud.message('Elkapta a fékezőkötél. Üdv a fedélzeten! Jelentés és napló.', 'good', 5, 'sd');
         this.panel.hidden = false; this.setPhase('log'); this.openLog();
-      } else if (this.landed()) { this.setPhase('shutdown'); g.hud.message('Megálltál. E = hajtómű leállítása, kiszállás', 'good', 6, 'sd'); }
+      } else if (this.landed() && this.m.quick) { g.hud.message('Leszálltál – jelentés és napló.', 'good', 4, 'sd'); this.setPhase('log'); this.openLog(); }
+      else if (this.landed()) { this.setPhase('shutdown'); g.hud.message('Megálltál. E = hajtómű leállítása, kiszállás', 'good', 6, 'sd'); }
       else if (!p.alive) { this.setPhase('log'); this.result.status = 'shot_down'; this.openLog(); }
       if (this.phaseT % 1 < dt) this.render();
     } else if (this.phase === 'kit' || this.phase === 'walk' || this.phase === 'walkback') {
       if (this.phaseT % 0.5 < dt) this.render();
     }
+  }
+  // the way home goes wrong now and then (careermode.js m.rtbIncident: an engine fire, a bird, a fuel leak): far
+  // enough from home, a little after the fight
+  rtbIncident(dt) {
+    const p = this.p, g = this.g, kind = this.m.rtbIncident;
+    if (this.incident) { this.incident.update(dt); if (this.phaseT % 0.5 < dt) this.render(); return; }
+    if (!kind || p.onGround || this.phaseT < 10) return;
+    const home = this.carrier ? g.carrier : this.b.field;
+    if (Math.hypot(home.x - p.pos.x, home.y - p.pos.y) < 14000) return;
+    if (g.transit) g.stopTransit('vészhelyzet!', 'warn');
+    g.warp.set(1);
+    this.incident = new Incident(g, kind, { who: 'tower', onChange: () => this.render() }).start();
+    this.render();
+  }
+  // time compression (timewarp.js): never in an emergency, nor while covering a downed flight mate
+  warpBlock() {
+    if (this.incident && this.incident.active && !this.landedOk) return 'vészhelyzet – most te repülsz';
+    if (this.mission && this.mission.csar && !this.mission.csar.done) return 'fedezd a társadat';
+    return '';
+  }
+  // the transit autopilot (key 5): to the fight on the AWACS vector, home to the final approach (or the carrier)
+  transitTarget() {
+    const p = this.p, g = this.g;
+    if (this.phase === 'fight' && this.mission && this.mission.phase === 'ingress') {
+      const P = this.mission.P;
+      return { x: P.x, y: P.y, z: Math.max(p.pos.z, 5000), r: 26000, name: this.m.kind === 'intercept' ? 'A CÉLPONT FELÉ' : 'A HARC FELÉ' };
+    }
+    if (this.phase === 'rtb' && !(this.incident && this.incident.active)) {
+      const gate = this.carrier ? carrierGate(g.carrier) : finalGate(this.b.field);
+      return Math.hypot(gate.x - p.pos.x, gate.y - p.pos.y) > 6000 ? gate : null;
+    }
+    return null;
   }
   onEvent(kind, d) { if ((this.phase === 'fight' || this.phase === 'takeoff') && this.mission) this.mission.onEvent(kind, d); }
   enter() { if (this.phase === 'fight' && this.mission) this.mission.enter(); }
@@ -267,8 +316,12 @@ export class Sortie {
       body += ph === 'taxi' ? '<p class="tut-task"><b>RÁDIÓ</b>mondd: <b>READY FOR TAKEOFF</b></p>'
         : this.flags.allDone ? '<p class="tut-task"><b>RÁDIÓ</b>mondd: <b>REQUEST TAXI</b> (I)</p>' : '';
     } else if (ph === 'towing') body = '<p>A földi személyzet a kifutóhoz vontat…</p>';
-    else if (ph === 'takeoff') body = `<p>Teljes gáz (<kbd>Shift</kbd>), emeld az orrod felemelkedési sebességnél, futómű be (<kbd>G</kbd>).${this.scramble ? ` <b>⏱ ${Math.round(this.t)} s</b>` : ''}</p>`;
-    else if (ph === 'rtb') body = '<p>A feladat kész. <b>Térj vissza a bázisra és szállj le</b> – a kifutó a HUD-on a cián négyzet. Rádió: INBOUND FOR LANDING, GEAR DOWN, CLEAR OF RUNWAY.</p>';
+    else if (ph === 'takeoff') body = `<p>Teljes gáz (<kbd>Shift</kbd>), emeld az orrod felemelkedési sebességnél, futómű be (<kbd>G</kbd>).${this.scramble ? ` <b>⏱ ${Math.round(this.t)} s</b>` : ''}</p><p class="hint">A levegőben: <kbd>5</kbd> = robotpilóta a harcig (időgyorsítással).</p>`;
+    else if (ph === 'rtb') {
+      const inc = this.incident && this.incident.active && !this.landedOk;
+      body = inc ? `<div class="tut-task alarm"><b>VÉSZHELYZET</b>${this.incident.status()}</div><p>Rádió: <b>MAYDAY</b> (I), aztán a legrövidebb úton haza, és szállj le.</p>`
+        : '<p>A feladat kész. <b>Térj vissza a bázisra és szállj le</b> – a kifutó a HUD-on a cián négyzet. <kbd>5</kbd> = robotpilóta a végső egyenesig. Rádió: INBOUND FOR LANDING, GEAR DOWN, CLEAR OF RUNWAY.</p>';
+    }
     else if (ph === 'shutdown') body = '<p>Megálltál a betonon. <kbd>E</kbd> = hajtómű leállítása és kiszállás.</p>';
     else if (ph === 'walkback') body = '<p>Sétálj a <b>műveleti épülethez</b> (sárga jelzés), és add le a jelentést.</p>';
     else if (ph === 'log') body = '<p>Töltsd ki a naplót.</p>';
@@ -292,7 +345,7 @@ export class Sortie {
       <p class="tips">Saját kezűleg, a saját szavaiddal: mi volt a feladat, mit láttál, mit csináltál jól, mit rontottál el, mit javasolsz legközelebb. Legalább pár mondat.</p>
       <textarea id="log-text" spellcheck="false" placeholder="Kezdd el írni…" maxlength="1500"></textarea>
       <div class="need" id="log-need"></div>
-      <div class="row-btn"><span class="hint" style="color:#6c6652">A napló a pilótanaplóba kerül.</span><button type="button" id="log-ok" disabled>Beadom ▶</button></div></div>`;
+      <div class="row-btn"><span class="hint" style="color:#6c6652">A napló a pilótanaplóba kerül.</span>${m.quickLog ? '<button type="button" id="log-auto">⚡ Gyors napló</button>' : ''}<button type="button" id="log-ok" disabled>Beadom ▶</button></div></div>`;
     box.hidden = false;
     const ta = $('log-text'), ok = $('log-ok'), need = $('log-need');
     const stop = (e) => e.stopPropagation();
@@ -304,12 +357,37 @@ export class Sortie {
       need.textContent = good ? '' : `Még kell: ${Math.max(0, 60 - t.length)} karakter, ${Math.max(0, 10 - words.length)} szó.`;
     };
     ta.addEventListener('input', check); check();
+    const auto = $('log-auto');
+    if (auto) auto.onclick = () => { ta.value = this.autoLog(r); check(); ta.focus(); };
     setTimeout(() => ta.focus(), 50);
     ok.onclick = () => {
       if (ok.disabled) return;
       box.hidden = true;
       this.end(ta.value.trim());
     };
+  }
+  // the quick log (after the first handwritten one): ready sentences from what happened, still editable
+  autoLog(r) {
+    const m = this.m, L = [], pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const kind = { sweep: 'légtérfölény', cap: 'légtérvédelmi járőr', intercept: 'légtérrendészet', strike: 'csapásmérés', bfm: 'gyakorló légiharc' }[m.kind] || 'bevetés';
+    L.push(`${m.title || 'Bevetés'} – ${kind}${this.scramble ? ', riasztásra' : ''}, ${this.p.spec.name} géppel.`);
+    if (this.scramble && r.scrambleSec != null) L.push(`A riasztástól a felszállásig ${r.scrambleSec} másodperc telt el.`);
+    if (r.why === 'outbreak') L.push('Az azonosítás közben kitört a háború: az AWACS fegyverszabadot adott, és harcba keveredtünk.');
+    if (r.why === 'landed') L.push('A bajba jutott személyszállítót a pályáig kísértem, épségben leszállt.');
+    if (r.why === 'escaped') L.push('A célpont elhagyta a légterünket, mielőtt odaértem.');
+    if (r.kills) L.push(`${r.kills} légi győzelmet arattam (${(r.killTypes || []).join(', ')}).`);
+    else if (m.kind !== 'intercept') L.push('Ezen a bevetésen nem lőttem le ellenséges gépet.');
+    if (r.rivalMet) L.push(r.rivalDown ? 'A Fekete Kobra is ott volt – lelőttük, katapultált.' : r.rivalWon ? 'A Fekete Kobra lelőtt. Legközelebb nem hagyom.' : 'A Fekete Kobra is ott volt, de elkerültük egymást.');
+    if (r.twist === 'bombers') L.push(r.bombersThrough ? `Bombázók indultak a bázis ellen: ${r.bombersThrough} átjutott.` : 'Bombázók indultak a bázis ellen – mindet feltartóztattuk.');
+    if (r.csar) L.push(r.csar === 'rescued' ? 'A társamat lelőtték, de fedeztem, amíg a mentőhelikopter fel nem vette.' : 'A társamat lelőtték, és nem tudtam megvédeni – fogságba esett.');
+    if (this.incident) L.push(`Hazafelé ${INCIDENT_NAME[this.incident.kind]}: ${this.incident.mayday ? 'MAYDAY-t jelentettem, ' : ''}${this.landedOk ? 'és épségben leszálltam.' : 'a gépet nem tudtam megmenteni.'}`);
+    const lost = (r.blueLost || []).length - (r.status === 'ok' ? 0 : 1);
+    L.push(lost > 0 ? `${lost} saját gépet veszítettünk.` : 'A kötelékből mindenki hazatért.');
+    if (r.status === 'ejected') L.push('Katapultálnom kellett.'); else if (r.status === 'shot_down') L.push('Lelőttek.');
+    L.push(r.won ? 'A feladatot teljesítettük.' : 'A feladatot nem sikerült teljesíteni.');
+    L.push(pick(['Tanulság: korábban kell lockolnom, és többször hátranéznem.', 'Tanulság: a rakéták elől korábban kell kitérni, több flare-rel.',
+      'Javaslat: a kötelék maradjon szorosabban együtt.', 'Tanulság: az üzemanyagot jobban be kell osztani.', 'Javaslat: a radarfigyelmeztetésre azonnal reagálni.']));
+    return L.join(' ');
   }
   end(text) {
     if (this.ended) return;
@@ -321,7 +399,10 @@ export class Sortie {
     g.tutorial = null;
     g.state.subBanner = ''; g.state.banner = '';
     const r = this.result || { won: false, status: 'abort', kills: 0, blueLost: [], redLost: [], radio: 0 };
-    this.onEnd({ ...r, log: text, scramble: this.scramble });
+    if (this.incident) this.incident.dispose();
+    this.g.guide = null;
+    const incident = this.incident ? { kind: this.incident.kind, mayday: this.incident.mayday, ok: !!this.landedOk && r.status === 'ok' } : null;
+    this.onEnd({ ...r, log: text, scramble: this.scramble, quick: !!this.m.quick, incident });
   }
   // an air raid siren: three rising sweeps
   siren() {

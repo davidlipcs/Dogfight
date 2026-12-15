@@ -1,0 +1,37 @@
+// Named aces - the enemy's best pilots: a name and a call sign, a paint scheme of their own, a tougher jet, the
+// sharpest pilot, and a voice on the radio.  Free play sends one now and then and on every fifth wave, with a bounty
+// on his head; if he shoots you down he becomes your nemesis (revenge pays extra).  The career has one rival, the
+// "Fekete Kobra", who first shows up as a cheeky intruder in peacetime and comes back again and again in the war.
+import { paintSkin } from './paint.js';
+
+// paint: base colour, pattern (paint.js PAINT_PATTERNS) and its colours
+export const ACES = [
+  { id: 'baron', name: 'Vörös Báró', en: 'Red Baron', hello: 'This is Red Baron. Your luck ends today, fighter.', paint: { base: 0x7a1712, pattern: 'stripes', pc: 0x161616, pc2: 0xd8c9a0 } },
+  { id: 'wolf', name: 'Szürke Farkas', en: 'Grey Wolf', hello: 'Grey Wolf hunting. I can smell you, little bird.', paint: { base: 0x50565c, pattern: 'splinter', pc: 0x2a2d31, pc2: 0x777e86, pc3: 0x3a3f44 } },
+  { id: 'tiger', name: 'Jégtigris', en: 'Ice Tiger', hello: 'Ice Tiger on station. Come and dance with me.', paint: { base: 0xc3ccd3, pattern: 'tiger', pc: 0x1c2228 } },
+  { id: 'ghost', name: 'Kísértet', en: 'Ghost', hello: 'You will never see me coming.', paint: { base: 0x262b30, pattern: 'digital', pc: 0x15181b, pc2: 0x343a40, pc3: 0x1d2125 } },
+  { id: 'dragon', name: 'Vörös Sárkány', en: 'Red Dragon', hello: 'The dragon is awake. Run while you can.', paint: { base: 0x9c1d17, pattern: 'flame', pc: 0xf2b630 } },
+  { id: 'hammer', name: 'Pöröly', en: 'Hammer', hello: 'Hammer inbound. Nobody leaves this fight.', paint: { base: 0x5b6340, pattern: 'camo', pc: 0x2f3a24, pc2: 0x6b5a40, pc3: 0x2a2e22 } },
+];
+export const RIVAL = { id: 'cobra', name: 'Fekete Kobra', en: 'Black Cobra', pilot: 'Volkov őrnagy', hello: 'Black Cobra here. We meet again, fighter.',
+  paint: { base: 0x17191b, pattern: 'flame', pc: 0xb3231a }, portrait: { nation: 'ru', portrait: 1 } };
+
+// what an ace says on the radio (English, like everything on the radio)
+export const TAUNT = {
+  win: ['Too easy.', 'Another one for my collection.', 'Stay on the ground next time, fighter.', 'Is that the best they have?'],
+  down: ['Ejecting! This is not over!', 'Lucky shot... I will be back.', 'You got me. Remember my name.'],
+  back: ['Remember me? I remember you.', 'Round two, fighter.', 'I have been waiting for you.'],
+};
+export const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
+
+// make a freshly built enemy jet an ace: name, paint, toughness (damage is divided by it, sim.js), more flares
+export function makeAce(ac, ace, { toughness = 1.6 } = {}) {
+  ac.ace = ace;
+  ac.name = `★ ${ace.name} (${ac.spec.short})`;
+  ac.toughness = toughness;
+  ac.flares = Math.round(ac.flares * 1.5); ac.chaff = Math.round(ac.chaff * 1.5);
+  try { ac.skin = paintSkin({ on: true, finish: 'satin', wear: 1, under: -1, ...ace.paint }); } catch (e) { /* the factory paint, then */ }
+  return ac;
+}
+// is this jet an ace (on a co-op guest the ghosts carry only the name)
+export const isAce = (ac) => !!(ac && (ac.ace || (typeof ac.name === 'string' && ac.name.startsWith('★'))));

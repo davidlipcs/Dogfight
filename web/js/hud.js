@@ -122,6 +122,7 @@ export class HUD {
       this.navMarks(player, cam);
       this.groundMarks(player, world, cam);
       if (game.raceTarget) this.raceMark(player, cam, game.raceTarget);
+      if (game.guide) this.guideMark(player, cam, game.guide);
       this.weaponSymbols(player, world, cam, dt);
       if (!camCtl.follow) this.panels(player, world);
       this.radarScope(player);
@@ -156,6 +157,14 @@ export class HUD {
     this.circle(p[0], p[1], 16 * u, AMBER); this.circle(p[0], p[1], 3 * u, AMBER);
     this.text(`GYŰRŰ ${(d / 1000).toFixed(1)} km`, p[0], p[1] - 26 * u, AMBER, 12 * u + 2, 'center');
   }
+  // a point to fly to (green diamond, its name and distance; an arrow at the edge when behind)
+  guideMark(ac, cam, gd) {
+    const u = this.u, p = this.project(cam, gd.c), d = len(sub(gd.c, ac.pos)), k = 13 * u;
+    if (!p) { this.edgeArrow(cam, gd.c, GREEN); return; }
+    this.poly([[p[0], p[1] - k], [p[0] + k, p[1]], [p[0], p[1] + k], [p[0] - k, p[1]]], GREEN);
+    this.circle(p[0], p[1], 3 * u, GREEN);
+    this.text(`${gd.label || 'CÉL'} ${(d / 1000).toFixed(1)} km`, p[0], p[1] - 24 * u, GREEN, 12 * u + 2, 'center');
+  }
   // red flash at the screen edges when the player is hit
   damageFlash(dt) {
     if (this.damage <= 0.01) { this.damage = 0; return; }
@@ -180,7 +189,16 @@ export class HUD {
     const u = this.u, fs = 12 * u + 3;
     if (game.score !== undefined && !this.tutorial) {
       const streak = game.streak > 1 ? `   SOROZAT ${game.streak}` : '';
-      this.text(`PONT ${game.score}${streak}   KREDIT ${game.credits}   KP ${game.kp ?? 0}`, 20 * u, 82 * u, AMBER, fs);
+      const line = `PONT ${game.score}${streak}   KREDIT ${game.credits}   KP ${game.kp ?? 0}`;
+      this.text(line, 20 * u, 82 * u, AMBER, fs);
+      if (game.lv) {                                       // the pilot level (arcade.js) and its XP bar
+        const g = this.g; g.font = `${fs}px ${MONO}`;
+        const x = 20 * u + g.measureText(line + '   ').width;
+        this.text(`${game.lv.level}. SZINT`, x, 82 * u, CYAN, fs);
+        const bx = x + g.measureText(`${game.lv.level}. SZINT `).width, bw = 60 * u;
+        g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(bx, 80 * u, bw, 3 * u);
+        g.fillStyle = CYAN; g.fillRect(bx, 80 * u, bw * game.lv.frac, 3 * u);
+      }
     }
     if (game.bt) {                                         // bullet time (hangar mod): charge bar
       const x = 20 * u, y = 122 * u, w = 120 * u, b = game.bt, on = b.active > 0;
@@ -190,6 +208,7 @@ export class HUD {
       this.text(on ? 'BULLET TIME' : b.charge >= 1 ? 'O = bullet time' : 'bullet time töltődik', x + w + 8 * u, y, on ? AMBER : DIM, 10 * u + 2);
     }
     if (game.modeLine) this.text(game.modeLine, 20 * u, 102 * u, WHITE, 11 * u + 2);
+    if (game.warp) this.warpLine(game.warp);
     if (game.chal && !this.tutorial) this.challengeBox(game.chal, 20 * u, (game.bt ? 138 : 120) * u);
     let y = this.h / 2 + 70 * u;
     for (const p of this.popups) {
@@ -241,6 +260,24 @@ export class HUD {
     if (label) this.text(label, this.w / 2, 70 * u, CYAN, 15 * u + 3, 'center', 'Oswald, Impact, sans-serif');
   }
 
+  // time compression and the transit autopilot (timewarp.js), top middle: the factor and where the jet goes; when
+  // nothing can happen, a quiet hint that the empty leg can be made short
+  warpLine(w) {
+    const u = this.u, x = this.w / 2, y = 22 * u, touch = this.touchLayout;
+    if (w.k > 1 || w.ap) {
+      const g = this.g, pulse = 0.75 + 0.25 * Math.sin(this.time * 5);
+      const back = w.ap ? (touch ? 'bot = átveszed' : 'egér / WASD = átveszed') : (touch ? '⏩ = valós idő' : '4 = valós idő');
+      const t = `▶▶ ×${w.k}   ${w.ap ? `ROBOTPILÓTA → ${w.ap} ${w.km.toFixed(w.km < 10 ? 1 : 0)} km` : 'IDŐGYORSÍTÁS'}   ·   ${back}`;
+      g.font = `${13 * u + 3}px Oswald, Impact, sans-serif`;
+      const bw = g.measureText(t).width + 28 * u;
+      g.fillStyle = 'rgba(20,27,34,0.62)'; g.fillRect(x - bw / 2, y - 12 * u, bw, 24 * u);
+      g.globalAlpha = pulse; g.fillStyle = AMBER; g.fillRect(x - bw / 2, y + 10 * u, bw, 2 * u); g.globalAlpha = 1;
+      this.text(t, x, y, AMBER, 13 * u + 3, 'center', 'Oswald, Impact, sans-serif');
+    } else if (w.hint) {
+      const t = touch ? (w.hint === 'both' ? '⏩ IDŐ = gyorsítás  ·  ROBOTPILÓTA = a célig' : '⏩ IDŐ = gyorsítás') : (w.hint === 'both' ? '4 = időgyorsítás  ·  5 = robotpilóta a célig' : '4 = időgyorsítás');
+      this.text(t, x, y, 'rgba(115,217,255,0.75)', 11 * u + 2, 'center');
+    }
+  }
   // the challenge of the match (challenges.js): what to do, how far, a bar of the time left
   challengeBox(c, x, y) {
     const u = this.u, g = this.g, left = Math.ceil(c.left), low = c.left < 20;
@@ -332,6 +369,12 @@ export class HUD {
       if (d > 80000) continue;
       const p = this.project(cam, t.pos);
       if (!p) continue;
+      // a named ace (aces.js): his name in gold over the mark (and the bounty in free play), locked or not
+      if (t.ace || (typeof t.name === 'string' && t.name.startsWith('★'))) {
+        const nm = t.ace ? `★ ${t.ace.name.toUpperCase()}` : t.name.split(' (')[0].toUpperCase();
+        this.text(`${nm}${t.bounty ? `  ·  VÉRDÍJ ${t.bounty}` : ''}`, p[0], p[1] - 46 * u, AMBER, 12 * u + 3, 'center', 'Oswald, Impact, sans-serif');
+      }
+      else if (t.raider || (t.spec && t.spec.bomber)) this.text('BOMBÁZÓ → BÁZIS', p[0], p[1] - 46 * u, RED, 11 * u + 3, 'center', 'Oswald, Impact, sans-serif');
       if (t === this.lockTarget(ac, ac.selectedSpec)) continue;      // drawn by the lock box
       const tri = [[p[0] - 8 * u, p[1] - 20 * u], [p[0] + 8 * u, p[1] - 20 * u], [p[0], p[1] - 10 * u]];
       if (src === 'eye') this.poly(tri, ENEMY);

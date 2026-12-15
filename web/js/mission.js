@@ -12,11 +12,12 @@ import { Aircraft } from './sim.js';
 import { AIPilot, WingmanPilot, steerTowards } from './ai.js';
 import { InstructorPilot } from './autopilot.js';
 import { BANDITS, AIRCRAFT, buildLoadout, missilesFor } from './specs.js';
+import { makeAce, TAUNT, pickLine } from './aces.js';
 
 const $ = (id) => document.getElementById(id);
 
 // an AI pilot that keeps its weapons quiet (peacetime): it flies its route, and only defends itself
-class TransitPilot extends AIPilot {
+export class TransitPilot extends AIPilot {
   constructor(ac, route, thr = 0.78) { super(ac, 'normal', null); this.route = route; this.leg = 0; this.waved = false; this.thr = thr; }
   think(world) { this.ac.trigger = false; const t = this.findThreat(world); if (t) { this.threat = t; this.state = 'defend'; this.defendTimer = 2; } else if ((this.defendTimer -= 0.1) <= 0) this.state = 'transit'; }
   fly(dt, world) {
@@ -173,7 +174,12 @@ export class Mission {
       pos.z = Math.max(r() * 3000 + 4000, g.terrain.height(pos.x, pos.y) + 1500);
       const ac = mk(spec, 'red', pos, hdg + Math.PI, `${spec.short} ${k + 1}`);
       ac.power = grp.power;
-      if (m.kind === 'intercept') {
+      if (grp.ace) {                                     // the rival (careermode.js): his name, paint and voice
+        makeAce(ac, grp.ace, { toughness: grp.toughness || 1.5 });
+        g.radio.names.ace = `★ ${grp.ace.name.toUpperCase()}`;
+        if (grp.aceLine !== '') this.say('ace', grp.aceLine || grp.ace.hello, 2500);
+      }
+      if (m.kind === 'intercept' && !this.warMode) {
         const lim2 = g.terrain.half - 6000, route = [add(P, mul(side, -30000)), add(P, mul(side, -60000))].map((q) => V(clamp(q.x, -lim2, lim2), clamp(q.y, -lim2, lim2), pos.z));
         ac.fm.pos = add(add(P, mul(side, 22000)), mul(this.dir, 3000)); ac.fm.pos.z = this.scn === 'liner' ? 3600 : 7000;
         new TransitPilot(ac, route, this.scn === 'liner' ? 0.55 : 0.78);
@@ -181,7 +187,7 @@ export class Mission {
       } else if (spec.bomber) {             // bombers head for the base in a straight line; only their escorts fight
         const lim2 = g.terrain.half - 6000, route = [V(f.x, f.y, pos.z), add(V(f.x, f.y, 0), mul(this.dir, -40000))].map((q) => V(clamp(q.x, -lim2, lim2), clamp(q.y, -lim2, lim2), pos.z));
         new TransitPilot(ac, route, 0.7); ac.passive = true;
-      } else new AIPilot(ac, m.skill || 'normal', this.area);
+      } else new AIPilot(ac, grp.ace ? 'ace' : m.skill || 'normal', this.area);
       this.red.push(ac);
       return ac;
     };
@@ -207,7 +213,7 @@ export class Mission {
     if (this.pending && (call.id === this.pending.id || (this.pending.id === 'ack' && call.id === 'ack'))) { this.calls.made++; this.pending = null; }
     if (call.id === 'tally' && this.m.kind === 'intercept') this.tally = true;
     if (call.id === 'backup' && !this.over) { this.backup(); return; }
-    if (this.m.kind !== 'intercept' || this.over) return;
+    if (this.m.kind !== 'intercept' || this.over || this.phase === 'war') return;
     const t = this.red[0], cs = this.g.radio.callsign;
     if (call.id === 'interrogate' && this.phase === 'contact' && !this.answered) { this.answered = true; this.interrogated(t); }
     else if (call.id === 'follow_me' && this.phase === 'signal') this.followMe(t);
@@ -225,9 +231,15 @@ export class Mission {
       this.phase = 'signal'; this.expect('follow_me', 60);
     } else if (this.scn === 'hostile') {
       this.say('awacs', `${cs}, no reply. Stay with him, weapons hold.`, 1500);
+      if (t.ace) this.say('intruder', 'You again? Go home, little bird.', 3500);
       this.phase = 'wait_hostile'; this.hostileT = this.t + 7;
-    } else if (this.rnd() < 0.6) {
-      this.say('intruder', 'Fighter, this is Russian military flight four four one two: navigation error, turning back to the east.', 1500);
+    } else if (this.scn === 'outbreak') {
+      // the last peacetime morning: he answers, and then the war begins
+      this.say('intruder', 'Fighter, this is Black Cobra. Enjoy your last quiet morning.', 1500);
+      this.phase = 'wait_war'; this.warT = this.t + 9;
+    } else if (t.ace || this.rnd() < 0.6) {
+      this.say('intruder', t.ace ? 'Fighter, this is Black Cobra. A small navigation error... I am turning back. For now. See you again.'
+        : 'Fighter, this is Russian military flight four four one two: navigation error, turning back to the east.', 1500);
       this.beginEscort(t);
     } else {
       this.say('awacs', `${cs}, no answer. Show him the way out: tell him to follow you.`, 1500);
@@ -244,9 +256,24 @@ export class Mission {
     } else { this.say('intruder', 'Wilco, turning.', 1200); this.beginEscort(t); }
   }
   beginEscort(t) { this.phase = 'escort'; this.escortTime = 0; if (t.pilot) t.pilot.leg = 1; }
+  // the war breaks out in the middle of an air policing sortie (the career's last peacetime flight): weapons free,
+  // the intruder attacks, more of them come over the border
+  outbreak(t) {
+    if (this.phase === 'war') return;
+    this.phase = 'war'; this.warMode = true;
+    const g = this.g, cs = g.radio.callsign;
+    this.say('awacs', `All stations, all stations, this is Magic. This is not a drill! Multiple hostile groups crossing the border. ${cs}, weapons free, weapons free!`, 300);
+    g.hud.splash('KITÖRT A HÁBORÚ!', 'ez nem gyakorlat – fegyver szabad', 3);
+    g.sounds.play('caution', 0.7); setTimeout(() => g.sounds.play('caution', 0.7), 600);
+    this.hostileAct = this.weaponsFree = true;
+    for (const a of this.blue) if (a.pilot) a.pilot.holdFire = false;
+    if (t && t.alive) { t.pilot = new AIPilot(t, t.ace ? 'ace' : 'hard', this.area); t.passive = false; }
+    for (const type of ['su35', 'mig29', 'su35']) this.spawnRed({ type, n: 1, power: 'ru' }, 3000);
+    this.render();
+  }
   // the hostile one turns on you
   turnHostile(t) {
-    t.pilot = new AIPilot(t, 'normal', this.area); t.passive = false; this.phase = 'hostile';
+    t.pilot = new AIPilot(t, t.ace ? 'ace' : 'normal', this.area); t.passive = false; this.phase = 'hostile';
     this.say('awacs', `${this.g.radio.callsign}, he is turning on you! Defend yourself. Weapons hold until he fires.`, 400);
   }
   // he fired: a hostile act, weapons free for everybody
@@ -258,13 +285,30 @@ export class Mission {
     this.g.hud.message('HOSTILE ACT – FEGYVER SZABAD', 'warn', 4, 'wf');
   }
   get p() { return this.g.player; }
+  // (the last kill of a fight is drained after the frame in which the fight was already over: the result follows it)
   onEvent(kind, d) {
+    this.event(kind, d);
+    if (kind === 'kill' && this.result) {
+      const r = this.result;
+      r.kills = this.kills.length; r.killTypes = this.kills.slice(); r.redLost = this.redLost;
+      r.rivalDown = !!this.rivalDown; r.rivalBy = this.rivalBy || null; r.rivalWon = !!this.rivalWon;
+      if (this.bombers) r.bombersDown = this.bombers.down;
+    }
+  }
+  event(kind, d) {
     if (kind === 'launch' && this.m.kind === 'intercept' && d.missile && d.missile.shooter && d.missile.shooter.team === 'red') this.hostileActNow();
     if (kind !== 'kill') return;
     const v = d.victim;
     if (v.team === 'red') {
       this.redLost.push(v.spec.id || v.spec.model);
       if (d.killer === this.p) this.kills.push(v.spec.short);
+      if (v.ace) {
+        this.rivalDown = true; this.rivalBy = d.killer === this.p ? 'you' : 'flight';
+        this.say('ace', pickLine(TAUNT.down), 700);
+        if (d.killer === this.p) { this.g.hud.splash(`${v.ace.name.toUpperCase()} LELŐVE!`, 'a rivális katapultált – de még visszajöhet', 3); this.g.sounds.play('medal', 0.7); }
+      }
+      if (v.raider) { this.bombers.down++; if (this.bombers.down >= this.bombers.n) this.say('awacs', `${this.g.radio.callsign}, Magic, last bomber splashed. Home plate is safe!`, 900); }
+      if (this.m.kind === 'intercept' && this.phase === 'war') return;
       if (this.m.kind === 'intercept') {
         // only a shot from your own side is a crime; if the intruder simply crashed, the job is lost, nobody is to blame
         if (d.killer && d.killer.team === 'blue') {
@@ -277,7 +321,8 @@ export class Mission {
       if (this.lead && this.lead.alive && d.killer === this.lead) this.say('lead', 'Splash one!', 200);
     } else if (v.team === 'blue') {
       if (v !== this.p) this.blueLost.push(v.spec.id || v.spec.model);
-      if (v === this.lead) this.say('awacs', `${this.g.radio.callsign}, your lead is down! You have the flight.`, 600);
+      if (v === this.lead && !(this.csar && this.csar.mate === v)) this.say('awacs', `${this.g.radio.callsign}, your lead is down! You have the flight.`, 600);
+      if (v === this.p && d.killer && d.killer.ace) { this.rivalWon = true; this.say('ace', pickLine(TAUNT.win), 1200); }
     }
   }
   // the flight on the runway ahead of you: they roll one row after the other (the front row first), and fly their
@@ -330,8 +375,9 @@ export class Mission {
           this.say('awacs', this.scn === 'liner' ? 'Civil airliner, no flight plan, no radio on guard. Interrogate him on guard frequency.' : 'Copy ID. He does not answer on guard. Interrogate him: ask who he is.', 1500);
           this.expect('interrogate', 60);
         }
-      } else if (this.phase === 'contact' && this.scn === 'hostile' && this.t - this.contactT0 > 40) this.interrogated(t);
+      } else if (this.phase === 'contact' && (this.scn === 'hostile' || this.scn === 'outbreak') && this.t - this.contactT0 > 40) { this.answered = true; this.interrogated(t); }
       else if (this.phase === 'wait_hostile' && this.t > this.hostileT) this.turnHostile(t);
+      else if (this.phase === 'wait_war' && this.t > this.warT) this.outbreak(t);
       else if (this.phase === 'hostile' && !this.hostileAct) {
         // hostile intent without a shot: a radar lock on you, his guns firing, or half a minute of attack manoeuvres
         this.hostileT2 = (this.hostileT2 || 0) + dt;
@@ -358,8 +404,11 @@ export class Mission {
         this.say('awacs', `${this.g.radio.callsign}, reinforcements: ${n} more hostile${n > 1 ? 's' : ''} inbound, bearing ${this.bearingTo(this.red[this.red.length - 1])}.`);
       }
     }
-    if (m.kind !== 'intercept' && !reds.length && this.red.length && !this.reserveRed.length) { this.say('awacs', `${this.g.radio.callsign}, picture clean. Good work, RTB.`); this.finish(true); return; }
-    if (m.kind === 'cap' && this.t > (m.minutes || 8) * 60) { this.say('awacs', 'CAP time complete, RTB.'); this.finish(true); return; }
+    this.twistStep(dt, reds);
+    if ((m.kind !== 'intercept' || this.phase === 'war') && !reds.length && this.red.length && !this.reserveRed.length && !(this.csar && !this.csar.done)) {
+      this.say('awacs', `${this.g.radio.callsign}, picture clean. Good work, RTB.`); this.finish(true, this.phase === 'war' ? 'outbreak' : null); return;
+    }
+    if (m.kind === 'cap' && this.t > (m.minutes || 8) * 60 && !(this.csar && !this.csar.done)) { this.say('awacs', 'CAP time complete, RTB.'); this.finish(true); return; }
     if (this.t > (m.minutes || 12) * 60 + 300) { this.finish(m.kind === 'cap'); return; }
     if (!p.alive && !this.over) this.finish(false, 'killed');
     if (p.ejected && this.g.chute && this.g.chute.landed && !this.over) this.finish(false, 'ejected');
@@ -384,6 +433,83 @@ export class Mission {
     say(`${cs}, Magic, copy. ${n === 2 ? 'Two' : n === 3 ? 'Three' : 'Four'} ${spec.short} scrambled to your position, one minute out.`);
     g.hud.message(`ERŐSÍTÉS ÚTON: ${n} ${spec.short} jön a segítségedre`, 'good', 5, 'backup');
   }
+  // time compression and the transit autopilot (timewarp.js) for a mission flown on its own (the story): the way
+  // to the fight may be short; nothing while a downed mate is covered
+  warpBlock() { return this.csar && !this.csar.done ? 'fedezd a társadat' : ''; }
+  transitTarget() {
+    if (this.embedded || this.over || this.phase !== 'ingress') return null;
+    return { x: this.P.x, y: this.P.y, z: Math.max(this.p.pos.z, 5000), r: 26000, name: this.m.kind === 'intercept' ? 'A CÉLPONT FELÉ' : 'A HARC FELÉ' };
+  }
+  // ---------------------------------------------------------------- the twists (the plan changes in the air)
+  // m.twist: 'bombers' (new tasking: bombers heading for home plate) or 'csar' (your flight mate is hit by a SAM
+  // nobody saw, ejects, and you cover him until the rescue helicopter is there).  It comes a while into the fight.
+  twistStep(dt, reds) {
+    const m = this.m, g = this.g;
+    if (m.twist && !this.twist && this.phase !== 'ingress' && !this.over && (this.kills.length >= 1 || this.t - (this.mergeT || (this.mergeT = this.t)) > 70)) {
+      this.twist = { kind: m.twist };
+      if (m.twist === 'bombers') this.twistBombers();
+      else if (m.twist === 'csar' && !this.twistCsar()) this.twist = { kind: 'none' };
+    }
+    if (this.bombers) {
+      const f = g.terrain.airfield;
+      for (const a of this.red) {
+        if (!a.raider || !a.alive || Math.hypot(a.pos.x - f.x, a.pos.y - f.y) > 4500) continue;
+        // over the base: the bombs fall, the bomber turns for home (out of the picture)
+        this.bombers.through++;
+        g.world.emit('explosion', { pos: V(f.x + 300, f.y + 200, f.elevation), size: 3, ground: true, kind: 'strike' });
+        g.world.aircraft = g.world.aircraft.filter((x) => x !== a); a.alive = false; a.crashed = true;
+        g.hud.message('A BOMBÁZÓ ÁTJUTOTT – bombák a bázison!', 'bad', 5, 'twist');
+        this.say('awacs', `${g.radio.callsign}, Magic, a bomber got through! Home plate is hit.`, 300);
+      }
+    }
+    if (this.csar && !this.csar.done) this.csarStep(dt);
+    void reds;
+  }
+  twistBombers() {
+    const g = this.g, foe = ((this.m.red || [])[0] || {}).power || 'ru';
+    this.bombers = { n: 2, down: 0, through: 0 };
+    for (let i = 0; i < 2; i++) { const a = this.spawnRed({ type: 'bomber', n: 1, power: foe }, 2000 + i * 1500); a.raider = true; }
+    const b = this.red[this.red.length - 1];
+    this.say('awacs', `${g.radio.callsign}, Magic, new tasking! Two bombers, bearing ${this.bearingTo(b)}, heading for home plate. Intercept, intercept!`, 300);
+    g.hud.message('ÚJ FELADAT: 2 BOMBÁZÓ TART A BÁZIS FELÉ – állítsd meg őket!', 'warn', 7, 'twist');
+    g.sounds.play('caution', 0.6);
+    this.render();
+  }
+  twistCsar() {
+    const g = this.g, mate = [this.lead, g.wingman].find((a) => a && a.alive && !a.onGround && a.pos.z - g.terrain.height(a.pos.x, a.pos.y) > 300);
+    if (!mate) return false;
+    const at = mate.pos.clone(); at.z = g.terrain.height(at.x, at.y);
+    this.csar = { mate, at, t: 0, cover: 0, away: 0, need: 90, done: false, who: mate === this.lead ? 'Lead' : 'Two' };
+    g.world.emit('explosion', { pos: mate.pos.clone(), size: 1.3, kind: 'warhead' });
+    mate.takeDamage(mate.hp + 999, null, 'SA-11', g.world);
+    this.say('awacs', `${g.radio.callsign}, Magic, SAM launch! ${this.csar.who} is hit... good chute, good chute! Jolly Green is ninety seconds out. Cover him!`, 400);
+    g.hud.message(`ÚJ FELADAT: ${mate === this.lead ? 'a vezéred' : 'a kísérőd'} katapultált – védd, amíg a mentőhelikopter odaér!`, 'warn', 7, 'twist');
+    g.guide = { c: V(at.x, at.y, at.z + 400), label: 'KATAPULTÁLT PILÓTA' };
+    // they saw the chute too: two of them come for him
+    const foe = ((this.m.red || [])[0] || {}), type = foe.type && foe.type !== 'bomber' ? foe.type : 'su35';
+    for (let i = 0; i < 2; i++) {
+      const a = this.spawnRed({ type, n: 1, power: foe.power || 'ru' }, 1000);
+      a.fm.pos = V(at.x + this.dir.x * (11000 + i * 1200) + i * 900, at.y + this.dir.y * (11000 + i * 1200), Math.max(at.z + 2500, 3500));
+      if (a.pilot) a.pilot.area = { x: at.x, y: at.y, r: 7000, engage: 18000 };
+    }
+    this.render();
+    return true;
+  }
+  csarStep(dt) {
+    const c = this.csar, p = this.p, g = this.g;
+    c.t += dt;
+    const d = Math.hypot(p.pos.x - c.at.x, p.pos.y - c.at.y);
+    if (d < 8000) { c.cover += dt; c.away = 0; } else c.away += dt;
+    if (c.cover >= c.need) {
+      c.done = true; c.result = 'rescued'; g.guide = null;
+      this.say('awacs', `${g.radio.callsign}, Jolly Green has him! Good work, Sandy.`, 300);
+      g.hud.splash('MEGMENTVE!', 'a mentőhelikopter felvette a társadat', 2); g.sounds.play('medal', 0.6);
+    } else if (c.away > 35) {
+      c.done = true; c.result = 'captured'; g.guide = null;
+      this.say('awacs', `${g.radio.callsign}, Magic... we lost him. Enemy troops have reached the chute.`, 300);
+      g.hud.message('A TÁRSADAT ELFOGTÁK – túl messzire mentél', 'bad', 6, 'twist');
+    }
+  }
   finish(won, why = null) {
     if (this.over) return;
     this.over = true;
@@ -392,10 +518,14 @@ export class Mission {
     const status = p.ejected ? 'ejected' : !p.alive ? 'shot_down' : 'ok';
     const lostOwn = p.ejected || !p.alive;
     this.result = {
-      won, why, status, overEnemy, kills: this.kills.length, killTypes: this.kills, playerType: this.m.playerType,
+      won, why, status, overEnemy, kills: this.kills.length, killTypes: this.kills.slice(), playerType: this.m.playerType,
       blueLost: this.blueLost.concat(lostOwn ? [this.m.playerType] : []), redLost: this.redLost,
-      radio: this.calls.expected ? Math.round(100 * this.calls.made / this.calls.expected) : 100, time: this.t,
+      radio: this.calls.expected ? Math.round(100 * this.calls.made / this.calls.expected) : 100, time: this.t, hpLeft: p.alive ? Math.max(0, p.hp / p.spec.hp) : 0,
+      rivalMet: this.red.some((a) => a.ace), rivalDown: !!this.rivalDown, rivalBy: this.rivalBy || null, rivalWon: !!this.rivalWon,
+      twist: this.twist ? this.twist.kind : null, bombersThrough: this.bombers ? this.bombers.through : 0, bombersDown: this.bombers ? this.bombers.down : 0,
+      csar: this.csar ? (this.csar.result || 'captured') : null,
     };
+    if (this.csar && !this.csar.done) { this.csar.done = true; this.g.guide = null; }
     if (this.embedded) {
       this.g.hud.message(won ? 'KÜLDETÉS TELJESÍTVE – térj haza' : 'KÜLDETÉS VÉGE', won ? 'good' : 'warn', 6, 'mission');
       setTimeout(() => this.leave(), 800);
@@ -426,6 +556,9 @@ export class Mission {
     }
     else if (m.kind === 'cap') task = `Tartsd a légteret: ${Math.max(0, Math.round((m.minutes || 8) * 60 - this.t))} s · ellenség: ${reds}`;
     else task = `Ellenséges gépek: ${reds}${this.reserveRed.length ? ` + ${this.reserveRed.length} erősítés úton` : ''} / ${this.red.length + this.reserveRed.length} · a te lelövéseid: ${this.kills.length}`;
+    if (m.kind === 'intercept' && this.phase === 'war') task = `HÁBORÚ – FEGYVER SZABAD · ellenség: ${reds} · a te lelövéseid: ${this.kills.length}`;
+    if (this.csar && !this.csar.done) task = `FEDEZD A TÁRSADAT: maradj 8 km-en belül · a helikopter ${Math.max(0, Math.ceil(this.csar.need - this.csar.cover))} s múlva ér oda · ${task}`;
+    if (this.bombers && this.bombers.down + this.bombers.through < this.bombers.n) task = `BOMBÁZÓK: ${this.bombers.n - this.bombers.down - this.bombers.through} még úton a bázis felé · ${task}`;
     this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div>
       <h3>${m.kind === 'intercept' ? 'Légtérrendészet (QRA)' : m.kind === 'cap' ? 'Légtérvédelmi járőr (CAP)' : m.kind === 'bfm' ? 'Légiharc-gyakorlat (BFM)' : 'Légtérfölény (sweep)'}</h3>
       <p>${m.role === 'wing' ? 'Te vagy a <b>2-es</b>: tartsd a vezér mellett a helyed, és válaszolj a rádión (<kbd>I</kbd>).' : 'Te vezeted a köteléket: a kísérődnek rádión adhatsz parancsot (<kbd>I</kbd>).'}</p>

@@ -8,6 +8,8 @@
 //   6. World War 3 (ww3.js)
 import { V, add, sub, mul, len, norm, qheading, qlook, DEG } from './util.js';
 import { Race } from './race.js';
+import { Grader, Incident, scoreTakeoff, scoreLanding, scoreRing } from './exam.js';
+import { finalGate } from './timewarp.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'dogfight-path';
@@ -21,30 +23,34 @@ export function loadPath() {
 export function savePath(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* private mode */ } }
 
 // ------------------------------------------------------------------ lessons
+// kind: what the Grader scores (school.js School): 'takeoff', 'rings', 'gturn', 'mach', 'land', 'trap', 'cat'
 const takeoff = (extra = '') => ({
-  title: 'Felszállás',
+  kind: 'takeoff', title: 'Felszállás',
   text: `<p>A gép a kifutó elején áll. Tartsd a ${k('Shift')}-et (teljes gáz)${extra}, és amikor a sebesség eléri a felemelkedési
-    sebességet, emeld az egeret (vagy ${k('S')}). 150 m felett húzd be a futóművet: ${k('G')}.</p>`,
+    sebességet, emeld az egeret (vagy ${k('S')}). 150 m felett húzd be a futóművet: ${k('G')}.</p>
+    <p class="hint">Pontozás: elemelkedési sebesség, a pálya tengelye, futómű be időben. Farokütés = pontlevonás.</p>`,
   task: 'Szállj fel, és húzd be a futóművet',
   check: (s) => !s.p.onGround && s.agl > 150 && s.p.fm.gearPos < 0.1,
 });
 const rings = (n, text) => ({
-  title: `Útvonal: ${n} gyűrű`, text: `<p>${text} A következő gyűrűt a borostyán kör mutatja a HUD-on.</p>`,
+  kind: 'rings', title: `Útvonal: ${n} gyűrű`, text: `<p>${text} A következő gyűrűt a borostyán kör mutatja a HUD-on.</p>
+    <p class="hint">Minden gyűrű max. 10 pont: minél közelebb a közepéhez, annál több. A kihagyott gyűrű pontlevonás.</p>`,
   task: `Repülj át mind a ${n} gyűrűn`, setup: (s) => s.startRings(n), check: (s) => s.race && s.race.finished,
   status: (s) => (s.race ? `${s.race.next} / ${n} gyűrű` : ''),
 });
 const gturn = (g, secs) => ({
-  title: `${g} G-s forduló`,
+  kind: 'gturn', title: `${g} G-s forduló`, g,
   text: `<p>Dönts be 60–80°-ra, és húzd az egeret magad felé (vagy ${k('S')}). Tartsd a terhelést ${g} G felett ${secs} másodpercig –
-    a G-ruha közben felfújódik a lábadon. Figyeld a HUD-on a ${k('G')} értéket.</p>`,
+    a G-ruha közben felfújódik a lábadon. Figyeld a HUD-on a ${k('G')} értéket.</p><p class="hint">Pontozás: milyen gyorsan sikerül. A gép G-határa fölött pontlevonás.</p>`,
   task: `Tarts ${g} G-t ${secs} másodpercig`,
   check: (s, dt) => { s.flags.g = s.p.fm.gLoad >= g ? (s.flags.g || 0) + dt : Math.max(0, (s.flags.g || 0) - dt * 2); return s.flags.g >= secs; },
   status: (s) => `G ${s.p.fm.gLoad.toFixed(1)} · ${Math.min(secs, s.flags.g || 0).toFixed(1)} / ${secs} s`,
 });
 const land = {
-  title: 'Leszállás a bázison',
+  kind: 'land', title: 'Leszállás a bázison',
   text: `<p>Repülj vissza a bázisra (cián négyzet a HUD-on). ${k('G')} = futómű ki, ~270 km/h, lassú süllyedés (4 m/s alatt), egyenes
-    szárnyak. A földön ${k('B')} = fék.</p>`,
+    szárnyak. A földön ${k('B')} = fék. Messziről: ${k('5')} = robotpilóta a végső egyenesig.</p>
+    <p class="hint">Pontozás: süllyedés a földetéréskor, a földetérés helye (120–900 m a küszöb után), a tengely, a sebesség.</p>`,
   task: 'Szállj le, és állj meg a betonon',
   check: (s) => s.p.onGround && s.p.speed < 4 && s.g.terrain.airfield.onPaved(s.p.pos.x, s.p.pos.y) && !s.g.carrier.onDeck(s.p.pos.x, s.p.pos.y),
 };
@@ -60,8 +66,8 @@ const COURSES = {
     intro: `A T-38C Talon az Air Force szuperszonikus gyakorló sugárhajtású gépe: két J85-ös hajtómű utánégetővel, Mach 1,08,
       720°/s-os orsózás. Ezzel készülsz fel a vadászgépekre (most érkezik az utódja, a T-7A Red Hawk).`,
     steps: [takeoff(' – a 100% után még egy Shift = utánégető'), rings(8, 'Alacsony útvonal a dombok között.'),
-      { title: 'Hangsebesség', text: `<p>Emelkedj 6–8 km-re, kapcsold be az utánégetőt, és enyhe zuhanásban gyorsíts át 1,0 Mach fölé. A HUD-on az ${k('M')} sor
-        mutatja. Ez az első szuperszonikus repülésed!</p>`, task: 'Érd el a Mach 1,0-t', check: (s) => s.p.fm.mach >= 1.0,
+      { kind: 'mach', title: 'Hangsebesség', text: `<p>Emelkedj 6–8 km-re, kapcsold be az utánégetőt, és enyhe zuhanásban gyorsíts át 1,0 Mach fölé. A HUD-on az ${k('M')} sor
+        mutatja. Ez az első szuperszonikus repülésed!</p><p class="hint">Pontozás: mennyi idő alatt.</p>`, task: 'Érd el a Mach 1,0-t', check: (s) => s.p.fm.mach >= 1.0,
         status: (s) => `M ${s.p.fm.mach.toFixed(2)}` },
       gturn(5, 5), land],
   },
@@ -70,13 +76,13 @@ const COURSES = {
     intro: `A T-45C Goshawk a Navy hordozóképes gyakorlógépe (a brit Hawk alapján): megerősített futómű, fékezőhorog. A képzés
       csúcsa a hordozós minősítés (Carrier Qualification): leszállás a fékezőkötélre és katapultos felszállás.`,
     steps: [takeoff(), rings(8, 'Útvonal a tenger felé.'), gturn(5, 5),
-      { title: 'Hordozós leszállás (CQ)', spawn: (s) => s.approach(),
+      { kind: 'trap', title: 'Hordozós leszállás (CQ)', spawn: (s) => s.approach(),
         text: `<p>A hordozó mögött vagy, 6 km-re. A <b>MEATBALL</b> jelző (jobbra) mutatja a siklópályát: a sárga gömb a zöld vonal
           felett = túl magasan, alatta = túl alacsonyan. „BALRA / JOBBRA” = igazodj a ferde leszállófedélzethez (351°).</p>
           <p>Futómű kint, ~250 km/h, egyenletes süllyedés. A fedélzeten a fékezőhorog beakad a kötélbe (a 3. a legjobb). Ha nem
-          akad be (BOLTER): teljes gáz és újra!</p>`,
+          akad be (BOLTER): teljes gáz és újra!</p><p class="hint">Pontozás: 3. kötél 60, 2. / 4. 40, 1. 25 pont; minden bolter −15.</p>`,
         task: 'Szállj le a hordozóra fékezőkötéllel', setup: (s) => s.approach(), check: (s) => s.flags.trap },
-      { title: 'Katapultos felszállás', text: `<p>A fedélzeti személyzet a katapulthoz vontatott. Adj teljes gázt (${k('Shift')} tartva),
+      { kind: 'cat', title: 'Katapultos felszállás', text: `<p>A fedélzeti személyzet a katapulthoz vontatott. Adj teljes gázt (${k('Shift')} tartva),
           és a katapult 2,5 másodperc alatt kilő. Utána húzd fel az orrot, és ${k('G')} = futómű be.</p>`,
         task: 'Indulj el a katapultról', check: (s) => s.flags.cat },
     ],
@@ -85,7 +91,7 @@ const COURSES = {
 
 // career (radio: true): before the take-off the tower has to clear you, and before the landing too
 const clearance = {
-  title: 'Engedély a toronytól',
+  kind: 'clear', title: 'Engedély a toronytól',
   text: `<p>Mielőtt egy métert is gurulnál, a toronnyal beszélsz. Nyomd meg röviden az ${k('I')}-t (lista, beírás – vagy a szám),
     vagy tartsd nyomva, és mondd ki angolul:</p><ol><li><b>REQUEST TAXI</b> – gurulási engedély</li><li><b>READY FOR TAKEOFF</b> – a pálya elején, felszállási engedély</li></ol>
     <p>A torony válaszát a bal felső sarokban olvasod és hallod. Engedély nélkül felszállni szabálysértés!</p>`,
@@ -101,43 +107,77 @@ const landRadio = {
   check: (s) => land.check(s) && s.rf.clear,
   status: (s) => `INBOUND ${s.rf.inbound ? '✓' : '·'} · GEAR DOWN ${s.rf.land ? '✓' : '·'} · CLEAR ${s.rf.clear ? '✓' : '·'}`,
 };
+// an emergency (bird strike, engine fire): the rest of the exam is off, the jet has to come home
+const emergencyLand = (radio) => ({
+  ...(radio ? landRadio : land), kind: 'land', emergency: true, title: 'VÉSZHELYZET – vissza a bázisra!',
+  text: `<p><b>A vizsga többi része elmarad: most az számít, hogyan hozod haza a gépet.</b></p>
+    <ol><li>Rádión: <b>MAYDAY</b> (${k('I')}) – a torony szabaddá teszi a pályát, a tűzoltók készenlétben.</li>
+    <li>Fordulj a bázis felé (cián négyzet), tartsd a sebességet – a hajtómű most kevesebbet tud.</li>
+    <li>Futómű ki (${k('G')}), szállj le, állj meg${radio ? ', és jelentsd: <b>CLEAR OF RUNWAY</b>' : ''}.</li></ol>`,
+  task: 'MAYDAY, vissza a bázisra, szállj le épségben',
+});
 
 export class School {
-  constructor(game, course, onDone, { radio = false } = {}) {
-    this.g = game; this.key = course; this.onDone = onDone;
+  // opts: radio (the career's course: clearances and calls), incidents (what goes wrong this time: [{kind, when}]),
+  // firstSolo (the first flight alone: the moment is celebrated), title (the grade sheet's)
+  constructor(game, course, onDone, { radio = false, incidents = [], firstSolo = false } = {}) {
+    this.g = game; this.key = course; this.onDone = onDone; this.radioOn = radio;
     const c = COURSES[course];
     // the radio course: the tower clearance first, the landing with the calls; the jets start on the runway
-    this.course = radio ? { ...c, steps: [clearance, ...c.steps.map((st) => (st === land ? landRadio : st))] } : c;
+    this.course = radio ? { ...c, steps: [clearance, ...c.steps.map((st) => (st === land ? landRadio : st))] } : { ...c, steps: c.steps.slice() };
     this.takeoffIdx = radio ? 1 : 0;
+    this.grader = new Grader(game, c.name);
+    this.plan = incidents.slice(); this.incident = null; this.firstSolo = firstSolo;
     this.rf = { taxi: false, takeoff: false, inbound: false, land: false, clear: false, made: 0, bad: 0 };
     if (radio) {
       this.off = game.radio.onCall((call) => {
         const p = this.p;
-        if (call.id === 'request_taxi') this.rf.taxi = true;
-        else if (call.id === 'ready_takeoff') { if (this.rf.taxi) this.rf.takeoff = true; else { this.rf.bad++; return; } }
-        else if (call.id === 'inbound') this.rf.inbound = true;
-        else if (call.id === 'gear_down' && p.fm.gearPos > 0.9) this.rf.land = true;
-        else if (call.id === 'clear_runway' && p.onGround && p.speed < 8) this.rf.clear = true;
-        else return;
-        this.rf.made++;
+        if (this.incident) this.incident.heard(call);
+        const once = (k, label) => { if (!this.rf[k]) { this.rf[k] = true; this.rf.made++; this.grader.add(`RÁDIÓ: ${label}`, 5, 5); } };
+        if (call.id === 'request_taxi') once('taxi', 'REQUEST TAXI');
+        else if (call.id === 'ready_takeoff') { if (this.rf.taxi) once('takeoff', 'READY FOR TAKEOFF'); else { this.rf.bad++; this.grader.fault('SORREND: előbb gurulás', 3); } }
+        else if (call.id === 'inbound') once('inbound', 'INBOUND');
+        else if (call.id === 'gear_down') { if (p.fm.gearPos > 0.9) once('land', 'GEAR DOWN'); else if (!this.rf.land) this.grader.fault('GEAR DOWN – de nincs kint', 3); }
+        else if (call.id === 'clear_runway' && p.onGround && p.speed < 8) once('clear', 'CLEAR OF RUNWAY');
       });
     }
     this.panel = $('tutorial'); this.panel.hidden = false;
-    this.race = null; this.flags = {}; this.deadTime = 0;
-    game.onTrap = () => { this.flags.trap = true; };
-    game.onCatapult = () => { this.flags.cat = true; };
+    this.race = null; this.flags = {}; this.deadTime = 0; this.t = 0;
+    game.onTrap = (n) => {
+      this.flags.trap = true;
+      if (this.step.kind === 'trap' && !this.flags.trapScored) { this.flags.trapScored = true; this.grader.add(`${n}. FÉKEZŐKÖTÉL`, { 3: 60, 2: 40, 4: 40, 1: 25 }[n] || 25, 60); }
+    };
+    game.onBolter = () => { if (this.step.kind === 'trap') this.grader.fault('BOLTER', 15); };
+    game.onCatapult = () => { this.flags.cat = true; if (this.step.kind === 'cat') this.grader.add('KATAPULT', 10, 10); };
     this.start(0);
   }
   get p() { return this.g.player; }
   get agl() { return this.p.pos.z - this.g.terrain.height(this.p.pos.x, this.p.pos.y); }
   get step() { return this.course.steps[this.i]; }
   start(i) {
-    this.i = i; this.done = false; this.doneTime = 0; this.flags = {};
+    this.i = i; this.done = false; this.doneTime = 0; this.flags = {}; this.stepT = 0;
     if (this.race) { this.race.dispose(); this.race = null; }
     // after the take-off lesson every restart is in the air near the base
     if (i > this.takeoffIdx) this.g.opts.airStart = true;
     if (this.step.setup) this.step.setup(this);
+    // the incidents that wait for this lesson: the gear and the go-around arm themselves on the landing
+    for (const inc of this.plan) if (!inc.started && inc.when === this.step.kind && ['gear', 'goaround', 'waveoff'].includes(inc.kind)) this.trigger(inc);
     this.render();
+  }
+  // something goes wrong now
+  trigger(inc) {
+    inc.started = true;
+    if (this.incident) this.incident.dispose();
+    const g = this.g, f = g.terrain.airfield;
+    this.incident = new Incident(g, inc.kind, { grader: this.grader, who: 'tower', field: f, carrier: g.carrier,
+      onChange: () => this.render(), onClear: () => { if (inc.kind === 'waveoff') this.reattack(); } }).start();
+    // a failure in the air: the rest of the exam is off, the jet has to come home
+    if (inc.kind === 'bird' || inc.kind === 'fire') {
+      if (this.race) { this.race.dispose(); this.race = null; }
+      this.course = { ...this.course, steps: [...this.course.steps.slice(0, this.i + 1), emergencyLand(this.radioOn)] };
+      this.done = false; this.doneTime = 0;
+      this.next();
+    }
   }
   // a ring course from where the jet is now, the way it is heading
   startRings(n) {
@@ -158,6 +198,12 @@ export class School {
     p.controls.throttle = 0.62; fm.engine = 0.62;
     this.g.cam.reset(p);
   }
+  // after a wave-off: the LSO brings you round again (the picture fades, you are back on the glide slope)
+  reattack() {
+    const fade = $('fade');
+    if (fade) fade.classList.add('on');
+    setTimeout(() => { this.approach(); if (fade) fade.classList.remove('on'); this.g.hud.message('ÚJRA A SIKLÓPÁLYÁN – most már tiszta a fedélzet', 'info', 4, 'incident'); }, 900);
+  }
   // the game asks after a crash: back to the start of this lesson
   respawn() {
     const g = this.g;
@@ -165,22 +211,31 @@ export class School {
     g.spawnPlayer();
     this.start(this.i);
     if (this.step.spawn) this.step.spawn(this);
+    if (this.step.emergency && this.incident) this.incident.start();         // the emergency is not over
+  }
+  onEvent(kind, d) {
+    if (kind === 'message' && d.to === this.p && d.text === 'FAROKÜTÉS!') this.grader.fault('FAROKÜTÉS', 20);
   }
   update(dt) {
-    const s = this.step;
-    if (!this.p.alive) {                       // crashed: a few seconds, then this lesson again
+    const s = this.step, p = this.p, g = this.g;
+    this.t += dt; this.stepT += dt;
+    if (!p.alive) {                       // crashed: a few seconds, then this lesson again
+      if (!this.crashed) { this.crashed = true; this.grader.fault('LEZUHANTÁL', 25); }
       this.deadTime += dt;
-      if (this.deadTime > 3) { this.deadTime = 0; this.respawn(); }
+      if (this.deadTime > 3) { this.deadTime = 0; this.crashed = false; this.respawn(); }
       return;
     }
     // taking off without clearance: the tower is not amused
-    if (this.rf && this.off && !this.rf.takeoff && !this.p.onGround && !this.rf.warned) {
-      this.rf.warned = true; this.rf.bad++;
-      this.g.radio.say('tower', `${this.g.radio.callsign}, you departed without a clearance! Call me next time.`, 300);
+    if (this.rf && this.off && !this.rf.takeoff && !p.onGround && !this.rf.warned) {
+      this.rf.warned = true; this.rf.bad++; this.grader.fault('ENGEDÉLY NÉLKÜL SZÁLLTÁL FEL', 20);
+      g.radio.say('tower', `${g.radio.callsign}, you departed without a clearance! Call me next time.`, 300);
     }
+    this.scoreFlight(dt);
+    if (this.incident) this.incident.update(dt);
     if (this.race) this.raceStep(dt);
     if (!this.done && s.check && s.check(this, dt)) {
-      this.done = true; this.g.sounds.play('splash', 0.6); this.g.hud.message('FELADAT TELJESÍTVE', 'good', 2.5, 'school');
+      this.done = true; g.sounds.play('splash', 0.6); g.hud.message('FELADAT TELJESÍTVE', 'good', 2.5, 'school');
+      this.scoreDone(s);
       this.render();
     }
     if (this.done) {
@@ -190,13 +245,59 @@ export class School {
       const el = this.panel.querySelector('.tut-status');
       if (el) el.textContent = s.status(this);
     }
+    const sc = this.panel.querySelector('.tut-score');
+    if (sc && this.stepT % 0.5 < dt) sc.textContent = this.grader.line();
+    const ie = this.panel.querySelector('.tut-incident');
+    if (ie && this.incident && this.stepT % 0.25 < dt) ie.textContent = this.incident.status();
+    this.wasGround = p.onGround;
+  }
+  // the moments that are scored while flying: the lift-off, the gear, over-G, the touchdown (and a bounce)
+  scoreFlight(dt) {
+    const p = this.p, s = this.step, f = this.g.terrain.airfield, F = this.flags;
+    if (s.kind === 'takeoff' && !F.lifted && !p.onGround && this.wasGround === true && this.agl > 2) {
+      F.lifted = true; F.liftT = this.t;
+      this.grader.addAll(scoreTakeoff({ ias: p.fm.ias, vRot: p.spec.rotateIas || 60, offset: p.pos.x - f.x }));
+      if (this.firstSolo) {
+        this.g.hud.splash('ELSŐ EGYEDÜLI REPÜLÉS!', 'a hátsó ülés üres – most minden rajtad múlik', 3);
+        this.g.sounds.play('medal', 0.7);
+        this.g.radio.say('tower', `${this.g.radio.callsign}, first solo. The sky is yours. Good luck!`, 1200);
+      }
+    }
+    if (F.lifted && !F.gearScored && p.fm.gearPos < 0.1) { F.gearScored = true; const t = this.t - F.liftT; this.grader.add('FUTÓMŰ BE', t <= 15 ? 10 : t <= 30 ? 6 : 2, 10, `${Math.round(t)} s az elemelkedés után`); }
+    if (s.kind === 'gturn' && !F.overG && p.fm.gLoad > p.spec.gMax * 1.02) { F.overG = true; this.grader.fault('TÚLTERHELÉS', 10, `${p.fm.gLoad.toFixed(1)} G`); }
+    if (s.kind === 'land') {
+      if (p.onGround && this.wasGround === false && !F.touched) {
+        F.touched = true; F.touchT = this.t;
+        if (this.incident) this.incident.touchdown();
+        if (f.onPaved(p.pos.x, p.pos.y)) {
+          const vApp = (p.spec.rotateIas || 60) * (p.spec.trainer && p.spec.noAB ? 1.28 : 1.42);
+          this.grader.addAll(scoreLanding({ sink: p.fm.sinkRate || 0, along: p.pos.y - (f.y - 1500), offset: p.pos.x - f.x, ias: p.fm.ias, vApp }));
+        } else this.grader.fault('A PÁLYÁN KÍVÜL', 30);
+      }
+      if (F.touched && !p.onGround && !F.bounce && this.agl > 1.5 && this.t - F.touchT < 6) { F.bounce = true; this.grader.fault('PATTANÁS', 10); }
+    }
+  }
+  // a lesson done: what it was worth
+  scoreDone(s) {
+    const t = this.stepT;
+    if (s.kind === 'gturn') this.grader.add(`${s.g} G FORDULÓ`, t <= 20 ? 20 : t <= 40 ? 14 : 8, 20, `${Math.round(t)} s alatt`);
+    else if (s.kind === 'mach') this.grader.add('HANGSEBESSÉG', t <= 100 ? 20 : t <= 180 ? 14 : 8, 20, `${Math.round(t)} s alatt`);
+    else if (s.kind === 'land') this.grader.add(s.emergency ? 'MEGÁLLTÁL – ÉPEN' : 'MEGÁLLTÁL A BETONON', 10, 10);
   }
   raceStep(dt) {
     const prev = this.prevPos || this.p.pos.clone();
     this.prevPos = this.p.pos.clone();
     const ev = this.race.update(dt, this.p, prev);
-    if (ev === 'ring' || ev === 'finish') this.g.sounds.play('splash', 0.35);
-    else if (ev === 'miss') this.g.hud.message('MELLÉ! Fordulj vissza a gyűrűhöz', 'warn', 2, 'race');
+    if (ev === 'ring' || ev === 'finish') {
+      const n = this.race.next, pts = scoreRing(this.race.lastOff || 0, this.race.R);
+      this.grader.add(pts >= 10 ? `GYŰRŰ ${n} – TELITALÁLAT` : `GYŰRŰ ${n}`, pts, 10, `${Math.round(this.race.lastOff || 0)} m a közepétől`);
+      // a bird strike waits for the middle of the course
+      for (const inc of this.plan) if (!inc.started && inc.when === 'rings' && n >= (inc.at || 3) && ev === 'ring') { this.trigger(inc); return; }
+    } else if (ev === 'miss') {
+      const key = this.race.next;
+      if (this.flags.missAt !== key) { this.flags.missAt = key; this.flags.misses = (this.flags.misses || 0) + 1; this.grader.fault('GYŰRŰ MELLETT', 5); }
+      this.g.hud.message('MELLÉ! Fordulj vissza a gyűrűhöz', 'warn', 2, 'race');
+    }
   }
   next() {
     if (this.i + 1 < this.course.steps.length) {
@@ -206,23 +307,39 @@ export class School {
     } else this.finish();
   }
   enter() {}                                 // Enter does not skip: these are exams
+  // time compression (timewarp.js): only on the way home, never while something is scored or burning
+  warpBlock() {
+    if (this.incident && this.incident.active && !this.incident.done) return 'vészhelyzet – most te repülsz';
+    return this.step.kind === 'land' && !this.step.emergency ? '' : 'vizsga – valós időben';
+  }
+  // the transit autopilot: home to the final approach on the landing lesson, while the base is far
+  transitTarget() {
+    if (this.step.kind !== 'land' || this.step.emergency) return null;
+    const gate = finalGate(this.g.terrain.airfield), p = this.p;
+    return Math.hypot(gate.x - p.pos.x, gate.y - p.pos.y) > 6000 ? gate : null;
+  }
   finish() {
     if (this.finished) return;
     this.finished = true;
     if (this.race) { this.race.dispose(); this.race = null; }
+    if (this.incident) this.incident.dispose();
     if (this.off) this.off();
     this.panel.hidden = true;
-    this.g.school = null; this.g.tutorial = null; this.g.onTrap = null; this.g.onCatapult = null;
+    this.g.school = null; this.g.tutorial = null; this.g.onTrap = null; this.g.onCatapult = null; this.g.onBolter = null;
     const radio = this.off ? Math.round(100 * this.rf.made / Math.max(1, this.rf.made + this.rf.bad + (this.rf.inbound ? 0 : 1))) : undefined;
-    if (this.onDone) this.onDone(this.key, { radio });
+    const incidents = this.plan.filter((x) => x.started).map((x) => x.kind);
+    if (this.onDone) this.onDone(this.key, { radio, exam: this.grader.result(), incidents });
   }
   render() {
     const s = this.step, n = this.course.steps.length;
+    const inc = this.incident && this.incident.active && !this.incident.done;
     this.panel.innerHTML = `
       <div class="tut-head"><span>${this.course.short} · ${this.i + 1} / ${n}</span><span class="tut-bar"><i style="width:${(this.i + (this.done ? 1 : 0)) / n * 100}%"></i></span></div>
       <h3>${s.title}</h3>${this.i === 0 ? `<p><i>${this.course.intro}</i></p>` : ''}${s.text}
+      ${inc ? `<div class="tut-task alarm"><b>VÉSZHELYZET</b><span class="tut-incident">${this.incident.status()}</span></div>` : ''}
       <div class="tut-task ${this.done ? 'done' : ''}"><b>${this.done ? 'KÉSZ' : 'FELADAT'}</b>${s.task}</div>
       <div class="tut-status"></div>
+      <div class="tut-score">${this.grader.line()}</div>
       <div class="tut-foot">${this.course.name} · Esc = menü (a képzés innen folytatható)</div>`;
   }
 }

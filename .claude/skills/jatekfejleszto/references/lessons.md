@@ -60,6 +60,11 @@ Each item: what went wrong → what fixed it → why it matters in general.
 - Old start buttons got hidden by the new screen and broke the test scripts → keep test entry points
   (`#q-play`) stable, or update the scripts in the same change.
 
+- A mission's last kill is drained from the event queue after the frame in which the fight was already judged over:
+  the result must be updated by late kill events (Mission.onEvent), or the last kill / the rival's defeat is lost.
+- Opening a screen from code (tests) can leave the quick-start screen over the flight: every full-screen panel hides
+  the others it can sit on.
+
 ## Process
 - Ask before going live (main / GitHub Pages) every time, in its own paragraph.
 - Do not stop at "it compiles": look at screenshots, step frames through an explosion, compare before/after.
