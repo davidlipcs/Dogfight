@@ -5,7 +5,7 @@
 // The result has the same form as assets/terrain.json (a height grid + the air base), so flying, landing, the AI
 // and the weapons work on it unchanged.  The air base goes on the flattest ground near the middle (levelled),
 // the carrier on open sea nearby if there is any.
-import { cityNear, paintCity } from './landmarks.js';
+import { cityNear, paintCity, carveRivers } from './landmarks.js';
 import { clamp } from './util.js';
 import { pickSite, SURFACE, PAD } from './sites.js';
 import { paintLand } from './landpaint.js';
@@ -253,7 +253,7 @@ export async function buildWorld({ lat, lon, name, site = null, size = 102400, r
   const frame = geoFrame(lat, lon), half = size / 2, n = res + 1, cell = size / res;
   onProgress('Domborzat letöltése…', 0);
   const { grid } = await elevationGrid(frame, size, res, (f) => onProgress('Domborzat letöltése…', f * 0.4));
-  deepen(grid, n, cell);
+  deepen(grid, n, cell); carveRivers(grid, n, cell, half, frame, lat, lon);
   const town = cityNear(lat, lon), tl = town && frame.toLocal(town.lat, town.lon), real = town && town.base && !site && frame.toLocal(...town.base), field = placeAirfield(grid, n, cell, half, real && Math.max(Math.abs(real[0]), Math.abs(real[1])) < 23000 ? real : null, town ? { x: tl[0], y: tl[1], r: town.r } : null);
   levelBase(grid, n, cell, half, field);
   const carrier = placeCarrier(grid, n, cell, half, field);

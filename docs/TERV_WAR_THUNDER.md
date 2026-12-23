@@ -128,3 +128,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.21 Városvédelem haverokkal | kész | `front.js`, `city.js` |
 | 7.22 Háborús küldetések haverokkal | kész | `front.js`, `careermode.js` |
 | 7.23 Városok Blenderben (nevezetességek, házak) | kész | `citypack.js`, `houses.js`, `city_*.py` |
+| 7.24 A város a háborúban (rombolás, légiriadó, mutatványok) | kész | `cityfx.js`, `stunts.js`, `swarm.js` |

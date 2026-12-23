@@ -1033,6 +1033,21 @@ A nevezetességek és a házak Blenderben készülnek, kódból.
   lassul, a város magától kisebb körben rajzolódik (`pace`).
 - Ha a csomag nem töltődik le vagy a böngésző nem tudja kibontani, a régi, kódból épített nevezetességek látszanak.
 
+### 6.47 A város a háborúban (`cityfx.js`, `city.js`, `stunts.js`)
+
+- **Rombolás:** minden földi robbanást (`render.js handleEvent`) megkap a város. A bomba a háztömböt romtömbre cseréli; a
+  nevezetesség az első találattól kormos és ég, három után lyuk szakad benne (`landmarks.js breakAt`: kráter, elvágott híd vagy
+  letört torony; a shader vágja ki). Új meccsnél minden újra áll (`heal`).
+- **Tűz:** legfeljebb 26 tűz füsttel; éjjel a hat legelső megvilágítja a közeli falakat (`FIRES`).
+- **Légiriadó:** 90 másodperccel az érkezés előtt sziréna (WebAudio, a távolsággal halkul), éjjel a város elsötétít; a végén
+  hosszú egyenletes hang és visszajön a fény. A háztetőkről nyomjelzők és repesz-felhők lövik a támadókat (csak látvány, az
+  igazi légvédelem: `ground.js`).
+- **Vegyes támadás** (`swarm.js MixedMission`, a Főváros védelme kártyán „mind egyszerre”): drónok, mögöttük robotrepülők, és egy
+  másik irányból bombázók. A jelentés kiírja, hány százalékban maradt épen a város és hány háztömb dőlt romba.
+- **Alacsonyan a város felett:** a házak és a nevezetességek a saját gépednek tömörek. A hidak alatt, az Eiffel-torony lábai
+  között, a Diadalíven vagy a Tower Bridge tornyai között átrepülve KP jár (meccsenként egyszer), és megvan a „Hídbújó” érem.
+  A folyómeder 8 m-rel mélyebb a partnál (`carveRivers`), ezért van hely a hidak alatt.
+
 ## 7. A modellek (Blender)
 
 ![F/A-18E elölről (Blender-render)](../models/fa18/previews/fa18_front.png)
@@ -1153,6 +1168,8 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (rajzolás, éjszakai fények, Budapest) |
 | `js/citypack.js` | a Blenderben készült városi modellek betöltése, közös anyaguk (éjszakai ablakok, díszkivilágítás, korom) |
 | `js/houses.js` | a házak: városterv, parkok, kirajzolás három részletességgel, romok |
+| `js/cityfx.js` | rombolás, tüzek, sziréna, elsötétítés, légvédelmi tűz a város felett |
+| `js/stunts.js` | ütközés az épületekkel, átrepülés a hidak alatt |
 | `js/landmarks2.js` | a többi világváros nevezetességei (Párizs, London, New York, Tokió…) |
 | `js/newspaper.js` | újságcímlap a kiemelkedő bevetésekről, valódi fotóval |
 | `js/scud.js` | rakétavadászat: ballisztikusrakéta-indítók visszaszámlálással |
@@ -1339,6 +1356,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 91 | Városvédelem haverokkal | hét város közös védelme a szobában, nappal vagy éjjel, tíz támadás a nevezetességek ellen |
 | 92 | Háborús küldetések haverokkal | légi csata és elfogás a szobával a hadi térképről, az eredmény a gazda háborújába számít |
 | 93 | Városok Blenderben | 74 nevezetesség újraépítve, körülöttük igazi városok: bérházak, sorházak, felhőkarcolók, parkok, éjjel világító ablakok |
+| 94 | A város a háborúban | rombolás, tűzfény, sziréna, elsötétítés, vegyes támadás, átrepülés a hidak alatt |
 
 ---
 

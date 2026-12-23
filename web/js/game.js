@@ -35,6 +35,7 @@ import { Carrier, DECK_Z } from './carrier.js';
 import { buildWorld, PLACES } from './world.js';
 import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
+import { Stunts } from './stunts.js';
 import { FrontBattle } from './front.js';
 import { townHere, TOWN_PLACES } from './city.js';
 import { HungarianWar } from './hungary.js';
@@ -490,13 +491,13 @@ class Game {
   get simMode() { return !!this.opts && this.opts.mode === 'sim' && !this.opts.tutorial && !this.opts.benchmark; }
   // a new match on the same scene (terrain, models and the renderer stay)
   newMatch(opts) {
-    this.opts = opts;
+    this.opts = opts; this.stunts = new Stunts(this);
     this.base.walker.leave(); this.base.dispose(); this.base.jetsOnGround = [];
     const v = this.view;
     for (const vis of v.visuals.values()) v.scene.remove(vis.root);
     for (const mv of v.missileVis.values()) v.scene.remove(mv.mesh);
     v.visuals.clear(); v.missileVis.clear();
-    v.fx.clear(); v.wrecks.clear();
+    v.fx.clear(); v.wrecks.clear(); if (v.landmarks) { v.landmarks.guard = null; v.landmarks.heal(); }
     for (const c of v.chutes) c.dispose();
     v.chutes = []; if (v.scene.userData.troops) v.scene.userData.troops.dispose(); if (v.scene.userData.boom) v.scene.userData.boom.dispose();          // (paratroopers of a war mission: para.js)
     if (this.replay) this.stopReplay(false);
@@ -2314,6 +2315,7 @@ class Game {
   }
   gameFlow(dt) {
     const st = this.state, p = this.player;
+    if (this.stunts) this.stunts.step(dt);                     // (houses are solid; flying under the bridges)
     if (this.front) this.front.step(dt);                       // (the base is attacked while you are down, too)
     if (!p.alive) return;
     // the match's numbers (arcade.js): time in the air, gun rounds fired

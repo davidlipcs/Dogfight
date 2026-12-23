@@ -5,6 +5,8 @@
 //   cityMaterial({ flood })  a material; .userData.night(0..1) switches its windows and floodlights on
 const url = (name) => (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[name]) || `assets/${name}`;
 const packs = {};
+// the fires of the town (cityfx.js): x, y, z, strength; they light the walls near them
+export const FIRES = { list: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) };
 export function loadPack(id) {
   if (packs[id]) return packs[id]; if (typeof DecompressionStream === 'undefined') return Promise.resolve(null);
   return (packs[id] = (async () => {
@@ -31,18 +33,23 @@ export function citySheet(which = 'sheet') {
 }
 
 // flood: lamps at the foot of the building light its walls at night (landmarks); without it only the windows shine
-export function cityMaterial({ flood = 0, soot = false, sheet = 'sheet' } = {}) {
-  const S = citySheet(sheet), m = new THREE.MeshLambertMaterial({ map: S.map, vertexColors: true, emissiveMap: S.lit, emissive: 0x000000, side: THREE.DoubleSide }), U = { uNight: { value: 0 }, uFlood: { value: flood }, uSoot: { value: soot ? 1 : 0 } };
+// bite: a hole blown in it (landmarks.js breakAt): [kind, x, y, size, height] kind 1 a crater from above, 2 a bridge cut in two, 3 its top gone
+export function cityMaterial({ flood = 0, soot = false, sheet = 'sheet', bite = null } = {}) {
+  const S = citySheet(sheet), m = new THREE.MeshLambertMaterial({ map: S.map, vertexColors: true, emissiveMap: S.lit, emissive: 0x000000, side: THREE.DoubleSide }), U = { uNight: { value: 0 }, uFlood: { value: flood }, uSoot: { value: soot ? 1 : 0 }, uWin: { value: 1 }, uFire: { value: FIRES.list }, uBite: { value: new THREE.Vector4(...(bite || [0, 0, 0, 0]).slice(0, 4)) }, uBiteH: { value: bite ? bite[4] || 0 : 0 } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vCp; varying vec3 vCn;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n vCp = position; vCn = normal;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uNight, uFlood, uSoot; varying vec3 vCp; varying vec3 vCn;\nvoid main() {')
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vCp; varying vec3 vCn; varying vec3 vCw;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n vCp = position; vCn = normal;\n#ifdef USE_INSTANCING\n vCw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;\n#else\n vCw = (modelMatrix * vec4(position, 1.0)).xyz;\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uNight, uFlood, uSoot, uWin, uBiteH; uniform vec4 uFire[6]; uniform vec4 uBite; varying vec3 vCp; varying vec3 vCn; varying vec3 vCw;
+void main() {
+ if (uBite.x > 0.0) { float w = 4.0 * sin(vCp.x * 0.31 + 1.0) * sin(vCp.y * 0.27) + 3.0 * sin(vCp.x * 0.83 + vCp.y * 0.71) + 1.6 * sin(vCp.x * 1.9 - vCp.y * 2.3); float d = distance(vCp.xy, uBite.yz);
+  if (uBite.x < 1.5) { if (vCp.z > 2.5 + max(0.0, d + w - uBite.w * 0.4) * 1.5 + w * 0.3) discard; } else if (uBite.x < 2.5) { if (abs(vCp.y - uBite.z) + w * 0.6 < uBite.w && vCp.z > -6.0) discard; } else if (vCp.z > uBiteH + w * 1.4 + (vCp.x - uBite.y) * 0.35) discard; }`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * 2.0;\n if (uSoot > 0.0) { float q = sin(vCp.x * 0.23 + 1.7) * sin(vCp.y * 0.19) + 0.6 * sin(vCp.z * 0.31 + vCp.x * 0.11); diffuseColor.rgb *= mix(vec3(0.30, 0.28, 0.27), vec3(0.62, 0.58, 0.55), smoothstep(-0.6, 0.9, q)); }')
       .replace('#include <emissivemap_fragment>', `if (uNight > 0.0) {
-        vec3 w = texture2D(emissiveMap, vUv).rgb; totalEmissiveRadiance = w * uNight * (uSoot > 0.0 ? 0.08 : 1.0);
-        if (uFlood < 0.0) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.3) * uNight * (0.34 * exp(-max(vCp.z, 0.0) / 7.0) + 0.02);          // (the glow of the street lamps)
-        if (uFlood > 0.0) { vec3 n = normalize(vCn); float h = clamp(vCp.z / 90.0, 0.0, 1.0), k = (0.62 + 0.24 * n.x + 0.16 * n.y - 0.34 * max(n.z, 0.0)) * (1.12 - 0.5 * h); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * k * uFlood * uNight; }
-      }`);
+        vec3 w = texture2D(emissiveMap, vUv).rgb; totalEmissiveRadiance = w * uNight * uWin * (uSoot > 0.0 ? 0.06 : 1.0);
+        if (uFlood < 0.0) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.3) * uNight * uWin * (0.34 * exp(-max(vCp.z, 0.0) / 7.0) + 0.02);          // (the glow of the street lamps)
+        if (uFlood > 0.0) { vec3 n = normalize(vCn); float h = clamp(vCp.z / 90.0, 0.0, 1.0), k = (0.62 + 0.24 * n.x + 0.16 * n.y - 0.34 * max(n.z, 0.0)) * (1.12 - 0.5 * h); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * k * uFlood * uNight * uWin; }
+      }
+      for (int i = 0; i < 6; i++) if (uFire[i].w > 0.0) { vec3 q = uFire[i].xyz - vCw; float r = length(q); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.42, 0.13) * uFire[i].w * (0.25 + 0.75 * uNight) * exp(-r / 42.0); }`);
   };
-  m.customProgramCacheKey = () => 'city'; m.userData.night = (v) => { U.uNight.value = v; m.emissiveIntensity = 1; }; return m;
+  m.customProgramCacheKey = () => 'city'; m.userData.night = (v) => { U.uNight.value = v; m.emissiveIntensity = 1; }; m.userData.lights = (v) => { U.uWin.value = v; }; return m;
 }

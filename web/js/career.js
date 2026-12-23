@@ -15,6 +15,7 @@ export const ACHIEVEMENTS = [
   { id: 'wave5', name: 'Kitartó', desc: 'Érd el az 5. hullámot' },
   { id: 'stealth', name: 'Raptor-vadász', desc: 'Lőj le egy F-22A-t' },
   { id: 'duel3', name: 'Párbajhős', desc: 'Nyerj 3 párbajt egymás után' },
+  { id: 'stunt', name: 'Hídbújó', desc: 'Repülj át egy híd alatt vagy egy nevezetességen át' },
   { id: 'survivor', name: 'Túlélő', desc: 'Túlélés módban érd el a 4. hullámot' },
   { id: 'veteran', name: 'Veterán', desc: 'Lelövés Nehéz vagy Ász fokozaton' },
   { id: 'team', name: 'Csapatjátékos', desc: 'A kísérőd lelő egy ellenséget' },

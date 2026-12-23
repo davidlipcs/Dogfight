@@ -1446,6 +1446,7 @@ export class SceneView {
   rand3(s) { const r = this.world.rnd; return V(r.uniform(-s, s), r.uniform(-s, s), r.uniform(-s, s)); }
   handleEvent(kind, d) {
     const fx = this.fx, R = Math.random;
+    if (kind === 'explosion' && d.ground && this.landmarks) this.landmarks.boom(d.pos, d.size || 1, d.kind);          // (the town: cityfx.js)
     if (kind === 'explosion') fx.explosion(d.pos, d.size || 1, { ground: d.ground, kind: d.kind, linger: d.smoke || (d.kind === 'crash' ? 24 : d.kind === 'strike' ? 15 : 0) });
     else if (kind === 'tankfire') {                    // a tank fires: a tongue of flame, the dust it kicks up, a drifting puff
       if (this.camera.position.distanceTo(d.pos) > 9000) return;
@@ -1823,7 +1824,7 @@ export class SceneView {
   // a real-world map (world.js info) - with a Google key, the photorealistic 3D tiles over it
   setGeo(info) {
     if (this.landmarks) { this.landmarks.dispose(); this.landmarks = null; }
-    if (info && !this.googleKey) this.landmarks = new Landmarks(this.scene, this.terrain, info, this.groundTex && this.groundTex.image);          // (Google's 3D cities have their own)
+    if (info && !this.googleKey) this.landmarks = new Landmarks(this.scene, this.terrain, info, this.groundTex && this.groundTex.image, this);          // (Google's 3D cities have their own)
     if (this.gtiles) { this.gtiles.dispose(); this.gtiles = null; }
     this.geo = info;
     if (info && this.googleKey) this.gtiles = new GoogleTiles(this, this.googleKey, info, this.quality);

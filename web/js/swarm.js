@@ -90,7 +90,7 @@ export class SwarmMission extends RaidMission {
     this.render();
   }
   event(kind, d) {
-    const v = d && d.victim, ours = kind === 'kill' && this.bombs && this.bombs.includes(v), n = this.kills.length;
+    const v = d && d.victim, ours = kind === 'kill' && this.bombs && this.bombs.includes(v) && v.pilot instanceof SwarmPilot, n = this.kills.length;
     super.event(kind, d);
     if (!ours) return;
     // it blows up in the air; a drone is not an air victory
@@ -110,6 +110,27 @@ export class SwarmMission extends RaidMission {
     this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${this.town ? `${this.town.name} védelme: ${this.drones ? 'drónraj' : 'robotrepülők'}` : this.drones ? 'Drónraj elfogása' : 'Robotrepülők elfogása'}</h3>
       <p>${this.drones ? 'Lassúak (190 km/h) és alacsonyan jönnek: vedd vissza a gázt, féklap, és rövid sorozatokkal lődd őket. A rakétáidat tartsd meg a robotrepülőkre.' : 'Száz méteren, 770 km/h-val jönnek: vágj eléjük, és hátulról vagy oldalról lőj rakétával.'}</p>
       <div class="tut-task ${this.over ? 'done' : act && e !== null && e < 45 ? 'alarm' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : 'FELADAT'}</b>${act ? `<b>${act}</b> jön még · az első becsapódás: <b>${mmss(e ?? 0)}</b>` : 'Nincs több!'}</div>
-      <div class="tut-foot">Lelőve: ${this.dead} (te: ${this.mineN}) · átjutott: ${this.dropped} · a ${this.town ? 'város' : 'bázis'} légvédelme is lövi őket</div>`;
+      <div class="tut-foot">Lelőve: ${this.dead} (te: ${this.mineN}) · átjutott: ${this.dropped} · a ${this.town ? 'város' : 'bázis'} légvédelme is lövi őket${this.city ? ` · <b>${this.town.name}: ${this.city.health()}%</b>` : ''}</div>`;
+  }
+}
+
+// everything at once: drones to keep the guns busy, cruise missiles behind them, and from another side the bombers
+export class MixedMission extends SwarmMission {
+  constructor(g, m, onEnd) { super(g, { ...m, raid: { ...m.raid, type: 'geran', n: 10 } }, onEnd); this.first = 8; this.second = 4; this.heavy = this.m.skill === 'easy' ? 2 : 3; this.n = this.first + this.second + this.heavy; this.render(); }
+  briefLine() { return `${this.g.radio.callsign}, Magic: a combined attack on ${this.town ? this.town.en : 'home plate'}! Drones first, cruise missiles behind them, bombers from another direction. Good luck!`; }
+  sendHeavy() {
+    const n = this.heavy, side = Math.random() < 0.5 ? -1 : 1, a = side * (0.8 + Math.random() * 0.4), d = this.dir, keep = { type: this.type, spec: this.spec, fast: this.fast, dir: this.dir, startD: this.startD, n: this.n, escortList: this.escortList, escorts: this.escorts, area: this.escortArea }; this.heavy = 0;
+    this.type = this.m.foe === 'cn' ? 'h6' : 'tu95'; this.spec = BANDITS[this.type]; this.fast = Math.min(255, 300 * (this.spec.mach || 0.75) * 0.92); this.dir = V(d.x * Math.cos(a) - d.y * Math.sin(a), d.x * Math.sin(a) + d.y * Math.cos(a), 0); this.n = n; this.escortList = []; this.startD = Math.min(this.room(this.base, this.dir), 42000);
+    RaidMission.prototype.spawnBombers.call(this); Object.assign(this, { type: keep.type, spec: keep.spec, fast: keep.fast, dir: keep.dir, startD: keep.startD, n: keep.n, escortList: keep.escortList, escorts: keep.escorts, escortArea: keep.area });
+    this.g.hud.message(`BOMBÁZÓK! ${n} db ${BANDITS[this.m.foe === 'cn' ? 'h6' : 'tu95'].short} közeledik ${side > 0 ? 'balról' : 'jobbról'}, nagy magasságban`, 'bad', 7, 'raid3'); this.render();
+  }
+  endStep(dt, reds) { if (this.launched && this.heavy) { const act = this.active(), e = act.length ? Math.min(...act.map((a) => a.pilot.eta)) : 0; if (!act.length || e < 125) this.sendHeavy(); } return super.endStep(dt, reds); }
+  active() { const L = super.active(); return L; }
+  render() {
+    if (this.quiet || !this.panel || !this.bombs || this.heavy === undefined) return; const A = this.launched ? this.active() : [], dr = A.filter((a) => a.pilot instanceof SwarmPilot).length + (this.launched ? 0 : this.first) + this.second, bo = A.filter((a) => !(a.pilot instanceof SwarmPilot)).length + this.heavy, e = this.eta(), mm = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+    this.panel.innerHTML = `<div class="tut-head"><span>${this.m.title || 'Bevetés'}</span></div><h3>${this.town ? `${this.town.name} védelme: vegyes támadás` : 'Vegyes támadás'}</h3>
+      <p>Elöl a lassú drónok jönnek: azokat gépágyúval lődd. Mögöttük robotrepülők, és egy másik irányból, magasan a bombázók: a rakétáidat rájuk tartogasd.</p>
+      <div class="tut-task ${this.over ? 'done' : A.length && e !== null && e < 45 ? 'alarm' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : 'FELADAT'}</b>${dr + bo ? `<b>${dr}</b> drón és rakéta, <b>${bo}</b> bombázó · az első becsapódás: <b>${mm(e ?? 0)}</b>` : 'Nincs több!'}</div>
+      <div class="tut-foot">Lelőve: ${this.dead + this.down} · átjutott: ${this.dropped}${this.city ? ` · <b>${this.town.name}: ${this.city.health()}%</b>` : ''} · erősítés: <kbd>I</kbd></div>`;
   }
 }

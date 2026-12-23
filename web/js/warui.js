@@ -15,7 +15,7 @@ export const jetName = (k) => JET[k] || String(k).toUpperCase();
 const MONTHS = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
 export const warDate = (day) => { const d = new Date(Date.UTC(2027, 2, 1 + day)); return `${d.getUTCFullYear()}. ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}.`; };
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const NEWS_V = 6;
+const NEWS_V = 7;
 const pic = (t) => { const p = `war/m_${t}.jpg`; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`; };
 const SHORT = { baltic: 'Baltikum', poland: 'Lengyel határ', blacksea: 'Fekete-tenger', arctic: 'Északi-fok', hungary: 'Kárpátok', alaska: 'Bering-szoros', taiwan: 'Tajvani-szoros', scs: 'Dél-kínai-tenger', japan: 'Japán-tenger', siberia: 'Amur', atlantic: 'Izland', india: 'Himalája' };
 
@@ -438,7 +438,7 @@ export class WarUI {
       <li>🛸 <b>Drónrajok és robotrepülők</b> támadják a bázisokat – és 🪂 <b>légideszant</b> szállhat le a hátatokban.</li>
       <li>🛰 <b>AWACS-gépek</b> köröznek az ellenséges frontok mögött: lopakodj oda, és lődd le őket. A mi <b>E–3-asainkat</b> pedig te védheted meg.</li>
       <li>🚀 <b>Ballisztikusrakéta-indítók</b> készülnek a frontok mögött: üsd ki őket, mielőtt lőnek – és hazafelé egy <b>tartálygépről</b> tankolhatsz is.</li>
-      <li>🏙 <b>Fővárosok</b> a térképen: Budapest, Varsó, Tajpej és Tokió felé bombázók és drónok indulnak. Védd meg az Országházat, a Lánchidat és a többi nevezetességet!</li>
+      <li>🏙 <b>Fővárosok</b> a térképen: Budapest, Varsó, Tajpej és Tokió felé bombázók és drónok indulnak. Igazi utcák és házak várnak: légiriadókor elsötétül a város, és ha átjutnak a bombázók, házak dőlnek romba.</li>
       <li>👥 <b>Haverokkal:</b> nyiss szobát a főmenüben, és a légi csatákat meg a bombázók elfogását együtt repülhetitek – az eredmény a te háborúdba számít.</li>
       <li>⚔ <b>Párbaj:</b> akit kétszer lelősz a riválisaid közül, az kihív – csak ti ketten, a hegyek között.</li>
       <li>🚁 A csatákban <b>harci helikopterek</b> is részt vesznek.</li>

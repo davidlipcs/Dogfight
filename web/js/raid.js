@@ -168,7 +168,7 @@ export class RaidMission extends Mission {
   // seconds until the first one lets go
   eta() { if (!this.launched) return this.clock; const L = this.active().map((a) => (a.pilot && a.pilot.eta !== undefined ? a.pilot.eta : null)).filter((x) => x !== null); return L.length ? Math.min(...L) : null; }
   extra() {
-    return { ...(this.city ? { city: { id: this.city.id, name: this.town.name, acc: this.town.acc, hit: this.city.hit.slice() } } : {}), bombers: this.n, bombersThrough: this.dropped, bombersLost: this.own ? this.down : 0, bombersDown: this.own ? 0 : this.down, time: this.t - (this.airT || 0), raider: this.type,
+    return { ...(this.city ? { city: { id: this.city.id, name: this.town.name, acc: this.town.acc, hit: this.city.hit.slice(), health: this.city.health(), homes: this.city.homes } } : {}), bombers: this.n, bombersThrough: this.dropped, bombersLost: this.own ? this.down : 0, bombersDown: this.own ? 0 : this.down, time: this.t - (this.airT || 0), raider: this.type,
       targets: this.site ? this.site.units.filter((u) => u.team === 'red' && u.def.primary).length : 0, destroyed: this.site ? this.site.units.filter((u) => u.team === 'red' && u.def.primary && u.deadAt !== null).length : 0 };
   }
   render() {
@@ -179,7 +179,7 @@ export class RaidMission extends Mission {
     this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${own ? 'Bombázóink kísérése' : this.town ? `${this.town.name} védelme` : 'Bombázók elfogása'}</h3>
       <p>${own ? 'Maradj a bombázók közelében, és tartsd távol tőlük az elfogó vadászokat.' : `${this.spec.name}: hátulról a farok-lövész visszalő – oldalról, alulról vagy szemből támadj. A megsérült bombázó visszafordul.`}</p>
       <div class="tut-task ${this.over ? 'done' : !own && act && e !== null && e < 60 ? 'alarm' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : 'FELADAT'}</b>${task}</div>
-      <div class="tut-foot">${own ? `Ellenséges vadászok: ${reds}` : `Lelőve: ${this.down} · visszafordult: ${this.turned} · átjutott: ${this.dropped} · kísérők: ${reds}`} · erősítés: <kbd>I</kbd> REQUEST BACKUP</div>`;
+      <div class="tut-foot">${own ? `Ellenséges vadászok: ${reds}` : `Lelőve: ${this.down} · visszafordult: ${this.turned} · átjutott: ${this.dropped} · kísérők: ${reds}${this.city ? ` · <b>${this.town.name}: ${this.city.health()}%</b>` : ''}`} · erősítés: <kbd>I</kbd> REQUEST BACKUP</div>`;
   }
 }
 void AIPilot;
