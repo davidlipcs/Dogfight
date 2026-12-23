@@ -13,6 +13,7 @@ import { addHole, clearHoles, tearOff, mendAll, updateCut, splitOf, PIECES } fro
 import { Sky, SkyEnvironment, FOG, CLOUD, cloudPuffMaterial, cloudPuffAtlas } from './atmo.js';
 import { VolumeClouds, CLOUD_SHADOW } from './vclouds.js';
 import { Post } from './post.js';
+import { Landmarks } from './landmarks.js';
 import { GroundView, storeModel, STORE_MODELS } from './groundmodels.js';
 import { buildDeck } from './flightdeck.js';
 import { WeatherFx, weatherTime, visibility, WEATHER } from './weather.js';
@@ -1786,6 +1787,7 @@ export class SceneView {
       if (this.groundView) this.groundView.dispose();
       this.groundView = w.ground ? new GroundView(w.ground, this.scene, this.terrain, this) : null; this.groundSrc = w.ground;
     }
+    if (this.landmarks) this.landmarks.update(this.camera.position, this.quality === 'low', this.stars.visible);
     if (this.groundView) this.groundView.update(w.time, this.lodPoint || this.camera.position);          // (lodPoint: what the targeting camera looks at)
 
     for (const f of w.flares) {
@@ -1820,6 +1822,8 @@ export class SceneView {
   }
   // a real-world map (world.js info) - with a Google key, the photorealistic 3D tiles over it
   setGeo(info) {
+    if (this.landmarks) { this.landmarks.dispose(); this.landmarks = null; }
+    if (info && !this.googleKey) this.landmarks = new Landmarks(this.scene, this.terrain, info);          // (Google's 3D cities have their own)
     if (this.gtiles) { this.gtiles.dispose(); this.gtiles = null; }
     this.geo = info;
     if (info && this.googleKey) this.gtiles = new GoogleTiles(this, this.googleKey, info, this.quality);

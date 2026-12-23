@@ -20,6 +20,7 @@ import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustO
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
 import { Grader, Incident, sheetHtml, scoreReply, gradeOf, INCIDENT_NAME } from './exam.js';
 import { story, drawPaper, loadImg, savePaper } from './newspaper.js';
+import { cityNear } from './landmarks.js';
 import { RIVAL, RIVALS, TAUNT, pickLine } from './aces.js';
 
 const $ = (id) => document.getElementById(id);
@@ -697,6 +698,7 @@ export class CareerMode {
       parked: pickTypes(this.war.powers[ord.foe].fleet, 5), flattop: !!(u && u.kind === 'fleet' && /kötelék/i.test(u.name)),
       target: o.type === 'escort' ? (this.placeOf(o).site || {}).kind : null, title: `${u ? u.name : f.name}: ${textOf(this.war, o).name}`,
       callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident, weather: weatherOf(this.war, o.front) };
+    if (o.type === 'air' && !x.alert) { const c = cityNear(f.lat, f.lon, 20); if (c) m.over = [c.lat, c.lon]; }          // (the battle is over the capital)
     this.applyFlight(m, ord.flight);
     if (ord.rival) m.portraits.ace = portraitUrl((RIVALS[ord.foe] || RIVAL).portrait);
     return m;

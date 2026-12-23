@@ -6,7 +6,7 @@ import { ADJ, FRONT_IN, RAIDER_HU, isSwarm, isDrop, unitOf, distDeg, working } f
 const home = 'Hozd haza a gépet épen (legalább 60%)';
 export const MISSIONS = {
   air: { name: 'Légi csata', icon: '✈', kind: 'air', rec: ['f22', 'f15', 'f35'], goals: ['Tisztítsd meg a légteret', 'Legalább 2 saját légi győzelem', home],
-    desc: (c) => `Ellenséges vadászok ${c.where}. Szerezzétek meg a légi fölényt: utána a csapataink napokig erősebb támogatást kapnak.` },
+    desc: (c) => `Ellenséges vadászok ${c.o && c.o.front === 'hungary' ? 'Budapest felett' : c.where}. Szerezzétek meg a légi fölényt: utána a csapataink napokig erősebb támogatást kapnak.` },
   cas: { name: 'Csapataink támogatása', icon: '🛡', kind: 'strike', rec: ['f16', 'f35', 'fa18'], goals: ['Verjétek vissza a támadó páncélosokat', 'Legalább 4 saját harckocsi maradjon meg', home],
     desc: (c) => `A csapataink tűzharcban állnak: ${c.unit ? c.unit.name : 'ellenséges páncélosok'} támad. Üsd ki a piros harckocsikat, mielőtt áttörnek – de vigyázz, a kék jelek a mieink!` },
   army: { name: 'Csapás a csapatokra', icon: '💥', kind: 'strike', rec: ['f16', 'f35', 'fa18'], goals: ['Pusztítsd el az oszlop nagy részét', 'Ne tartson tovább 8 percnél', home],

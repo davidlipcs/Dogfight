@@ -90,7 +90,8 @@ export class Mission {
     const lim = g.terrain.half - 12000;
     const P = this.P = this.fightAt(f, dir, lim);
     this.dir = norm(sub(P, V(f.x, f.y, 0)), dir);
-    if (m.war) { this.homeGuns(); if (m.war.type === 'air') this.battleBelow(); }
+    if (m.war) { this.homeGuns(); if (m.war.type === 'air' && !m.over) this.battleBelow();          // (no tanks in the middle of a city)
+      }
     this.area = { x: P.x, y: P.y, r: 20000, engage: 36000 };
     g.nav.zone = { ...this.area }; g.state.missionLine = (m.title || 'BEVETÉS').toUpperCase();   // the HUD's zone mark: the fight
     const p = g.player, far = m.airborne ? this.runIn(P, m.airDist || 46000) : 16000, start = add(P, mul(this.dir, -far));
@@ -209,7 +210,8 @@ export class Mission {
   // how far back along the way in there is still map
   runIn(P, d) { const lim = this.g.terrain.half - 4500; while (d > 16000 && (Math.abs(P.x - this.dir.x * d) > lim || Math.abs(P.y - this.dir.y * d) > lim)) d -= 1000; return d; }
   // where it is fought: 24 km from the base on the enemy's side (strike.js: at its target; raid.js: on the bombers' way)
-  fightAt(f, dir, lim) { return V(clamp(f.x + dir.x * 24000, -lim, lim), clamp(f.y + dir.y * 24000, -lim, lim), 0); }
+  fightAt(f, dir, lim) { const W = this.g.worldInfo, q = this.m.over && W && W.frame && W.frame.toLocal(...this.m.over); if (q && Math.hypot(q[0] - f.x, q[1] - f.y) > 9000) return V(clamp(q[0], -lim, lim), clamp(q[1], -lim, lim), 0);          // (over a city)
+    return V(clamp(f.x + dir.x * 24000, -lim, lim), clamp(f.y + dir.y * 24000, -lim, lim), 0); }
   // the war: your own side's air defence stands around the base (or sails with the carrier)
   homeGuns() {
     const g = this.g, w = g.world, skill = { easy: 0.25, normal: 0.55, hard: 0.8, ace: 1 }[this.m.skill] ?? 0.55;

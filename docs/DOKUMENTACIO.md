@@ -962,6 +962,15 @@ Minden módban egyformán (az Arcade-ban is).
   írja a bevetés adataiból (típus, front, győzelmek, veszteség), a szélső hasáb a hadi tábla legfrissebb hírei.
 * „Mentés képként”: PNG letöltés, telefonon a megosztás ablaka. Kattintásra nagyítható. A címek az Eredmények fülön gyűlnek (`s.papers`), képet nem mentünk.
 
+### 6.41 Nevezetességek a valódi helyükön (`landmarks.js`)
+
+* Budapest: Országház, Lánchíd, Budavári Palota, Mátyás-templom és Halászbástya, Szent István-bazilika, Erzsébet, Szabadság és Margit híd, Citadella a
+  Szabadság-szoborral, Puskás Aréna. Kódból épített modellek (épületenként egy háló, 700–4900 háromszög), a `CITIES` valódi koordinátáin és irányában.
+* Nappal árnyékot vetnek, éjjel díszkivilágítást kapnak, és ég a város kb. 5000 lámpája, külön sorban a Duna két partján (egyetlen pontfelhő).
+  Távolról (17–22 km, alacsony fokozaton kb. feleennyi) nem rajzolódnak. Nem ütközhetők. Google 3D térképnél (saját kulccsal) kimaradnak.
+* A repülőtér város mellé kerül: Budapestnél a valódi Tököl helyére. A magyar front légi csatája a főváros felett zajlik (`m.over`).
+* Ha nincs műholdkép, a festett talajra a város és a Duna is rákerül (`paintCity`). Új város: egy sor a `CITIES`-be és modellek a `BUILD`-be.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1079,6 +1088,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (Budapest) |
 | `js/newspaper.js` | újságcímlap a kiemelkedő bevetésekről, valódi fotóval |
 | `js/scud.js` | rakétavadászat: ballisztikusrakéta-indítók visszaszámlálással |
 | `js/hungary.js` | a háború magyar pilótaként, saját mentéssel |
@@ -1257,6 +1267,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 84 | Rakétavadászat | Iszkander- és DF–17-indítók felállítható rakétával, visszaszámlálás, füstoszlopos indítás; új támadás a térképen és egyedi küldetés |
 | 85 | Címlapon vagy! | újságcímlap a remek bevetések után, fotóval a gépedről, menthető és megosztható |
 | 86 | HUD-üzenetek helye | az üzenetek a számoszlopok fölött, sötét csíkon állnak, a hosszúak összemennek, a feladatkártya mellől balra húzódnak (`hud.js` `drawMessages`) |
+| 87 | Budapest 3D-ben | Országház, Lánchíd, Vár, hidak, bazilika a valódi helyükön, éjszakai kivilágítással; a magyar légi csata a főváros felett |
 
 ---
 

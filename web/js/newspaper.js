@@ -9,7 +9,7 @@ const QUOTES = ['„Csak a dolgunkat végeztük”', '„A földi személyzeté 
 
 // the words for a sortie: c = { type, raid, front, unit, r, op, name, rank, callsign, jet }
 export function story(c) {
-  const r = c.r, k = r.kills || 0, who = `${c.name} ${RANKS[c.rank || 0]}`, last = c.name.split(' ')[0], where = FRONT_IN[c.front] || 'a fronton', raid = c.raid || '';
+  const r = c.r, k = r.kills || 0, who = `${c.name} ${RANKS[c.rank || 0]}`, last = c.name.split(' ')[0], where = c.front === 'hungary' && c.type === 'air' ? 'Budapest felett' : FRONT_IN[c.front] || 'a fronton', raid = c.raid || '';
   const T = {
     air: [k >= 2 ? `${cap(num(k))} gépet lőtt le ${last} ${RANKS[c.rank || 0]}` : 'Miénk az ég!', `megtisztította a légteret ${where}`],
     intercept: /geran/.test(raid) ? ['Levadászták a drónrajt!', `megállította a bázisaink felé tartó drónrajt`] : /kh101|cj20/.test(raid) ? ['Egy rakéta sem ért célba', 'robotrepülőket fogott el alacsonyan, nagy sebességgel'] : /il76|y20/.test(raid) ? ['Kudarcba fulladt a légideszant', 'szállítógépeket állított meg, mielőtt az ejtőernyősök kiugorhattak'] : raid === 'hunters' ? ['Megmentették Magicot!', 'megvédte az E–3-as légtérellenőrző gépet a vadászok hullámaitól'] : ['Egy bombázó sem jutott át!', 'bombázókat fogott el, mielőtt elérték volna a célpontjukat'],

@@ -5,6 +5,7 @@
 // The result has the same form as assets/terrain.json (a height grid + the air base), so flying, landing, the AI
 // and the weapons work on it unchanged.  The air base goes on the flattest ground near the middle (levelled),
 // the carrier on open sea nearby if there is any.
+import { cityNear, paintCity } from './landmarks.js';
 import { clamp } from './util.js';
 import { pickSite, SURFACE, PAD } from './sites.js';
 import { paintLand } from './landpaint.js';
@@ -154,9 +155,11 @@ const at = (g, n, cell, half, x, y) => {
 // the base's footprint (runway N-S at x, taxiway and apron to the east): x -120 .. +620, y -1650 .. +1650
 const FOOT = [-120, 620, -1650, 1650];
 
-function placeAirfield(grid, n, cell, half) {
+// near: [x, y] of a real airfield to use; city: { x, y, r } to stay out of (landmarks.js)
+function placeAirfield(grid, n, cell, half, near = null, city = null) {
   let best = null;
   for (let cy = -24000; cy <= 24000; cy += 1000) for (let cx = -24000; cx <= 24000; cx += 1000) {
+    if ((near && Math.hypot(cx - near[0], cy - near[1]) > 3500) || (city && Math.hypot(cx - city.x, cy - city.y) < city.r)) continue;
     let lo = 1e9, hi = -1e9, sum = 0, sum2 = 0, k = 0;
     for (let sy = 0; sy <= 8; sy++) for (let sx = 0; sx <= 4; sx++) {
       const h = at(grid, n, cell, half, cx + FOOT[0] + (FOOT[1] - FOOT[0]) * sx / 4, cy + FOOT[2] + (FOOT[3] - FOOT[2]) * sy / 8);
@@ -244,7 +247,7 @@ export async function buildWorld({ lat, lon, name, site = null, size = 102400, r
   onProgress('Domborzat letöltése…', 0);
   const { grid } = await elevationGrid(frame, size, res, (f) => onProgress('Domborzat letöltése…', f * 0.4));
   deepen(grid, n, cell);
-  const field = placeAirfield(grid, n, cell, half);
+  const town = cityNear(lat, lon), tl = town && frame.toLocal(town.lat, town.lon), real = town && !site && frame.toLocal(...town.base), field = placeAirfield(grid, n, cell, half, real && Math.max(Math.abs(real[0]), Math.abs(real[1])) < 23000 ? real : null, town ? { x: tl[0], y: tl[1], r: town.r } : null);
   levelBase(grid, n, cell, half, field);
   const carrier = placeCarrier(grid, n, cell, half, field);
   // a strike's target area (sites.js): on the right kind of ground on the enemy's side; an airfield or a plant gets a
@@ -273,6 +276,7 @@ export async function buildWorld({ lat, lon, name, site = null, size = 102400, r
   onProgress('Műholdképek letöltése…', 0.5);
   const sat = await paintImagery(ctx, texSize, frame, size, (f) => onProgress('Műholdképek letöltése…', 0.5 + f * 0.44));
   if (sat.ok < sat.all) { onProgress('A táj kifestése…', 0.95); await new Promise((r) => setTimeout(r, 0)); paintUnder(ctx, texSize, [[field.x, field.y, ...FOOT], ...(spot && PAD[spot.kind] ? [[spot.x, spot.y, ...PAD[spot.kind]]] : [])], grid, n, cell, half, lat, lon); }
+  if (!sat.ok) paintCity(ctx, texSize, half, frame, lat, lon);          // (no picture at all: the town and its river are drawn)
   let max = -1e9;
   for (let i = 0; i < grid.length; i++) if (grid[i] > max) max = grid[i];
   // the land around it up to the horizon (only to look at): 330 km, 1.5 km cells, a small texture

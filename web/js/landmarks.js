@@ -1,0 +1,127 @@
+// Famous buildings in 3D at their real places on the map (world.js): Budapest first.  Built in code, each one merged mesh
+// with vertex colours; near ones are drawn, far ones not.  At night they are floodlit, as in life.  Not collidable.
+//   CITIES   where they stand: lat, lon, yaw (degrees, clockwise from north: the way the building's long axis points)
+//   RIVERS   drawn into the painted ground when there is no satellite picture (world.js paintCity)
+import { THREE } from './util.js';
+import { fuse } from './bombers.js';
+
+const PI = Math.PI, STONE = 0xd8d0bf, STONE2 = 0xc4baa6, SLATE = 0x5a4a44, SLATE2 = 0x6d5a50, DARK = 0x4a463f, COPPER = 0x71897c, GOLD = 0xc9a24a, IRON = 0x4b5a55, ROAD = 0x55565a, WHITE = 0xd4d5d0, GREEN = 0x4d7a5c, TILE = 0x9c5a3e;
+const T = (g, x, y, z) => { g.translate(x, y, z); return g; };
+// w across (x), l along (y), h up from z
+const box = (w, l, h, c, x = 0, y = 0, z = 0, a = 0) => { const g = new THREE.BoxGeometry(w, l, h); if (a) g.rotateZ(a); return [T(g, x, y, z + h / 2), null, c]; };
+const cyl = (r, h, c, x = 0, y = 0, z = 0, n = 12, r2 = r, a = 0) => { const g = new THREE.CylinderGeometry(r2, r, h, n); g.rotateX(PI / 2); if (a) g.rotateZ(a); return [T(g, x, y, z + h / 2), null, c]; };
+const spire = (r, h, c, x, y, z, n = 4) => cyl(r, h, c, x, y, z, n, 0.02, n === 4 ? PI / 4 : 0);
+// a roof over w x l: the ridge runs along y and is k of the length (1: gables, 0: a pyramid)
+function roof(w, l, h, c, x = 0, y = 0, z = 0, k = 0.8) {
+  const a = w / 2, b = l / 2, r = b * k, P = [[-a, -b, 0], [a, -b, 0], [a, b, 0], [-a, b, 0], [0, -r, h], [0, r, h]], F = [[0, 1, 4], [1, 2, 5], [1, 5, 4], [2, 3, 5], [3, 0, 4], [3, 4, 5]], v = []; for (const f of F) for (const i of f) v.push(...P[i]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return [T(g, x, y, z), null, c];
+}
+const across = (w, l, h, c, x, y, z, k) => { const q = roof(l, w, h, c, 0, 0, 0, k); q[0].rotateZ(PI / 2); T(q[0], x, y, z); return q; };
+const lathe = (pts, c, x = 0, y = 0, z = 0, n = 20) => { const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), n); g.rotateX(PI / 2); return [T(g, x, y, z), null, c]; };
+// a straight member between two points
+function beam(p, q, t, c, t2 = t) { const a = new THREE.Vector3(...p), b = new THREE.Vector3(...q), d = b.clone().sub(a), L = d.length(), g = new THREE.BoxGeometry(t, L, t2); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return [T(g, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2), null, c]; }
+// dark window slits along a wall: n of them from y0 to y1 at x (or along x at y)
+const slits = (n, x, y0, y1, z, h, w = 1.6, c = DARK) => Array.from({ length: n }, (_, i) => box(0.5, w, h, c, x, y0 + (y1 - y0) * (i + 0.5) / n, z));
+const slitsX = (n, y, x0, x1, z, h, w = 1.6, c = DARK) => Array.from({ length: n }, (_, i) => box(w, 0.5, h, c, x0 + (x1 - x0) * (i + 0.5) / n, y, z));
+
+export const BUILD = {
+  // the Hungarian Parliament: 268 m along the Danube, the ribbed dome of 96 m in the middle, a forest of small spires
+  parliament() {
+    const P = [box(62, 272, 16, STONE2, 0, 0, -12), box(34, 236, 24, STONE, 0, 0, 4), roof(36, 238, 15, SLATE, 0, 0, 28, 0.94), box(8, 244, 12, STONE2, -26, 0, 4), box(8, 244, 12, STONE2, 26, 0, 4)];
+    for (const s of [-1, 1]) {
+      // the end pavilions, the two chambers with four turrets each
+      P.push(box(66, 30, 23, STONE, 0, s * 119, 4), across(68, 31, 13, SLATE, 0, s * 119, 27, 0.6)); for (const x of [-30, 30]) for (const y of [106, 132]) P.push(box(5, 5, 30, STONE, x, s * y, 4), spire(3.9, 13, SLATE2, x, s * y, 34));
+      P.push(box(56, 40, 33, STONE, 0, s * 60, 4), across(57, 41, 21, SLATE, 0, s * 60, 37, 0.62)); for (const x of [-27, 27]) for (const y of [41, 79]) P.push(box(6, 6, 45, STONE, x, s * y, 4), box(7.2, 7.2, 1.4, STONE2, x, s * y, 46), spire(4.8, 19, SLATE2, x, s * y, 49));
+    }
+    P.push(box(66, 50, 32, STONE, 0, 0, 4), across(67, 50, 12, SLATE, 0, 0, 36, 0.7)); for (const x of [-31, 31]) for (const y of [-23, 23]) P.push(box(5.5, 5.5, 44, STONE, x, y, 4), spire(4.3, 17, SLATE2, x, y, 48));
+    P.push(cyl(18.5, 20, STONE, 0, 0, 36, 16), cyl(19.6, 1.6, STONE2, 0, 0, 55, 16), lathe([[18.2, 0], [18, 6], [16.4, 12], [13.2, 17.6], [8.6, 22], [4.4, 24.6], [3.4, 25.4]], SLATE2, 0, 0, 56.6, 16), cyl(3.1, 6.4, STONE, 0, 0, 81, 8), spire(3.4, 9.6, SLATE2, 0, 0, 87.4, 8), cyl(0.25, 3, GOLD, 0, 0, 96, 6));
+    for (let k = 0; k < 16; k++) { const a = (k + 0.5) / 16 * PI * 2, c = Math.cos(a), n = Math.sin(a); P.push(box(1.7, 1.7, 23, STONE2, c * 19.2, n * 19.2, 36), spire(1.3, 6.5, STONE2, c * 19.2, n * 19.2, 59), box(1.4, 1.4, 11, DARK, Math.cos(a + PI / 16) * 18.4, Math.sin(a + PI / 16) * 18.4, 40, a + PI / 16)); for (let i = 0; i < 4; i++) { const z = [57, 63, 69, 74.5, 79][i], z2 = [57, 63, 69, 74.5, 79][i + 1], R = [18.5, 18, 16.3, 13.1, 8.4], r1 = R[i], r2 = R[i + 1]; P.push(beam([c * r1, n * r1, z], [c * r2, n * r2, z2], 0.8, STONE2)); } }
+    for (const x of [-30.4, 30.4]) for (let y = -98; y <= 98; y += 7) { if (Math.abs(Math.abs(y) - 60) < 23 || Math.abs(y) < 27) continue; P.push(box(1.5, 1.5, 15, STONE, x, y, 4), spire(1.2, 5, STONE2, x, y, 19)); }
+    for (const x of [-17.2, 17.2]) P.push(...slits(30, x, -100, 100, 9, 15)); for (const s of [-1, 1]) { for (const x of [-28.2, 28.2]) P.push(...slits(7, x, s * 60 - 15, s * 60 + 15, 12, 18)); for (const x of [-33.2, 33.2]) P.push(...slits(5, x, s * 119 - 11, s * 119 + 11, 9, 13)); P.push(...slitsX(11, s * 134.2, -27, 27, 9, 13)); } for (const x of [-33.2, 33.2]) P.push(...slits(6, x, -19, 19, 10, 19, 2.4));
+    return P;
+  },
+  // the Chain Bridge: 375 m, two stone gates, the iron chains
+  chain() {
+    const P = [box(15, 380, 1.6, ROAD, 0, 0, -1.6), box(16.4, 380, 1.1, STONE2, 0, 0, -2.6)], H = 21;
+    for (const s of [-1, 1]) {
+      const y = s * 101; P.push(box(24, 13, 22, STONE2, 0, y, -24), box(5.6, 8.4, 20, STONE, -7.2, y, 0), box(5.6, 8.4, 20, STONE, 7.2, y, 0), box(20, 8.4, 7.6, STONE, 0, y, 19.4), box(22, 10.4, 1.5, STONE2, 0, y, 27), box(19, 8, 1.6, STONE, 0, y, 28.4), box(2.4, 8.4, 3, STONE, -3.4, y, 16.6), box(2.4, 8.4, 3, STONE, 3.4, y, 16.6));
+      P.push(box(22, 24, 18, STONE2, 0, s * 192, -16)); for (const x of [-9, 9]) P.push(box(3, 7, 3, STONE2, x, s * 188, 2), box(2, 5, 2.4, STONE, x, s * 188, 5));
+    }
+    for (const x of [-7.4, 7.4]) for (const dz of [0, 1.7]) {
+      const f = (y) => { const a = Math.abs(y); return a <= 101 ? 2.4 + (H - 2.4) * (a / 101) ** 2 : 1.2 + (H - 1.2) * ((187 - a) / 86) ** 1.6; }; for (let y = -187; y < 187; y += 11) { const b = Math.min(187, y + 11); P.push(beam([x, y, f(y) + dz], [x, b, f(b) + dz], 0.45, IRON, 0.75)); if (!dz && y > -184) P.push(box(0.22, 0.22, f(y), IRON, x, y, 0)); }
+    }
+    for (const x of [-7.4, 7.4]) P.push(box(0.4, 372, 1.3, IRON, x, 0, 0)); return P;
+  },
+  // Elisabeth Bridge: white, one span of 290 m between two slender gates
+  erzsebet() {
+    const P = [box(27, 382, 2.2, WHITE, 0, 0, -2.2), box(19, 382, 0.2, ROAD, 0, 0, 0)], H = 41;
+    for (const s of [-1, 1]) { const y = s * 145; P.push(box(34, 12, 20, STONE2, 0, y, -23)); for (const x of [-12.6, 12.6]) P.push(beam([x, y, -3], [x * 0.86, y, H], 3, WHITE, 4.2)); P.push(box(24, 3.4, 3.4, WHITE, 0, y, H - 3), box(26, 3.4, 2.4, WHITE, 0, y, 17), box(30, 20, 14, STONE2, 0, s * 192, -14)); }
+    for (const x of [-11.2, 11.2]) { const f = (y) => { const a = Math.abs(y); return a <= 145 ? 3 + (H - 3) * (a / 145) ** 2 : 1 + (H - 1) * (191 - a) / 46; }; for (let y = -191; y < 191; y += 9.55) { const b = Math.min(191, y + 9.55); P.push(beam([x, y, f(y)], [x, b, f(b)], 0.7, WHITE)); if (Math.abs(y) < 142) P.push(box(0.2, 0.2, f(y), WHITE, x, y, 0)); } }
+    return P;
+  },
+  // Liberty Bridge: the green cantilever truss, four posts with their golden balls
+  szabadsag() {
+    const P = [box(20, 336, 1.8, GREEN, 0, 0, -1.8), box(13, 336, 0.2, ROAD, 0, 0, 0)], top = (y) => { const a = Math.abs(Math.abs(y) - 87.5); return 4.5 + 17 * Math.max(0, 1 - a / 82) ** 1.7; };
+    for (const s of [-1, 1]) { const y = s * 87.5; P.push(box(26, 11, 18, STONE2, 0, y, -20), box(23, 2.6, 3, GREEN, 0, y, 14.5)); for (const x of [-8.6, 8.6]) P.push(box(2.6, 3.4, 27, GREEN, x, y, 0), spire(2.2, 5, GREEN, x, y, 27), lathe([[0.01, -1.5], [1.1, -1], [1.5, 0], [1.1, 1], [0.01, 1.5]], GOLD, x, y, 33.4, 8)); P.push(box(28, 16, 12, STONE2, 0, s * 172, -12)); for (const x of [-11, 11]) P.push(box(5, 6, 8, TILE, x, s * 171, 0), roof(6, 7, 3.4, SLATE, x, s * 171, 8, 0)); }
+    for (const x of [-8.6, 8.6]) for (let y = -166, i = 0; y < 166; y += 12.7, i++) { const b = Math.min(166, y + 12.7); P.push(beam([x, y, top(y)], [x, b, top(b)], 0.8, GREEN), box(0.5, 0.5, top(y), GREEN, x, y, 0), i % 2 ? beam([x, y, 0], [x, b, top(b)], 0.45, GREEN) : beam([x, y, top(y)], [x, b, 0], 0.45, GREEN)); }
+    return P;
+  },
+  // one arm of the Margaret Bridge: three flat iron arches
+  margit() {
+    const P = [box(26, 306, 2, 0xd9c98c, 0, 0, -2), box(18, 306, 0.2, ROAD, 0, 0, 0)]; for (let i = 0; i < 4; i++) P.push(box(30, 9, 20, STONE2, 0, -150 + i * 100, -21), box(3, 5, 5, STONE, -14, -150 + i * 100, 0), box(3, 5, 5, STONE, 14, -150 + i * 100, 0));
+    for (let i = 0; i < 3; i++) for (const x of [-11, 0, 11]) { const c = -100 + i * 100, f = (t) => -2.6 - 7.5 * (t / 45) ** 2; for (let t = -45; t < 45; t += 11.25) P.push(beam([x, c + t, f(t)], [x, c + t + 11.25, f(t + 11.25)], 1, 0xd9c98c), box(0.6, 0.6, -f(t) - 1, 0xd9c98c, x, c + t, f(t))); } return P;
+  },
+  // Buda Castle: the palace on its hill, 300 m along the river, the green dome in the middle
+  palace() {
+    const P = [box(96, 330, 34, 0xb9ad96, 6, 0, -34), box(40, 304, 19, STONE, 14, 0, 0), roof(42, 306, 10, 0x6a574b, 14, 0, 19, 0.95), box(52, 34, 23, STONE, 14, 0, 0), across(54, 35, 9, 0x6a574b, 14, 0, 23, 0.6), cyl(12.5, 13, STONE, 14, 0, 29, 12), cyl(13.4, 1.2, STONE2, 14, 0, 41.4, 12), lathe([[12.6, 0], [12.4, 4], [11, 8.4], [7.6, 12], [3.6, 13.8], [2.6, 14.2]], COPPER, 14, 0, 42.6, 12), cyl(2.4, 4.6, STONE, 14, 0, 56.4, 8), spire(2.6, 4.6, COPPER, 14, 0, 61, 8)];
+    for (const s of [-1, 1]) P.push(box(78, 30, 19, STONE, -6, s * 146, 0), across(80, 31, 9.5, 0x6a574b, -6, s * 146, 19, 0.8), box(70, 26, 18, STONE, -20, s * 62, 0), across(72, 27, 8.5, 0x6a574b, -20, s * 62, 18, 0.8), box(22, 46, 20, STONE, 28, s * 104, 0), roof(24, 47, 9, 0x6a574b, 28, s * 104, 20, 0.7));
+    P.push(...slits(40, 34.3, -140, 140, 4, 4.4), ...slits(40, 34.3, -140, 140, 11, 4), ...slits(34, -6.3, -132, 132, 5, 9)); for (const s of [-1, 1]) P.push(...slits(6, 33.3, s * 146 - 12, s * 146 + 12, 5, 9), ...slits(7, 39.3, s * 104 - 19, s * 104 + 19, 5, 9)); P.push(...slits(6, 40.3, -14, 14, 5, 13, 2.2)); return P;
+  },
+  // Matthias Church: the tall gothic tower and the coloured roof
+  matthias() { const P = [box(26, 58, 16, STONE, 0, 0, -4), roof(28, 60, 20, 0x8f6436, 0, 0, 12, 0.9), box(12, 12, 48, STONE, 8, -30, -4), cyl(6.6, 12, STONE, 8, -30, 44, 8), spire(6.8, 24, STONE2, 8, -30, 56, 8), box(9, 9, 30, STONE, -9, -30, -4), spire(7, 13, 0x8a5a34, -9, -30, 26), box(16, 26, 12, STONE, 16, 12, -4), roof(17, 27, 11, 0x8f6436, 16, 12, 8, 0.6)]; for (let k = 0; k < 7; k++) P.push(cyl(4.4, 12, STONE, 48 + (k % 2) * 5, -48 + k * 17, -5, 10), spire(5, 10, STONE2, 48 + (k % 2) * 5, -48 + k * 17, 7, 10)); P.push(box(3, 108, 6, STONE, 50, 3, -5), ...slits(8, 13.3, -20, 24, 2, 8), ...slits(8, -13.3, -24, 24, 2, 8)); return P; },
+  // Saint Stephen's Basilica: the dome of 96 m and two towers beside the porch
+  basilica() { const P = [box(56, 78, 26, STONE, 0, 4, -3), roof(30, 88, 13, SLATE2, 0, 0, 23, 0.95), across(58, 28, 12, SLATE2, 0, 8, 23, 0.9), cyl(15.5, 24, STONE, 0, 8, 32, 20), cyl(16.6, 1.6, STONE2, 0, 8, 55, 20), lathe([[15.4, 0], [15, 5.4], [12.8, 11], [9, 15.6], [4.4, 18.4], [3, 19]], COPPER, 0, 8, 56.6, 20), cyl(2.8, 10, STONE, 0, 8, 75.4, 10), spire(3.2, 7.5, COPPER, 0, 8, 85.4, 10), cyl(0.25, 4, GOLD, 0, 8, 92.6, 6), box(30, 8, 25, STONE, 0, -38, -3), across(31, 9, 8, STONE2, 0, -38, 22, 1)]; for (const x of [-21, 21]) P.push(box(13.5, 13.5, 52, STONE, x, -33, -3), box(15, 15, 1.4, STONE2, x, -33, 49), lathe([[6.8, 0], [6.6, 3], [5, 7], [2.2, 10], [1.4, 10.6]], COPPER, x, -33, 50.4, 12), cyl(1.3, 4, STONE, x, -33, 61, 8), spire(1.6, 5, COPPER, x, -33, 65, 8), box(3.4, 14.4, 9, DARK, x, -33, 34)); for (let k = 0; k < 16; k++) { const a = k / 16 * PI * 2; P.push(cyl(0.9, 20, STONE2, Math.cos(a) * 16.2, 8 + Math.sin(a) * 16.2, 34, 6)); } P.push(...slits(8, 28.3, -20, 38, 4, 12), ...slits(8, -28.3, -20, 38, 4, 12)); return P; },
+  // the Citadel on Gellért Hill and the Liberty Statue holding up her palm leaf
+  citadel() { const P = [box(60, 200, 24, 0xb8a98e, 0, 0, -14), box(46, 186, 0.6, 0x7a7466, 0, 0, 9.4), cyl(24, 26, 0xb8a98e, 0, 92, -14, 18), cyl(24, 26, 0xb8a98e, 0, -92, -14, 18), cyl(10, 5, STONE2, 0, -150, -3, 16), box(7, 7, 26, STONE, 0, -150, 0), box(9, 9, 1.4, STONE2, 0, -150, 26), cyl(1.6, 9.5, 0x5e6b57, 0, -150, 27.4, 8, 1.1), lathe([[0.01, -0.8], [0.8, 0], [0.01, 0.8]], 0x5e6b57, 0, -150, 37.8, 8), beam([-0.9, -150, 35.6], [-1.2, -150, 40.4], 0.6, 0x5e6b57), beam([0.9, -150, 35.6], [1.2, -150, 40.4], 0.6, 0x5e6b57), beam([-3, -150, 40.6], [3, -150, 41.4], 0.8, 0x5e6b57)]; P.push(...slits(16, 30.2, -86, 86, 0, 3.4, 2), ...slits(16, -30.2, -86, 86, 0, 3.4, 2)); return P; },
+  // the Puskás Aréna: the oval bowl behind its white ribs
+  arena() { const P = [], A = 104, B = 128, n = 38; const ring = (a0, b0, z0, a1, b1, z1, c, m = 48) => { const v = []; for (let k = 0; k < m; k++) { const s = k / m * 2 * PI, t = (k + 1) / m * 2 * PI, p = [a0 * Math.cos(s), b0 * Math.sin(s), z0], q = [a0 * Math.cos(t), b0 * Math.sin(t), z0], r = [a1 * Math.cos(t), b1 * Math.sin(t), z1], u = [a1 * Math.cos(s), b1 * Math.sin(s), z1]; v.push(...p, ...q, ...r, ...p, ...r, ...u); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return [g, null, c]; };
+    P.push(ring(A, B, -4, A + 4, B + 4, 40, 0xb7bcc0), ring(A + 4, B + 4, 40, A - 34, B - 34, 47, WHITE), ring(A - 34, B - 34, 46, A - 34, B - 34, 41, 0x8f969b), ring(A - 34, B - 36, 34, 40, 60, 2, 0x6a3336), box(68, 105, 0.5, 0x3f7a35, 0, 0, 1.4)); for (let k = 0; k < n; k++) { const a = k / n * 2 * PI; P.push(beam([Math.cos(a) * (A + 1.5), Math.sin(a) * (B + 1.5), -4], [Math.cos(a) * (A + 7), Math.sin(a) * (B + 7), 45], 3.4, WHITE)); } return P; },
+};
+export const CITIES = [{ id: 'budapest', name: 'Budapest', lat: 47.4985, lon: 19.0465, r: 8000, base: [47.3453, 18.9808],
+  items: [['parliament', 47.5071, 19.0457, 17, 'Országház'], ['chain', 47.49895, 19.04375, 68, 'Lánchíd'], ['palace', 47.4962, 19.0396, -30, 'Budavári Palota'], ['matthias', 47.5020, 19.0341, 22, 'Mátyás-templom'], ['basilica', 47.5009, 19.0540, 110, 'Szent István-bazilika'], ['erzsebet', 47.4903, 19.0490, 64, 'Erzsébet híd'], ['szabadsag', 47.4858, 19.0547, 58, 'Szabadság híd'],
+    ['margit', 47.51495, 19.0431, 80, 'Margit híd'], ['margit', 47.5144, 19.0470, 118], ['citadel', 47.4869, 19.0470, 62, 'Citadella'], ['arena', 47.5030, 19.0980, 0, 'Puskás Aréna']],
+  river: [[47.72, 19.12], [47.66, 19.10], [47.60, 19.078], [47.565, 19.063], [47.545, 19.056], [47.53, 19.0505], [47.5147, 19.0452], [47.507, 19.0423], [47.4985, 19.0437], [47.4903, 19.0490], [47.4858, 19.0547], [47.4785, 19.0628], [47.466, 19.0655], [47.45, 19.058], [47.43, 19.03], [47.405, 19.005], [47.375, 18.955], [47.34, 18.925], [47.29, 18.92], [47.22, 18.94], [47.1, 18.95]], width: 380, islands: [[[47.5165, 19.0462], [47.5265, 19.0498], [47.5385, 19.0540]]], iw: 330 }];
+export const cityNear = (lat, lon, km = 60) => CITIES.find((c) => Math.hypot((c.lat - lat) * 111.2, (c.lon - lon) * 111.2 * Math.cos(lat * PI / 180)) < km) || null;
+
+const cache = {};
+export class Landmarks {
+  constructor(scene, terrain, info) {
+    this.scene = scene; this.group = new THREE.Group(); this.items = []; this.night = null; this.day = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xc4c4c4, side: THREE.DoubleSide }); this.lit = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb88a4a, side: THREE.DoubleSide });
+    const c = info && info.frame && cityNear(info.lat, info.lon); this.city = c; if (!c) return; const lim = terrain.half - 600;
+    for (const [kind, lat, lon, yaw, name] of c.items) {
+      const [x, y] = info.frame.toLocal(lat, lon); if (Math.abs(x) > lim || Math.abs(y) > lim) continue; const f = terrain.airfield; if (f && Math.hypot(x - f.x, y - f.y) < 2200) continue;          // (never on a runway)
+      const geo = cache[kind] || (cache[kind] = fuse(BUILD[kind]())), m = new THREE.Mesh(geo, this.day), a = yaw * PI / 180, bridge = /chain|erzsebet|szabadsag|margit/.test(kind), L = bridge ? 190 : 90; let z = -1e9, lo = 1e9; for (const t of [-1, -0.5, 0, 0.5, 1]) { const h = terrain.height(x + Math.sin(a) * L * t, y + Math.cos(a) * L * t); z = Math.max(z, h); lo = Math.min(lo, h); }
+      z = bridge ? Math.min(z, terrain.height(x, y) + 9) + 9 : kind === 'palace' || kind === 'citadel' ? z : (z + lo) / 2; m.position.set(x, y, z); m.rotation.z = -a; m.castShadow = true; m.receiveShadow = true; this.group.add(m); this.items.push({ m, x, y, z, name, far: kind === 'arena' || kind === 'parliament' ? 22000 : 17000 });
+    }
+    scene.add(this.group); this.lamps = this.items.length ? this.lights(c, info.frame, terrain) : null; if (this.lamps) { this.lamps.visible = false; this.group.add(this.lamps); }
+  }
+  // the lights of the town at night: one cloud of points, none on the river, rows of lamps along its banks
+  lights(c, frame, terrain) {
+    let s = 9; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), [cx, cy] = frame.toLocal(c.lat, c.lon), L = (c.river || []).map((q) => frame.toLocal(q[0], q[1])), P = [], C = [], lim = terrain.half - 500;
+    const wet = (x, y) => { for (let i = 1; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < c.width / 2 + 12) return true; } return false; };
+    const put = (x, y, col, z = 6) => { if (Math.abs(x) > lim || Math.abs(y) > lim) return; P.push(x, y, terrain.height(x, y) + z); C.push(...col); };
+    for (let i = 0; i < 5200; i++) { const a = R() * 6.283, d = c.r * 1.15 * Math.pow(R(), 0.62), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; if (wet(x, y)) continue; const w = R(), k = 0.45 + 0.55 * R(); put(x, y, w < 0.72 ? [k, k * 0.68, k * 0.36] : w < 0.93 ? [k, k * 0.86, k * 0.66] : [k * 0.75, k * 0.85, k]); }
+    for (let i = 1; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len; if (Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > 6500) continue; for (let d = 0; d < len; d += 45) for (const q of [-1, 1]) put(ax + (bx - ax) * d / len + nx * q * (c.width / 2 + 25), ay + (by - ay) * d / len + ny * q * (c.width / 2 + 25), [1, 0.72, 0.4], 8); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.9, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
+  }
+  update(cam, low, night) { if (!this.items.length) return; if (night !== this.night) { this.night = night; for (const i of this.items) i.m.material = night ? this.lit : this.day; if (this.lamps) this.lamps.visible = night; } const k = low ? 0.55 : 1; for (const i of this.items) i.m.visible = Math.hypot(i.x - cam.x, i.y - cam.y, i.z - cam.z) < i.far * k; }
+  dispose() { this.scene.remove(this.group); if (this.lamps) { this.lamps.geometry.dispose(); this.lamps.material.dispose(); this.lamps = null; } this.day.dispose(); this.lit.dispose(); this.items = []; }
+}
+// the river of a city on the painted ground: g the canvas, W its size in pixels, half the map's half size in metres
+export function paintCity(g, W, half, frame, lat, lon) {
+  const c = cityNear(lat, lon); if (!c || !c.river) return; const k = W / (2 * half), P = (q) => { const [x, y] = frame.toLocal(q[0], q[1]); return [(x + half) * k, (half - y) * k]; }, line = (L, w, col) => { g.strokeStyle = col; g.lineWidth = Math.max(1, w * k); g.lineJoin = g.lineCap = 'round'; g.beginPath(); L.map(P).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  // the town itself: greyish blocks, denser towards the middle
+  const [cx, cy] = P([c.lat, c.lon]); let s = 5; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); const G = g.createRadialGradient(cx, cy, 800 * k, cx, cy, 9500 * k); G.addColorStop(0, 'rgba(86,83,77,.95)'); G.addColorStop(0.6, 'rgba(84,83,74,.76)'); G.addColorStop(1, 'rgba(80,86,64,0)'); g.fillStyle = G; g.fillRect(cx - 9500 * k, cy - 9500 * k, 19000 * k, 19000 * k);
+  for (let i = 0; i < 16000; i++) { const a = R() * 6.283, d = 8600 * Math.sqrt(R()) * (0.35 + 0.65 * R()), v = R(); g.fillStyle = v < 0.45 ? 'rgba(104,74,62,.6)' : v < 0.75 ? 'rgba(116,111,103,.6)' : 'rgba(58,68,46,.6)'; g.fillRect(cx + Math.cos(a) * d * k, cy + Math.sin(a) * d * k, (22 + 46 * R()) * k, (22 + 46 * R()) * k); }
+  line(c.river, c.width + 90, 'rgb(84,84,72)'); line(c.river, c.width, 'rgb(48,64,66)'); for (const L of c.islands || []) line(L, c.iw, 'rgb(56,76,42)');
+}
