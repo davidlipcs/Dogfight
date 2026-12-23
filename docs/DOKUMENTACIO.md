@@ -1256,6 +1256,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 83 | Magyar pilóta a háborúban | új kampány Kecskemétről Gripennel, NATO-oldalon, saját mentéssel; a játékmódok sora a gyors képernyőn |
 | 84 | Rakétavadászat | Iszkander- és DF–17-indítók felállítható rakétával, visszaszámlálás, füstoszlopos indítás; új támadás a térképen és egyedi küldetés |
 | 85 | Címlapon vagy! | újságcímlap a remek bevetések után, fotóval a gépedről, menthető és megosztható |
+| 86 | HUD-üzenetek helye | az üzenetek a számoszlopok fölött, sötét csíkon állnak, a hosszúak összemennek, a feladatkártya mellől balra húzódnak (`hud.js` `drawMessages`) |
 
 ---
 

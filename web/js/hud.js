@@ -885,9 +885,19 @@ export class HUD {
     if (!ac.onGround && ac.fm.gearPos < 0.98 && agl < 300 && ac.fm.ias < 95 && ac.vel.z < -2 && blink) big('FUTÓMŰ!', RED, 24);
     if (ac.fm.gearPos > 0.02 && ac.fm.ias > 155 && blink) big('GEAR SPEED', AMBER, 22);
     if (ac.fm.fuel > 0 && ac.fm.fuel < ac.spec.internalFuel * 0.12) big('BINGO FUEL', AMBER, 22);
-    let my = this.h / 2 - 130 * u;
-    if (this.podOn) my = this.h / 2 + 262 * u;                                    // (the targeting camera's picture stays free)
-    for (const m of this.messages) { this.text(m.text, this.w / 2, my, m.color, 16 * u + 3, 'center'); my += 22 * u + 4; }
+    // the messages end just above the columns of numbers, under the warnings (the targeting camera's picture stays free)
+    if (this.podOn) this.drawMessages(this.h / 2 + 262 * u, this.h); else this.drawMessages(y - 6 * u, this.h / 2 - 112 * u);
+  }
+  // the newest messages one under the other between two heights, each on a dark strip, small enough to fit
+  drawMessages(top, bottom) {
+    const u = this.u, g = this.g, lh = 23 * u + 5, n = Math.max(1, Math.min(this.touchLayout ? 2 : 4, Math.floor((bottom - top) / lh) + 1)), L = this.messages.slice(-n), wide = Math.min(this.w * 0.68, 1100 * u); let y = this.podOn ? top : Math.max(top, bottom - (L.length - 1) * lh);
+    // the task card at the right (tutorial, missions) must not lie over them: they move to the left of it (its place is asked for twice a second)
+    if (this.tutorial && !this.touchLayout && L.length && !(this.time - (this.cardT ?? -1) < 0.5)) { this.cardT = this.time; const el = document.getElementById('tutorial'), r = el && !el.hidden ? el.getBoundingClientRect() : null; this.card = r && r.width ? { x: r.left, b: r.bottom } : null; }
+    const edge = this.tutorial && !this.touchLayout && this.card && this.card.b > y - lh ? this.card.x - 16 : this.w;
+    for (const m of L) {
+      let s = 15.5 * u + 3; g.font = `${s}px ${MONO}`; let w = g.measureText(m.text).width; if (w > wide) { s = Math.max(9, s * wide / w); g.font = `${s}px ${MONO}`; w = g.measureText(m.text).width; }
+      const k = Math.min(1, m.t / 0.4), cx = Math.max(w / 2 + 14 * u, Math.min(this.w / 2, edge - w / 2 - 9 * u)); g.globalAlpha = k; g.fillStyle = 'rgba(6,12,14,0.42)'; g.fillRect(cx - w / 2 - 9 * u, y - lh / 2 + 1, w + 18 * u, lh - 2); this.text(m.text, cx, y, m.color, s, 'center'); g.globalAlpha = 1; y += lh;
+    }
   }
   missileList(ac, world) {
     let y = 110 * this.u;
