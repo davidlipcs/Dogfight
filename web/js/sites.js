@@ -7,7 +7,7 @@
 import { V, norm, clamp } from './util.js';
 
 // surface each kind needs: 'flat' ones are levelled when the map is built (world.js)
-export const SURFACE = { army: 'land', cas: 'land', sead: 'land', airbase: 'flat', factory: 'flat', naval: 'sea' };
+export const SURFACE = { army: 'land', cas: 'land', sead: 'land', airbase: 'flat', factory: 'flat', naval: 'sea', scud: 'land' };
 export const PAD = { airbase: [-420, 420, -1450, 1450], factory: [-420, 420, -420, 420] };          // the levelled footprint (x, y around the site)
 
 // the best place on the map: `h(x, y)` the height (sea bed below 0), half = half the map's size, f = the home airfield,
@@ -38,7 +38,7 @@ export function pickSite(h, half, f, bearing, kind) {
 const at = (site, yaw, s, f) => { const c = Math.cos(yaw), n = Math.sin(yaw); return [site.x + s * c + f * n, site.y - s * n + f * c]; };
 // o: { dir (unit vector: towards the enemy's rear), size 0..3, sams (batteries of the map near it), foe, raider (parked bomber type), jets, carrier, friend }
 export function buildTarget(gf, kind, p, o = {}) {
-  const f = { army, cas, airbase, naval, sead, factory }[kind] || army, site = f(gf, p, { size: 1, sams: 0, dir: V(0, 1, 0), ...o });
+  const f = { army, cas, airbase, naval, sead, factory, scud }[kind] || army, site = f(gf, p, { size: 1, sams: 0, dir: V(0, 1, 0), ...o });
   site.kind = kind;
   for (const u of site.units) gf.place(u, gf.time);
   return site;
@@ -84,6 +84,19 @@ function sead(gf, p, o) {
   put('aaa', 360, 260); put('aaa', -380, 200); if (o.size > 0) put('aaa', 40, -420);
   put('sam', 430, -160); if (o.size > 1) put('sam', -460, -260);
   site.deco.push({ t: 'berm', x: p.x, y: p.y, yaw, r: 34 });
+  return site;
+}
+
+// ballistic missile launchers (scud.js), far apart from each other, each with a reload truck; a little defence in the middle
+function scud(gf, p, o) {
+  const r = gf.rnd, yaw = headingOf(o.dir) + Math.PI, site = gf.addSite(p.x, p.y, 'Indítóállások', { power: o.foe }), a0 = r() * 6.28;
+  for (let i = 0; i < 4; i++) {
+    const a = a0 + i * Math.PI / 2 + (r() - 0.5) * 0.5, d = 900 + r() * 900, [x, y] = gf.findLand(p.x + Math.sin(a) * d, p.y + Math.cos(a) * d, 350, 0.16), w = yaw + (r() - 0.5) * 1.2; gf.addUnit('tel', site, x, y, w);
+    const [tx, ty] = gf.findLand(x + Math.cos(w) * 34, y - Math.sin(w) * 34, 14, 0.3); gf.addUnit('truck', site, tx, ty, w + 0.5);
+  }
+  const put = (k, s, f) => { const [x, y] = at(site, yaw, s, f); gf.addUnit(k, site, x, y, yaw + (r() - 0.5)); };
+  put('radar', 0, 0); put('sam', 160, 120); put('aaa', -140, 90); put('aaa', 60, -190); if (o.size > 0) { put('aaa', 700, 500); put('aaa', -650, -520); } if (o.size > 1) put('sam', -500, 640);
+  if (o.sams > 0) battery(gf, site, 1500 * (r() < 0.5 ? 1 : -1), -300, yaw, 2);
   return site;
 }
 

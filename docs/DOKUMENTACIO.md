@@ -946,6 +946,14 @@ Minden módban egyformán (az Arcade-ban is).
 * A `careermode.js` ehhez általános lett: a saját oldal a `side`, az új háború a `freshWar`.
 * A gyors képernyőn a játékmódok (Küldetések, Magyar pilóta, Karrier, Történet) külön sort kaptak a nagy gombok alatt.
 
+### 6.39 Rakétavadászat (`scud.js`)
+
+* A táblán Oroszország és Kína néha ballisztikusrakéta-indítókat küld a front közelébe (támadásfajta: `iskander`, `df17`; `isBallistic`). Két nap múlva
+  lőnek, a légvédelem alig tudja megállítani őket. A küldetés típusa `scud`: a helyszín maga az indítóállás (`r.from`).
+* `ScudMission` (a `StrikeMission` leszármazottja): négy szétszórt indító (`ground.js` `tel`, `sites.js` `scud`). Egymás után, 62 másodperccel a kilövés
+  előtt felállítják a rakétát, aztán lőnek (`BallisticShot`: lángcsóva, füstoszlop). Győzelem: legfeljebb egy indul el.
+* Vadászgéppel repülhető (bombázó túl lassú hozzá). Karrier-számláló és kitüntetés: `T.scuds`, „Rakétavadász”.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1063,6 +1071,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/scud.js` | rakétavadászat: ballisztikusrakéta-indítók visszaszámlálással |
 | `js/hungary.js` | a háború magyar pilótaként, saját mentéssel |
 | `js/tanker.js` | légi utántöltés: tartálygép, töltőrúd, kapcsolódás-segítő |
 | `js/front.js` | Frontcsata: tíz támadás a bázis ellen, egyedül vagy szobában |
@@ -1236,6 +1245,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 81 | Frontcsata | közös bázisvédelem tíz támadással, egyedül vagy haverokkal; bázis-életerő sáv; szobapróba két lappal |
 | 82 | Légi utántöltés | KC–135R töltőrúddal, egyedi küldetés, hazaúton választható a karrierben |
 | 83 | Magyar pilóta a háborúban | új kampány Kecskemétről Gripennel, NATO-oldalon, saját mentéssel; a játékmódok sora a gyors képernyőn |
+| 84 | Rakétavadászat | Iszkander- és DF–17-indítók felállítható rakétával, visszaszámlálás, füstoszlopos indítás; új támadás a térképen és egyedi küldetés |
 
 ---
 

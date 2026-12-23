@@ -3,7 +3,7 @@
 // CareerMode owns the game's side (who you are, flying, promotions); this file shows it and calls back.
 import { POWERS, FRONTS, seenFleet, totalFleet, trustOf, alliedWith, atWar, budgetOf, COST } from './campaign.js';
 import { RIVALS } from './aces.js';
-import { FLAGS, boardOf, unitOf, optionsFor, enemiesAt, openFront, balanceOf, landShare, sideRel, REL_HU, KIND_HU, ADJ, FRONT_IN, RAIDER_HU, isSwarm, isDrop, strengthWord, working, distDeg, pickOrder, orderStale } from './warboard.js';
+import { FLAGS, boardOf, unitOf, optionsFor, enemiesAt, openFront, balanceOf, landShare, sideRel, REL_HU, KIND_HU, ADJ, FRONT_IN, RAIDER_HU, isSwarm, isDrop, isBallistic, strengthWord, working, distDeg, pickOrder, orderStale } from './warboard.js';
 import { WarMap, FRONT_VIEW } from './warmap.js';
 import { OPS, OP_KP, OP_DAYS, opsFor, opStep, isStep, startOp, dropOp, stepName } from './ops.js';
 import { MISSIONS, textOf, contextOf, threatOf, isStrike, weatherOf, SKY_HU, heavyOf, HEAVY_RANK, heavyRec } from './warmissions.js';
@@ -15,7 +15,7 @@ export const jetName = (k) => JET[k] || String(k).toUpperCase();
 const MONTHS = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
 export const warDate = (day) => { const d = new Date(Date.UTC(2027, 2, 1 + day)); return `${d.getUTCFullYear()}. ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}.`; };
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const NEWS_V = 2;
+const NEWS_V = 3;
 const pic = (t) => { const p = `war/m_${t}.jpg`; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`; };
 const SHORT = { baltic: 'Baltikum', poland: 'Lengyel határ', blacksea: 'Fekete-tenger', arctic: 'Északi-fok', hungary: 'Kárpátok', alaska: 'Bering-szoros', taiwan: 'Tajvani-szoros', scs: 'Dél-kínai-tenger', japan: 'Japán-tenger', siberia: 'Amur', atlantic: 'Izland', india: 'Himalája' };
 
@@ -207,7 +207,7 @@ export class WarUI {
     const w = this.w, b = this.b, s = this.sel, me = w.player; let out = [];
     if (s.unit) { const u = unitOf(b, s.unit); out = u ? optionsFor(w, u) : []; } else if (s.raid) {
       const r = b.raids.find((x) => x.id === s.raid);
-      if (r) { const f = r.front || this.near(r.to); if (r.side === me) out = !FLAGS.escort ? [] : [{ type: 'escort', raid: r.id, front: f, foe: r.tside }]; else if (atWar(w, me, r.side) && (r.tside === me || alliedWith(w, me, r.tside))) out = [{ type: 'intercept', raid: r.id, front: f, foe: r.side }]; }
+      if (r) { const f = r.front || this.near(r.to); if (r.side === me) out = !FLAGS.escort ? [] : [{ type: 'escort', raid: r.id, front: f, foe: r.tside }]; else if (atWar(w, me, r.side) && (r.tside === me || alliedWith(w, me, r.tside))) out = [{ type: isBallistic(r.type) ? 'scud' : 'intercept', raid: r.id, front: f, foe: r.side }]; }
     } else if (s.front) {
       const e = enemiesAt(w, s.front);
       if (e.length && openFront(w, FRONTS.find((f) => f.id === s.front))) { const o = b.order && b.order.type === 'air' && b.order.front === s.front ? b.order.foe : e[w.day % e.length]; out = [{ type: 'air', front: s.front, foe: o }]; }
@@ -226,12 +226,12 @@ export class WarUI {
     if (!u && !r && !f) { this.select(null); return; }
     const O = this.options(), o = O[Math.min(this.opt, O.length - 1)];
     const who = u ? u.side : r ? r.side : null, rel = who ? sideRel(w, who) : '';
-    const title = u ? u.name : r ? isSwarm(r.type) ? (r.type === 'geran' ? 'Drónraj (Geran–2)' : RAIDER_HU[r.type] + 'k') : isDrop(r.type) ? `Légideszant (${RAIDER_HU[r.type].split(' ')[0]})` : r.type === 'hunters' ? 'Vadászok az AWACS-unk ellen' : `${RAIDER_HU[r.type]} bombázók` : f.name;
+    const title = u ? u.name : r ? isSwarm(r.type) ? (r.type === 'geran' ? 'Drónraj (Geran–2)' : RAIDER_HU[r.type] + 'k') : isDrop(r.type) ? `Légideszant (${RAIDER_HU[r.type].split(' ')[0]})` : r.type === 'hunters' ? 'Vadászok az AWACS-unk ellen' : isBallistic(r.type) ? `${RAIDER_HU[r.type]} indítóállások` : `${RAIDER_HU[r.type]} bombázók` : f.name;
     const sub = u ? `${KIND_HU[u.kind]} · <span style="color:${POWERS[u.side].colour}">${POWERS[u.side].name}</span> · ${REL_HU[rel]}` : r ? `<span style="color:${POWERS[r.side].colour}">${POWERS[r.side].name}</span> · ${REL_HU[rel]} · célpont: ${esc(r.tname)}` : f.why;
     const st = u ? { fight: 'harcban áll', advance: 'előrenyomul', retreat: 'visszavonul', repair: 'javításon', out: 'üzemképtelen', hold: u.kind === 'army' || u.kind === 'fleet' ? 'állást tart' : 'működik' }[u.st] || '' : '';
     let html = `<button type="button" class="wm-cx" title="Bezárás">✕</button><div class="wm-hero" data-t="${o ? o.type : u ? u.kind : 'air'}">${o ? `<img src="${pic(r && isSwarm(r.type) ? (r.type === 'geran' ? 'geran' : 'kh101') : r && isDrop(r.type) ? 'drop' : r && r.type === 'hunters' ? 'guard' : o.type)}" alt="" onerror="this.remove()">` : ''}<div><h3>${esc(title)}</h3><p>${sub}</p></div></div>`;
     if (u) html += `<div class="wm-hp"><span>Erő</span><div class="bar"><i class="${u.hp > 60 ? '' : u.hp > 30 ? 'mid' : 'low'}" style="width:${Math.max(2, u.hp)}%"></i></div><b>${Math.max(1, Math.round(u.hp))}%</b><small>${st}${u.kind === 'army' || u.kind === 'fleet' ? ` · ${strengthWord(u.hp)}` : ''}</small></div>`;
-    if (r) html += `<div class="wm-hp"><span>Érkezés</span><b>${r.pending ? 'MOST' : r.held ? 'kíséretre vár' : `${Math.max(1, r.eta)} nap`}</b><small>${r.n} gép · ${esc(r.from.name)} → ${esc(r.tname)}</small></div>`;
+    if (r) html += `<div class="wm-hp"><span>Érkezés</span><b>${r.pending ? 'MOST' : r.held ? 'kíséretre vár' : `${Math.max(1, r.eta)} nap`}</b><small>${r.n} ${isBallistic(r.type) ? 'indító' : isSwarm(r.type) ? (r.type === 'geran' ? 'drón' : 'rakéta') : 'gép'} · ${esc(r.from.name)} → ${esc(r.tname)}</small></div>`;
     if (f) html += this.frontInfo(f);
     if (O.length > 1) html += `<div class="wm-opts">${O.map((x, i) => `<button type="button" data-i="${i}" class="${x === o ? 'on' : ''}">${MISSIONS[x.type].icon} ${MISSIONS[x.type].name}</button>`).join('')}</div>`;
     if (o) html += this.missionHtml(o);
@@ -275,7 +275,7 @@ export class WarUI {
   missionHtml(o) {
     const w = this.w, cm = this.cm, s = cm.s, M = textOf(w, o), c = contextOf(w, o), rank = s.rank || 0, order = this.isOrder(o), t = threatOf(w, o), key = `${o.type}:${o.front}`, had = (this.b.stars || {})[key] || 0;
     const plan = this.plan(o), navy = s.branch === 'navy', free = rank >= 3, mine = cm.fleetJet(), jets = (w.player === 'eu' ? ['gripen', 'typhoon', 'rafale', 'f35', 'f16'] : navy ? ['fa18', 'f35'] : ['f16', 'f35', 'fa18', 'f15', 'f22']).filter((k) => k === mine || (w.powers[w.player].fleet[k] || 0) > 0);
-    const canHeavy = isStrike(o.type), heavy = canHeavy && rank >= HEAVY_RANK && heavyOf(w.player)[this.pick.jet] ? this.pick.jet : null, jet = heavy || (free && jets.includes(this.pick.jet) ? this.pick.jet : mine);
+    const canHeavy = isStrike(o.type) && o.type !== 'scud', heavy = canHeavy && rank >= HEAVY_RANK && heavyOf(w.player)[this.pick.jet] ? this.pick.jet : null, jet = heavy || (free && jets.includes(this.pick.jet) ? this.pick.jet : mine);
     const big = canHeavy ? `<h4>Vagy bombázóval <small>${rank >= HEAVY_RANK ? '(szárazföldi bázisról, vadászkísérettel)' : '(főhadnagytól)'}</small></h4><div class="wm-jets">${Object.keys(heavyOf(w.player)).map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${rank < HEAVY_RANK ? ' lock' : ''}${heavyRec(o.type, k) ? ' rec' : ''}">${jetName(k)}</button>`).join('')}</div>${heavy ? `<p class="wm-line">${jetName(heavy)}: ${heavyOf(w.player)[heavy]}</p><div class="wm-jets tod"><button type="button" data-hs="air" class="${this.pick.hs !== 'ground' ? 'on' : ''}">már a levegőben indulok</button><button type="button" data-hs="ground" class="${this.pick.hs === 'ground' ? 'on' : ''}">felszállással</button></div>` : ''}` : '';
     const chips = jets.map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${!free && k !== mine ? ' lock' : ''}${M.rec.includes(k) || (w.player === 'eu' && (canHeavy ? ['gripen', 'rafale'] : ['typhoon', 'gripen']).includes(k)) ? ' rec' : ''}">${jetName(k)}</button>`).join('');
     const tods = [['day', '☀ nappal'], ['overcast', '☁ borult'], ['sunset', '🌅 alkony'], ['night', '🌙 éjjel']];
@@ -302,7 +302,7 @@ export class WarUI {
     if (this.busy) return;
     const free = (this.cm.s.rank || 0) >= 3;
     this.sound('squelch', 0.4);
-    this.cm.flyWar(o, { quick: quick && (!!this.cm.s.fullSorties || this.cm.s.branch === 'navy'), jet: heavyOf(this.w.player)[this.pick.jet] ? (isStrike(o.type) && (this.cm.s.rank || 0) >= HEAVY_RANK ? this.pick.jet : null) : free ? this.pick.jet : null, tod: free ? this.pick.tod : null, flight: this.plan(o), order: this.isOrder(o), ground: this.pick.hs === 'ground' });
+    this.cm.flyWar(o, { quick: quick && (!!this.cm.s.fullSorties || this.cm.s.branch === 'navy'), jet: heavyOf(this.w.player)[this.pick.jet] ? (isStrike(o.type) && o.type !== 'scud' && (this.cm.s.rank || 0) >= HEAVY_RANK ? this.pick.jet : null) : free ? this.pick.jet : null, tod: free ? this.pick.tod : null, flight: this.plan(o), order: this.isOrder(o), ground: this.pick.hs === 'ground' });
   }
 
   // a commander's order (from lieutenant colonel on): four of his pilots fly it, he sees what came of it
@@ -397,7 +397,7 @@ export class WarUI {
   // what you have hit in the war so far
   tallyHtml() {
     const T = this.cm.s.tally; if (!T) return '';
-    const L = [['🛡', T.armour, 'páncélos'], ['⚓', T.ships, 'hajó'], ['📡', T.flak, 'légvédelmi állás'], ['✈', T.parked, 'gép a földön'], ['🏭', T.halls, 'csarnok, tartály'], ['💣', T.bombers, 'bombázó'], ['🤝', T.cas, 'megmentett csapat'], ['🚨', T.shield, 'kivédett támadás'], ['🛸', T.drones, 'drón, robotrepülő'], ['🚁', T.helos, 'helikopter'], ['🪂', T.lifts, 'szállítógép'], ['🛰', T.awacs, 'AWACS lelőve'], ['👁', T.guards, 'megvédett AWACS'], ['◆', this.cm.s.ops, 'hadművelet']].filter((x) => x[1] > 0);
+    const L = [['🛡', T.armour, 'páncélos'], ['⚓', T.ships, 'hajó'], ['📡', T.flak, 'légvédelmi állás'], ['✈', T.parked, 'gép a földön'], ['🏭', T.halls, 'csarnok, tartály'], ['💣', T.bombers, 'bombázó'], ['🤝', T.cas, 'megmentett csapat'], ['🚨', T.shield, 'kivédett támadás'], ['🛸', T.drones, 'drón, robotrepülő'], ['🚀', T.scuds, 'rakétaindító'], ['🚁', T.helos, 'helikopter'], ['🪂', T.lifts, 'szállítógép'], ['🛰', T.awacs, 'AWACS lelőve'], ['👁', T.guards, 'megvédett AWACS'], ['◆', this.cm.s.ops, 'hadművelet']].filter((x) => x[1] > 0);
     return L.length ? `<h4>Amit eltaláltál</h4><div class="wm-tally">${L.map(([i, n, t]) => `<span>${i} <b>${n}</b> ${t}</span>`).join('')}</div>` : '';
   }
   // the two aces who hunt you (aces.js RIVALS)
@@ -421,6 +421,7 @@ export class WarUI {
       <li>◆ <b>Hadműveletek:</b> egy hadszíntérre kattintva három egymásra épülő küldetést indíthatsz, a végén nagy csapással.</li>
       <li>🛸 <b>Drónrajok és robotrepülők</b> támadják a bázisokat – és 🪂 <b>légideszant</b> szállhat le a hátatokban.</li>
       <li>🛰 <b>AWACS-gépek</b> köröznek az ellenséges frontok mögött: lopakodj oda, és lődd le őket. A mi <b>E–3-asainkat</b> pedig te védheted meg.</li>
+      <li>🚀 <b>Ballisztikusrakéta-indítók</b> készülnek a frontok mögött: üsd ki őket, mielőtt lőnek – és hazafelé egy <b>tartálygépről</b> tankolhatsz is.</li>
       <li>🚁 A csatákban <b>harci helikopterek</b> is részt vesznek.</li>
       <li>💣 Csapásra főhadnagytól <b>bombázóval</b> is mehetsz (B–2, B–21, B–1B, B–52), és be is ülhetsz a pilótafülkéjébe.</li></ul>
       <div class="buttons"><button type="button" class="primary" id="wm-ok">Lássuk!</button></div></div>`;

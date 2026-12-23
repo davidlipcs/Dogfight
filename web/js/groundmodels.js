@@ -56,6 +56,16 @@ function merge(parts) {
   return g;
 }
 
+// the missile itself, along +Y from its nozzle: an Iskander, or a DF-17 with its flat glider on top
+function missileParts(cn) {
+  const G = cn ? [0.4, 0.43, 0.37] : [0.42, 0.44, 0.36], D = [0.16, 0.17, 0.15], r = cn ? 0.5 : 0.46, P = [cylY(r, cn ? 7.4 : 4.6, G, 0, 0.4, 0, 16), cylY(r * 0.72, 0.4, D, 0, 0, 0, 14, r * 0.62), cylY(r * 1.03, 0.16, D, 0, 1.5, 0, 16)];
+  if (cn) P.push(cylY(r, 0.8, D, 0, 7.8, 0, 16, r * 0.8), part(new THREE.ConeGeometry(0.62, 3.0, 4), [0.3, 0.32, 0.3], 0, 10.0, 0, 0, PI / 4)); else P.push(cylY(r, 2.0, G, 0, 5.0, 0, 16, r * 0.34), cylY(r * 0.34, 0.45, D, 0, 7.0, 0, 12, 0.02));
+  for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4, g = new THREE.BoxGeometry(0.55, 0.8, 0.05); g.translate(r + 0.2, 0.75, 0); g.rotateY(a); P.push(part(g, D)); }
+  return P;
+}
+const SHOT = {};
+export const missileGeo = (foe) => SHOT[foe === 'cn' ? 'cn' : 'ru'] || (SHOT[foe === 'cn' ? 'cn' : 'ru'] = merge(missileParts(foe === 'cn')).translate(0, -3.8, 0));
+
 // ------------------------------------------------------------------ the vehicles
 // +Y is the unit's front, +Z up; each: body (fixed) and top (turns: turret, launcher, aerial), top at `pivot`
 const tracks = (L, w, gap, h = 0.95) => [-1, 1].flatMap((s) => [plate([[-L / 2 + 0.3, 0.02], [L / 2 - 0.5, 0.02], [L / 2, h * 0.62], [L / 2 - 0.35, h], [-L / 2 + 0.2, h], [-L / 2, h * 0.55]], w, TRACK, s * gap),
@@ -98,6 +108,13 @@ const MAKE = {
       top: merge([0, 1].flatMap((i) => [0, 1].map((k) => box(1.08, 5.6, 1.0, P.a, (i - 0.5) * 1.14, 1.8, 0.1 + k * 1.05))).concat([0, 1].flatMap((i) => [0, 1].map((k) => box(0.96, 0.06, 0.88, WHITE, (i - 0.5) * 1.14, 4.62, 0.16 + k * 1.05))))), pivot: [0, -4.0, 1.9], elevate: true, still: true, maxPitch: 0.66, dead: [0.05, 0.12, 0.04] };
     return { body: merge([...chassis, box(2.6, 7.6, 0.45, P.b, 0, -1.6, 1.3), box(2.5, 1.5, 1.1, P.a, 0, 3.1, 1.4)]),
       top: merge([0, 1].flatMap((i) => [0, 1].flatMap((k) => [cylY(0.48, 7.6, P.a, (i - 0.5) * 1.06, 0, 0.5 + k * 1.04, 12), cylY(0.52, 0.3, P.b, (i - 0.5) * 1.06, 7.4, 0.5 + k * 1.04, 12), cylY(0.52, 0.25, P.b, (i - 0.5) * 1.06, 2.4, 0.5 + k * 1.04, 12)]))), pivot: [0, -5.6, 1.75], elevate: true, still: true, maxPitch: 1.5, dead: [0.05, 0.1, 0.05] };
+  },
+  // a ballistic missile launcher (scud.js): an eight wheeler with its missile lying in the open roof; it stands up to fire
+  tel(P, pw) {
+    const cn = pw === 'cn', L = cn ? 14.6 : 13, h = L / 2, W = cn ? [5.6, 4.1, 2.6, -3.2, -4.7] : [4.8, 3.2, -2.7, -4.3];
+    return { body: merge([box(2.7, L - 0.4, 0.42, STEEL, 0, 0, 0.98), ...wheels(W, 1.24, 0.68, 0.52), plate([[h - 2.7, 1.3], [h - 2.7, 3.05], [h - 0.9, 3.05], [h - 0.15, 2.2], [h, 1.3]], 2.95, P.a), part(new THREE.BoxGeometry(2.6, 0.05, 0.98), GLASS, 0, h - 0.5, 2.68, 0.724), box(0.05, 0.95, 0.6, GLASS, -1.49, h - 1.7, 2.2), box(0.05, 0.95, 0.6, GLASS, 1.49, h - 1.7, 2.2), box(2.5, 0.12, 0.4, P.b, 0, h - 0.02, 1.35), ...[-1, 1].flatMap((s) => [box(0.42, 0.06, 0.26, WHITE, s * 1.05, h + 0.02, 1.5), box(0.1, 0.3, 0.55, STEEL, s * 1.68, h - 0.8, 2.35)]), ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((i) => box(0.05, 0.05, 1.5, P.b, s * 1.5, -h + 1.4 + i * 2.4, 1.38))),
+      ...[-1, 1].flatMap((s) => [box(0.62, L - 3.6, 1.65, P.a, s * 1.17, -1.5, 1.3), box(0.08, L - 4.4, 0.5, P.b, s * 1.5, -1.5, 1.75), box(0.5, 0.5, 1.0, STEEL, s * 1.25, -h + 0.7, 0.2), box(0.5, 0.5, 1.0, STEEL, s * 1.25, 0.1, 0.2)]), box(1.75, L - 4.2, 0.2, P.b, 0, -1.6, 1.32), box(2.9, 0.7, 1.7, P.b, 0, h - 3.2, 1.3)]),
+      top: merge([box(0.5, cn ? 8.6 : 6.6, 0.3, STEEL, 0, cn ? 4.6 : 3.6, -0.72), missileParts(cn)].flat()), pivot: [0, -h + 0.8, 2.35], still: true, elevate: true, maxPitch: PI / 2, dead: [0.25, 0.12, 0.1] };
   },
   fcr(P) {
     return { body: merge([box(2.6, 10.6, 0.4, STEEL, 0, 0, 0.95), ...wheels([3.9, 2.4, -2.2, -3.8], 1.2, 0.64, 0.48), plate([[3.2, 1.3], [3.2, 2.9], [4.6, 2.9], [5.4, 2.1], [5.5, 1.3]], 2.6, P.a), box(2.3, 0.06, 0.7, GLASS, 0, 5.05, 2.1, 0, -0.5), box(2.6, 4.2, 1.9, P.b, 0, 0.7, 1.35), box(2.4, 2.4, 0.9, P.a, 0, -3.2, 1.35), cylZ(0.42, 1.6, STEEL, 0, -3.2, 2.2, 12)]),
@@ -338,6 +355,7 @@ export class GroundView {
       if (dead && md.sinks) { const q = clamp((t - u.deadAt) / 150, 0, 1); it.root.position.z -= q * u.def.h * 0.62; it.root.rotateY((u.x % 2 > 1 ? 1 : -1) * q * 0.36); it.root.rotateX(-q * 0.05); }
       if (it.wake) it.wake.visible = !dead && G.rolling(u);
       if (it.top) {
+        if (u.kind === 'tel') it.top.visible = !(u.firedAt !== undefined && u.firedAt <= t);          // (its missile is gone)
         if (dead) { const d = md.dead || [0.2, 0.3, 0.1]; it.top.rotation.set(d[0], d[1], d[2]); }
         else {
           const yaw = md.still ? 0 : md.gun ? (u.gunYaw ?? u.yaw) - u.yaw : (u.aimYaw - u.yaw);

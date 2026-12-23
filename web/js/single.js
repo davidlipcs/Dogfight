@@ -22,6 +22,7 @@ export const KINDS = [
   { key: 'army', name: 'Csapás a hadoszlopra', icon: '💥', pic: 'army', type: 'army', text: 'Harckocsik és teherautók az úton.' },
   { key: 'airbase', name: 'Légibázis támadása', icon: '💥', pic: 'airbase', type: 'airbase', text: 'Parkoló bombázók, hangárok, erős légvédelem.' },
   { key: 'sead', name: 'Légvédelem lerombolása', icon: '📡', pic: 'sead', type: 'sead', text: 'HARM rakétával a radarok ellen.' },
+  { key: 'scud', name: 'Rakétavadászat', icon: '🚀', pic: 'scud', type: 'scud', raid: ['iskander', null, 4], text: 'Iszkander-indítók készülnek: üsd ki őket, mielőtt lőnek.' },
   { key: 'factory', name: 'Gyárbombázás', icon: '🏭', pic: 'factory', type: 'factory', text: 'Nagy csarnokok mélyen a hátországban.' },
   { key: 'tank', name: 'Légi utántöltés', icon: '⛽', pic: 'tank', type: 'tank', text: 'Csatlakozz a KC–135-ös töltőrúdjára, és tankolj tele.' },
   { key: 'naval', name: 'Tengeri csapás', icon: '⚓', pic: 'naval', type: 'naval', text: 'Hordozóról egy ellenséges kötelék ellen.' },
@@ -49,7 +50,7 @@ export class SingleMissions extends CareerMode {
     for (const x of this.root.querySelectorAll('[data-k]')) x.onclick = () => this.card(KINDS[Number(x.dataset.k)]);
   }
   card(k) {
-    this.kind = k; const P = this.pickd, strike = isStrike(k.type), heavy = strike && k.type !== 'naval' && k.type !== 'cas' ? Object.keys(HEAVY_US) : [], jets = k.type === 'naval' ? ['fa18', 'f35'] : JETS;
+    this.kind = k; const P = this.pickd, strike = isStrike(k.type), heavy = strike && !['naval', 'cas', 'scud'].includes(k.type) ? Object.keys(HEAVY_US) : [], jets = k.type === 'naval' ? ['fa18', 'f35'] : JETS;
     if (!jets.includes(P.jet) && !heavy.includes(P.jet)) P.jet = k.type === 'naval' ? 'fa18' : 'f16';
     const M = k.raid && k.raid[0] && k.type === 'intercept' ? { goals: swarmGoals(k.raid[0]) } : MISSIONS[k.type], chip = (a, v, t, on) => `<button type="button" data-${a}="${v}" class="${on ? 'on' : ''}">${t}</button>`, big = !!HEAVY_US[P.jet];
     this.frame(`<div class="sm-card"><div class="sm-hero"><img src="${pic(k.pic)}" alt=""><h1>${k.icon} ${k.name}</h1></div><p>${k.text}</p>
@@ -81,7 +82,7 @@ export class SingleMissions extends CareerMode {
     if (k.raid) {
       const own = k.type === 'escort', side = own ? me : k.raid[1] || R(['ru', 'cn']), t = R(b.units.filter((u) => u.kind === (k.key === 'guard' ? 'awacs' : 'airbase') && u.front && (own ? u.side === 'ru' : u.side === me && ((FRONTS.find((f) => f.id === u.front) || {}).sides || []).includes(side))));
       if (!t) return null; const from = b.units.filter((u) => u.kind === 'airbase' && u.side === side).sort((x, y) => Math.hypot(x.lon - t.lon, x.lat - t.lat) - Math.hypot(y.lon - t.lon, y.lat - t.lat))[0];
-      const type = own ? R(['b52', 'b1b', 'b2']) : k.raid[0] ? (side === 'cn' ? { geran: 'cj20', kh101: 'cj20', il76: 'y20', hunters: 'hunters' }[k.raid[0]] : k.raid[0]) : side === 'cn' ? R(['h6', 'h20']) : R(['tu95', 'tu22m', 'tu160']);
+      const type = own ? R(['b52', 'b1b', 'b2']) : k.raid[0] ? (side === 'cn' ? { geran: 'cj20', kh101: 'cj20', il76: 'y20', hunters: 'hunters', iskander: 'df17' }[k.raid[0]] : k.raid[0]) : side === 'cn' ? R(['h6', 'h20']) : R(['tu95', 'tu22m', 'tu160']);
       b.raids = [{ id: 9001, side, type, n: k.raid[2], from: { lon: from.lon, lat: from.lat, name: from.name }, to: { lon: t.lon, lat: t.lat }, target: t.id, tside: t.side, tname: t.name, front: t.front, eta: 1, total: 2, day: this.war.day, held: own }];
       return { type: k.type, raid: 9001, front: t.front, foe: own ? t.side : side };
     }

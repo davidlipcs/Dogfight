@@ -20,10 +20,11 @@ export const STRIKE_KINDS = {
   airbase: ['Légibázis támadása', 'Bombázók, vadászgépek, hangárok, üzemanyag. A radaros rakéták elől bukj le a dombok mögé.', 'A LÉGIBÁZIS'],
   naval: ['Tengeri csapás', 'A rombolók rakétái messzire érnek: alacsonyan, a víz felett közelíts. Az AGM–84 messziről is indítható.', 'A HAJÓK'],
   sead: ['Légvédelem lerombolása (SEAD)', 'A HARM rakéta a radarokra repül. Ha a tűzvezető radar megvan, az indítók vakok.', 'AZ ÜTEG'],
+  scud: ['Rakétavadászat', 'Négy indítójármű áll szétszórva: találd meg őket, mielőtt lőnek.', 'AZ INDÍTÓK'],
   factory: ['Gyárbombázás', 'A nagy csarnokokhoz több bomba kell. Erős légvédelem körben.', 'A GYÁR'],
 };
-const GOAL = { sead: (u) => u.kind === 'fcr' || u.kind === 'lsam' || u.kind === 'radar', cas: (u) => u.def.armour, factory: (u) => u.kind === 'plant' || u.kind === 'fuel' || u.kind === 'fighter' || u.kind === 'hangar' };
-const NEED = { army: 0.6, cas: 0.75, airbase: 0.5, naval: 0.5, sead: 0.6, factory: 0.5 };
+const GOAL = { sead: (u) => u.kind === 'fcr' || u.kind === 'lsam' || u.kind === 'radar', cas: (u) => u.def.armour, scud: (u) => u.kind === 'tel', factory: (u) => u.kind === 'plant' || u.kind === 'fuel' || u.kind === 'fighter' || u.kind === 'hangar' };
+const NEED = { army: 0.6, cas: 0.75, airbase: 0.5, naval: 0.5, sead: 0.6, factory: 0.5, scud: 0.7 };
 
 export class StrikeMission extends Mission {
   constructor(g, m, onEnd) {

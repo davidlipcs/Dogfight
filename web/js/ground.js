@@ -144,6 +144,7 @@ export const UNITS = {
   truck: { name: 'Teherautó', hp: 45, gunK: 1, blastK: 1.3, r: 3.6, h: 2.9, score: 60, primary: true },
   sam: { name: 'Légvédelmi rakéta', hp: 90, gunK: 0.5, blastK: 1, r: 3.4, h: 3.4, score: 250 },
   lsam: { name: 'Nagy hatótávú rakétaindító', hp: 110, gunK: 0.7, blastK: 1.2, r: 5.5, h: 7, score: 300 },
+  tel: { name: 'Rakétaindító jármű', hp: 120, gunK: 0.6, blastK: 1.35, r: 5.8, h: 5, score: 450, primary: true },
   fcr: { name: 'Tűzvezető radar', hp: 80, gunK: 1, blastK: 1.3, r: 4.5, h: 9, score: 300, emits: true },
   aaa: { name: 'Légvédelmi gépágyú', hp: 60, gunK: 0.8, blastK: 1.2, r: 2.6, h: 2.0, score: 200 },
   radar: { name: 'Radar', hp: 80, gunK: 1, blastK: 1.3, r: 4, h: 7, score: 200, emits: true },
@@ -561,7 +562,7 @@ export class GroundForces {
     if (u.hp > 0) return;
     u.deadAt = world.time; u.hp = 0;
     if (u.shooter) u.shooter.alive = false;
-    const big = { hangar: 2.6, plant: 3, ship: 3, destroyer: 2.8, flattop: 3.6, fuel: 3.2, bomber: 2.4, fighter: 1.7, sam: 1.6, radar: 1.6, fcr: 1.6, lsam: 2.2 }[u.kind] || 1.2;
+    const big = { hangar: 2.6, plant: 3, ship: 3, destroyer: 2.8, flattop: 3.6, fuel: 3.2, bomber: 2.4, fighter: 1.7, sam: 1.6, radar: 1.6, fcr: 1.6, lsam: 2.2, tel: 3 }[u.kind] || 1.2;
     world.emit('explosion', { pos: V(u.pos.x, u.pos.y, u.pos.z + u.def.h * 0.5), size: big, ground: true, kind: 'strike', smoke: 90 });
     world.emit('groundkill', { unit: u, killer: shooter, weapon });
   }

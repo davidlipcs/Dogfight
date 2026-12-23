@@ -629,7 +629,7 @@ export class CareerMode {
   // against ships at sea it flies from the nearest coast.
   placeOf(o) {
     const b = this.war.board, f = FRONTS.find((x) => x.id === o.front), r = o.raid ? b.raids.find((x) => x.id === o.raid) : null, u = o.unit ? unitOf(b, o.unit) : r ? unitOf(b, r.target) : null;
-    let p = u ? { lon: u.lon, lat: u.lat } : { lon: f.lon, lat: f.lat };
+    let p = r && o.type === 'scud' ? { lon: r.from.lon, lat: r.from.lat } : u ? { lon: u.lon, lat: u.lat } : { lon: f.lon, lat: f.lat };
     if (u && (u.kind === 'fleet' || (u.kind === 'awacs' && !isLandAt(u.lon, u.lat))) && this.s.branch !== 'navy') p = coastNear(p.lon, p.lat) || p;
     // what stands there: the map is built with a fitting place for it, on the enemy's side (world.js, sites.js)
     const kind = isStrike(o.type) ? o.type : o.type === 'escort' && u ? { airbase: 'airbase', factory: 'factory', fleet: 'naval', army: 'army', sam: 'sead' }[u.kind] || 'army' : null;
@@ -640,6 +640,7 @@ export class CareerMode {
   bearingOf(o) {
     const b = this.war.board, w = this.war, me = w.player, us = (v) => v.side === me || alliedWith(w, me, v.side), r = o.raid ? b.raids.find((x) => x.id === o.raid) : null;
     const to = (a, c) => Math.atan2((((c.lon - a.lon) % 360 + 540) % 360 - 180) * Math.cos(a.lat * DEG), c.lat - a.lat);
+    if (r && o.type === 'scud') { const t = unitOf(b, r.target); if (t) return to(t, r.from); }
     if (r) { const t = unitOf(b, r.target); if (t) return o.type === 'escort' ? to(r.from, t) : to(t, r.from); }
     const u = o.unit ? unitOf(b, o.unit) : null, d = (x, y) => Math.hypot((((x.lon - y.lon) % 360 + 540) % 360 - 180) * Math.cos(x.lat * DEG), x.lat - y.lat);
     if (u) { const own = b.units.filter((v) => us(v) && d(v, u) > 0.15).sort((x, y) => d(x, u) - d(y, u))[0]; if (own && d(own, u) < 25) return to(own, u); }
@@ -779,12 +780,12 @@ export class CareerMode {
     T.drones += r.dronesMine || 0; if (r.awacs) T.awacs++; if (r.dronesDown) extra.push(`${r.dronesDown} ${m.raid && m.raid.type === 'geran' ? 'drónt' : 'robotrepülőt'} lőttetek le, ebből ${r.dronesMine || 0} a tiéd${r.bombersThrough ? ` – ${r.bombersThrough} átjutott` : ''}.`);
     if (r.won && m.strike) T.strikes++;
     if (r.won && m.strike === 'cas') T.cas++;
-    if (m.kind === 'raid' && r.won && !r.bombersThrough) T.shield++; if (r.tanked) { T.tanked = (T.tanked || 0) + 1; extra.push('Hazafelé a levegőben tankoltál a KC–135-ösről.'); if (!this.s.awards.includes('Égi töltőállomás (légi utántöltés)')) { this.award('Égi töltőállomás (légi utántöltés)'); extra.push('KITÜNTETÉS: Égi töltőállomás (légi utántöltés)'); } } if (r.guard) { T.guards = (T.guards || 0) + 1; extra.push(`Az E–3 ${Math.round(r.guard * 100)}% épségben tért vissza${r.fled ? ` – ${r.fled} támadó üzemanyag híján visszafordult` : ''}.`); }
+    if (m.kind === 'raid' && r.won && !r.bombersThrough) T.shield++; if (r.scuds) { T.scuds = (T.scuds || 0) + r.scuds; } if (r.tanked) { T.tanked = (T.tanked || 0) + 1; extra.push('Hazafelé a levegőben tankoltál a KC–135-ösről.'); if (!this.s.awards.includes('Égi töltőállomás (légi utántöltés)')) { this.award('Égi töltőállomás (légi utántöltés)'); extra.push('KITÜNTETÉS: Égi töltőállomás (légi utántöltés)'); } } if (r.guard) { T.guards = (T.guards || 0) + 1; extra.push(`Az E–3 ${Math.round(r.guard * 100)}% épségben tért vissza${r.fled ? ` – ${r.fled} támadó üzemanyag híján visszafordult` : ''}.`); }
     if (st.n === 3) T.three++;
     const give = (ok, name) => { if (ok && !this.s.awards.includes(name)) { this.award(name); extra.push(`KITÜNTETÉS: ${name}`); } };
     give(T.armour >= 10, 'Tankvadász (10 páncélos)'); give(T.armour >= 40, 'Páncélosok réme (40 páncélos)'); give(T.ships >= 3, 'Hajóvadász (3 hajó)'); give(n('flattop') > 0, 'Hordozó-gyilkos');
     give(T.flak >= 10, 'Vad Menyét (10 légvédelmi állás)'); give(T.bombers >= 5, 'Bombázóvadász (5 bombázó)'); give(T.cas >= 3, 'A gyalogság őrangyala (3 csapattámogatás)');
-    give(T.drones >= 10, 'Drónvadász (10 drón vagy robotrepülő)'); give(T.drones >= 40, 'Az ég tisztítója (40 drón vagy robotrepülő)'); give(T.helos >= 5, 'Helikoptervadász (5 harci helikopter)'); give(T.lifts >= 4, 'Égi zár (4 szállítógép)'); give((T.guards || 0) >= 2, 'Magic testőre (2 megvédett AWACS)'); give(!!r.awacsByMe, 'Vak óriás (AWACS lelőve)');
+    give(T.drones >= 10, 'Drónvadász (10 drón vagy robotrepülő)'); give(T.drones >= 40, 'Az ég tisztítója (40 drón vagy robotrepülő)'); give(T.helos >= 5, 'Helikoptervadász (5 harci helikopter)'); give(T.lifts >= 4, 'Égi zár (4 szállítógép)'); give((T.scuds || 0) >= 6, 'Rakétavadász (6 indítójármű)'); give((T.guards || 0) >= 2, 'Magic testőre (2 megvédett AWACS)'); give(!!r.awacsByMe, 'Vak óriás (AWACS lelőve)');
     give(T.shield >= 3, 'Égi pajzs (3 visszavert bombázó-támadás)'); give(T.three >= 10, 'Ezüst Csillag (10 háromcsillagos bevetés)'); give(T.strikes >= 15, 'Repülő Kereszt (15 sikeres csapás)');
   }
   // ---- a commander sends his pilots on a mission of the map (warui.js): who goes, how likely it works, what came of it
