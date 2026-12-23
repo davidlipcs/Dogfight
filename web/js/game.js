@@ -492,7 +492,7 @@ class Game {
     v.visuals.clear(); v.missileVis.clear();
     v.fx.clear(); v.wrecks.clear();
     for (const c of v.chutes) c.dispose();
-    v.chutes = [];
+    v.chutes = []; if (v.scene.userData.troops) v.scene.userData.troops.dispose();          // (paratroopers of a war mission: para.js)
     if (this.replay) this.stopReplay(false);
     if (this.photo) this.stopPhoto(false);
     this.world = new World(this.terrain, Math.floor(Math.random() * 1e9));

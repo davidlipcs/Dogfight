@@ -5,12 +5,13 @@
 //   naval    a carrier group or transports, at sea          sead     a long range battery: radars and launchers
 // Won when enough of it is destroyed (`need`); after that you may go home or finish the rest: the more, the better
 // for the war (warboard.js applySortie takes destroyed / targets).
-import { V, norm, len, sub, clamp, DEG } from './util.js';
+import { V, norm, len, sub, mul, clamp, DEG } from './util.js';
 import { Mission } from './mission.js';
 import { AIPilot } from './ai.js';
 import { GroundForces } from './ground.js';
 import { pickSite, buildTarget, startBattle, SURFACE } from './sites.js';
 import { WingStriker, FlightStriker, WingBomber } from './strikeai.js';
+import { HeloPilot } from './helo.js';
 import { AG_WEAPONS, BANDITS } from './specs.js';
 
 export const STRIKE_KINDS = {
@@ -39,6 +40,21 @@ export class StrikeMission extends Mission {
     g.radio.names.jtac = g.radio.names.jtac || 'JTAC';
     if (m.heavy && m.pair !== false) this.secondBomber();
     this.render();
+  }
+  // attack helicopters: theirs behind their tanks, two Apaches behind ours (a battle), or over a column on the march
+  helicopters() {
+    const g = this.g, T = g.terrain, S = this.site, B = S.battle, m = this.m, rank = m.size ?? 1, d = B ? V(B.dir.x, B.dir.y, 0) : norm(V(this.dir.x, this.dir.y, 0)), red = m.foe === 'cn' ? 'z10' : 'ka52';
+    const put = (key, team, n, toFoe, acc, name) => {
+      const spec = BANDITS[key], L = [], home = V(S.x - toFoe.x * 9000, S.y - toFoe.y * 9000, 0), r = V(toFoe.y, -toFoe.x, 0);
+      for (let i = 0; i < n; i++) {
+        const x = S.x - toFoe.x * (B ? 4200 : 1500) + r.x * (i * 500 - 250), y = S.y - toFoe.y * (B ? 4200 : 1500) + r.y * (i * 500 - 250);
+        const a = this.mk(spec, team, V(x, y, Math.max(0, T.height(x, y)) + 50), Math.atan2(toFoe.x, toFoe.y), name ? `${name} ${i + 1}` : `${spec.short} ${i + 1}`); a.fm.vel = V(toFoe.x * 60, toFoe.y * 60, 0); a.power = team === 'red' ? m.foe : 'us'; a.flares = 16; a.chaff = 0; if (team === 'blue') { a.tag = 'APACHE'; a.helo = true; }
+        new HeloPilot(a, { site: S, home, dir: toFoe, acc }); L.push(a);
+      }
+      return L;
+    };
+    this.helos = put(red, 'red', rank < 1 ? 1 : rank < 2 ? 2 : 3, mul(d, -1), 0.5); for (const a of this.helos) this.red.push(a);
+    this.apaches = B && rank > 0 ? put('ah64', 'blue', 2, d, 0.5, 'Apache') : [];
   }
   // bombers go in pairs: the second one of the same type keeps its place beside you (strikeai.js WingBomber)
   secondBomber() {
@@ -100,7 +116,14 @@ export class StrikeMission extends Mission {
       startBattle(this.gf, this.site);
       this.say('jtac', `${g.radio.callsign}, Axeman One One: troops in contact! Enemy armour two kilometres in front of our line. Friendlies are marked blue. You are cleared hot!`, 300);
       g.hud.message('A CSATA ELKEZDŐDÖTT – kék = a mieink, piros = az ellenség', 'warn', 6, 'cas');
+      this.heloT = this.t + 14;
     }
+    if (this.type === 'army' && this.heloT === undefined && (this.m.size ?? 1) > 1 && !this.m.heavy) this.heloT = this.t + 3;
+    if (this.heloT !== undefined && !this.helos && this.t > this.heloT && !(B && B.over)) {
+      this.helicopters();
+      if (B) { this.say('jtac', `Attack helicopters behind their tanks! ${this.apaches.length ? 'Our Apaches are engaging. ' : ''}Get those helos off us!`, 300); g.hud.message(`HARCI HELIKOPTEREK! ${this.helos.length} db ${this.helos[0].spec.short} lövi a tankjainkat – lődd le őket (rakéta vagy ágyú)`, 'bad', 7, 'helo'); }
+    }
+    if (this.helos && B && B.over && !this.heloOut) { this.heloOut = true; for (const a of [...this.helos, ...this.apaches]) if (a.alive) { a.pilot.o.leave = true; a.pilot.stay = 0; } }
     const left = this.goal.filter((u) => u.deadAt === null).length;
     if (left !== this.left) {
       this.left = left;
@@ -158,12 +181,12 @@ export class StrikeMission extends Mission {
   }
   render() {
     if (this.quiet || !this.panel || !this.goal) return;
-    const [name, what] = STRIKE_KINDS[this.type], got = this.total - this.left, B = this.site.battle, reds = this.red.filter((a) => a.alive).length, m = this.m;
+    const [name, what] = STRIKE_KINDS[this.type], got = this.total - this.left, B = this.site.battle, helos = (this.helos || []).filter((a) => a.alive).length, reds = this.red.filter((a) => a.alive && !a.spec.helo).length, m = this.m;
     const task = this.met ? (B ? 'Az ellenség visszavonul' : `Kész! Hazamehetsz, vagy a maradék ${this.left} célt is pusztítsd el`) : `Célok: ${got} / ${this.need} kell · összesen ${this.total}`;
     const def = this.guards.filter((u) => u.deadAt === null).length;
     this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${name}</h3><p>${what}</p>
       <div class="tut-task ${this.over || this.met ? 'done' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : this.met ? 'TELJESÍTVE' : 'FELADAT'}</b>${task}${this.friends.length ? ` · saját harckocsi: ${this.friends.filter((u) => u.deadAt === null).length} / ${this.friends.length}` : ''}</div>
-      <div class="tut-foot">${this.met && !B && !this.over ? '<kbd>Enter</kbd> = vége, irány haza · ' : ''}Légvédelem: ${def}${reds ? ` · vadászok: ${reds}` : ''} · ${this.m.heavy ? '<kbd>V</kbd> célzókamera, <kbd>görgő</kbd> fegyver, <kbd>T</kbd> cél rögzítése, <kbd>Szóköz</kbd> tartva: sorozat – minden bomba más célra' : '<kbd>3</kbd> földi fegyver, <kbd>T</kbd> cél rögzítése, <kbd>6</kbd> célzókamera, <kbd>Szóköz</kbd> oldás'}</div>`;
+      <div class="tut-foot">${this.met && !B && !this.over ? '<kbd>Enter</kbd> = vége, irány haza · ' : ''}Légvédelem: ${def}${reds ? ` · vadászok: ${reds}` : ''}${helos ? ` · <b>helikopterek: ${helos}</b>` : ''} · ${this.m.heavy ? '<kbd>V</kbd> célzókamera, <kbd>görgő</kbd> fegyver, <kbd>T</kbd> cél rögzítése, <kbd>Szóköz</kbd> tartva: sorozat – minden bomba más célra' : '<kbd>3</kbd> földi fegyver, <kbd>T</kbd> cél rögzítése, <kbd>6</kbd> célzókamera, <kbd>Szóköz</kbd> oldás'}</div>`;
   }
 }
 void AIPilot;

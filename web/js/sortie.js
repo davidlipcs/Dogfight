@@ -17,6 +17,7 @@ import { StrikeMission } from './strike.js';
 import { RaidMission } from './raid.js';
 import { SwarmMission, SWARM } from './swarm.js';
 import { HuntMission } from './hunt.js';
+import { ParaMission } from './para.js';
 import { SPOTS } from './base.js';
 import { Incident, INCIDENT_NAME } from './exam.js';
 import { finalGate, carrierGate } from './timewarp.js';
@@ -167,7 +168,7 @@ export class Sortie {
   // the mission (and with it the flight standing next to you) exists from the start of the take-off
   startMission() {
     if (this.mission || this.drill) return;                  // a drill has no enemy
-    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
+    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' && this.m.raid && /^(il76|y20)$/.test(this.m.raid.type) ? ParaMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
     this.mission.quiet = true;
   }
   startFight() {

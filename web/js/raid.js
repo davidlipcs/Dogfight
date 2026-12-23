@@ -24,7 +24,7 @@ export class RaidMission extends Mission {
     this.n = m.raid ? m.raid.n : 3; this.type = m.raid && m.raid.type === 'strike' ? 'rafale' : m.raid && BANDITS[m.raid.type] ? m.raid.type : own ? 'b52' : 'tu95';
     this.bombs = []; this.gone = 0; this.dropped = 0; this.turned = 0; this.down = 0; this.airT = null;
     this.spec = BANDITS[this.type]; this.fast = this.spec.bomber ? Math.min(255, 300 * (this.spec.mach || 0.75) * 0.92) : 250;
-    const base = this.base = own ? this.P : g.opts.carrierStart && g.carrier && g.carrier.active !== false ? V(g.carrier.x, g.carrier.y, 20) : V(T.airfield.x + 210, T.airfield.y + 120, T.airfield.elevation);
+    const home = own ? this.P : g.opts.carrierStart && g.carrier && g.carrier.active !== false ? V(g.carrier.x, g.carrier.y, 20) : V(T.airfield.x + 210, T.airfield.y + 120, T.airfield.elevation), base = this.base = own ? home : this.aimAt(home);
     if (!own) {
       // how far out they are when the clock starts: the alarm gives about four minutes, what you waited is gone
       const arrive = Math.max(130, (m.arrive || 265) - (m.late || 0)), room = this.room(base, this.dir), fall = this.fast * 36;
@@ -37,6 +37,7 @@ export class RaidMission extends Mission {
     this.transit = own ? { r: 15000, z: 6000, name: 'A BOMBÁZÓKKAL' } : { r: 9000, z: 6800, name: 'A BOMBÁZÓK FELÉ' };
     this.render();
   }
+  aimAt(home) { return home; }                          // (para.js: they do not come for the base itself)
   // how far it is from a point to the edge of the map in a direction
   room(p, d) { const lim = this.g.terrain.half - 5500; let t = 1e9; if (Math.abs(d.x) > 1e-3) t = Math.min(t, ((d.x > 0 ? lim : -lim) - p.x) / d.x); if (Math.abs(d.y) > 1e-3) t = Math.min(t, ((d.y > 0 ? lim : -lim) - p.y) / d.y); return Math.max(15000, t); }
   fightAt(f, dir, lim) {
@@ -66,17 +67,17 @@ export class RaidMission extends Mission {
     return `${cs}, Magic: ${n} ${nm} inbound for ${this.g.opts.carrierStart ? 'the boat' : 'home plate'}, bearing ${String(Math.round(((Math.atan2(this.dir.x, this.dir.y) / DEG) + 360) % 360)).padStart(3, '0')}, with escort. Buster, buster!`;
   }
   spawnBombers() {
-    const g = this.g, T = g.terrain, own = this.own, d = this.dir, side = V(d.y, -d.x, 0), team = own ? 'blue' : 'red', alt = own ? 6200 : this.type === 'tu22m' ? 5600 : 6600;
+    const g = this.g, T = g.terrain, own = this.own, d = this.dir, side = V(d.y, -d.x, 0), team = own ? 'blue' : 'red', low = this.alt, alt = low || (own ? 6200 : this.type === 'tu22m' ? 5600 : 6600), Pilot = this.Pilot || BomberPilot;
     const from = own ? this.ownStart() : add(V(this.base.x, this.base.y, 0), mul(d, this.startD)), hdg = own ? Math.atan2(this.P.x - from.x, this.P.y - from.y) : Math.atan2(-d.x, -d.y);
     const fwd = V(Math.sin(hdg), Math.cos(hdg), 0), right = V(fwd.y, -fwd.x, 0), lim = T.half - 3500, exit = own ? V(this.home.x - d.x * 30000, this.home.y - d.y * 30000, 0) : V(this.base.x + d.x * 60000 + side.x * 30000, this.base.y + d.y * 60000 + side.y * 30000, 0);
     const spots = this.targets();
     for (let i = 0; i < this.n; i++) {
-      const row = Math.floor((i + 1) / 2), s = i === 0 ? 0 : (i % 2 ? 1 : -1) * row * 420, x = clamp(from.x + right.x * s - fwd.x * row * 420, -lim, lim), y = clamp(from.y + right.y * s - fwd.y * row * 420, -lim, lim), z = Math.max(alt, T.height(x, y) + 2500) + row * 60;
+      const row = Math.floor((i + 1) / 2), s = i === 0 ? 0 : (i % 2 ? 1 : -1) * row * 420, x = clamp(from.x + right.x * s - fwd.x * row * 420, -lim, lim), y = clamp(from.y + right.y * s - fwd.y * row * 420, -lim, lim), z = Math.max(alt, T.height(x, y) + (low ? 1200 : 2500)) + row * 60;
       const ac = this.mk(this.spec, team, V(x, y, z), hdg, `${this.spec.short} ${i + 1}`);
       ac.fm.vel = mul(fwd, this.fast * 0.96); ac.raider = !own; ac.power = own ? 'us' : this.m.foe; if (own) { ac.escortee = true; ac.tag = `${this.spec.short} ${i + 1}`; }
       const t = spots[i % spots.length];
-      new BomberPilot(ac, { target: V(t.x, t.y, t.z || 0), alt: z, exit: V(clamp(exit.x, -lim, lim), clamp(exit.y, -lim, lim), 0), skill: { easy: 0.2, normal: 0.45, hard: 0.7, ace: 0.9 }[this.m.skill] ?? 0.45, spread: own ? 45 : 70,
-        onDrop: (a, why) => this.letGo(a, why), onGone: (a) => this.left_(a) });
+      new Pilot(ac, { target: V(t.x, t.y, t.z || 0), alt: z, exit: V(clamp(exit.x, -lim, lim), clamp(exit.y, -lim, lim), 0), skill: { easy: 0.2, normal: 0.45, hard: 0.7, ace: 0.9 }[this.m.skill] ?? 0.45, spread: own ? 45 : 70,
+        onDrop: (a, why) => this.letGo(a, why), onGone: (a) => this.left_(a), onJump: (q, v) => this.jumped && this.jumped(q, v) });
       this.bombs.push(ac); (own ? this.blue : this.red).push(ac);
     }
     if (!own) {
@@ -141,8 +142,8 @@ export class RaidMission extends Mission {
           const ok = this.dropped > 0;
           this.say('awacs', ok ? `${g.radio.callsign}, Magic, target destroyed, the bombers are heading home. Good escort!` : `${g.radio.callsign}, Magic, the raid is off. RTB.`, 300); this.finish(ok, ok ? null : 'bombers_lost');
         } else {
-          const ok = this.dropped <= Math.floor(this.n * 0.4);
-          this.say('awacs', this.dropped === 0 ? `${g.radio.callsign}, Magic, all bombers stopped. Home plate is safe, outstanding!` : ok ? `${g.radio.callsign}, Magic, most of them stopped. Damage at home plate is light.` : `${g.radio.callsign}, Magic, home plate is hit hard. RTB.`, 300);
+          const ok = this.dropped <= Math.floor(this.n * 0.4), L = this.lines || { none: 'all bombers stopped. Home plate is safe, outstanding!', few: 'most of them stopped. Damage at home plate is light.', bad: 'home plate is hit hard. RTB.' };
+          this.say('awacs', `${g.radio.callsign}, Magic, ${this.dropped === 0 ? L.none : ok ? L.few : L.bad}`, 300);
           this.finish(ok, ok ? null : 'bombed');
         }
         return true;

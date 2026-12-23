@@ -141,7 +141,7 @@ export class AIPilot {
   think(world) {
     const ac = this.ac;
     this.missileTimer -= AI_DT; ac.trigger = false;
-    const enemies = world.enemiesOf(ac).filter((e) => this.fair(e));
+    const enemies = world.enemiesOf(ac).filter((e) => !e.spec.helo && this.fair(e));
     const far = this.prefer ? (e) => len(sub(e.pos, ac.pos)) * this.prefer(e) : (e) => len(sub(e.pos, ac.pos));          // (strikeai.js: interceptors go for the bombers)
     this.target = enemies.reduce((b, e) => (!b || far(e) < far(b) ? e : b), null);
     const threat = this.findThreat(world);

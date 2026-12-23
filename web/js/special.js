@@ -12,6 +12,13 @@ export const DESIGNS3 = {
     wing: { root: [5.4, -3.2], tip: [-6.4, -9.0], x0: 2.2, x1: 25.2, z0: 2.2, z1: 0.7, thick: 0.12 }, vtails: [], nozzles: [[-10.6, -2.0, 0.3, 0.6], [-6.4, 0.4, 0.5, 0.6], [6.4, 0.4, 0.5, 0.6], [10.6, -2.0, 0.3, 0.6]], gun: [0, -24, 1],
     gear: [[0, 14.6, -1.7, 1.5, 0.55, 95, 2], [-2.6, 0.4, -1.9, 1.3, 0.65, 95, 4], [2.6, 0.4, -1.9, 1.3, 0.65, 95, 4]] },
 };
+// attack helicopters (helo.js): the Ka-52 with its two rotors over each other, the Z-10 and the AH-64
+const helo = (o) => ({ bomber: true, vtails: [], canopy: [[4.8, 2.6], 0.6, 0.5], seats: [0.4], nozzles: [], gun: [0.6, 4, -0.6], wing: { root: [0.8, -0.6], tip: [0.5, -0.6], x0: 0.9, x1: 3.4, z0: 0, z1: -0.1, thick: 0.1 }, fus: [[6.4, 0.1, 0.1, -0.3], [2.6, 1, 1.2, 0], [0, 0.95, 1.2, 0.1], [-7.4, 0.2, 0.3, 0.6]], gear: [], ...o });
+DESIGNS3.ka52 = helo({ name: 'Ka–52', nation: 'ru', paint: 0x596055, accent: 0x3f463d });
+DESIGNS3.z10 = helo({ name: 'Z–10', nation: 'cn', paint: 0x51594f, accent: 0x3c433b });
+DESIGNS3.ah64 = helo({ name: 'AH–64E', nation: 'us', mark: 'uslow', paint: 0x4c5146, accent: 0x383d34 });
+DESIGNS3.il76 = { ...DESIGNS3.a50, name: 'Il–76MD', paint: 0x777e7a, accent: 0x59605d };
+DESIGNS3.y20 = { ...DESIGNS3.a50, name: 'Y–20', nation: 'cn', paint: 0x6d757a, accent: 0x50585c };
 DESIGNS3.kj2000 = { ...DESIGNS3.a50, name: 'KJ–2000', nation: 'cn', paint: 0x8a9194, accent: 0x666e72 };
 
 export function shapes3({ loft, patch, wing, fin, tube, disc, boxAt, DARK, GLASS }) {
@@ -41,15 +48,38 @@ export function shapes3({ loft, patch, wing, fin, tube, disc, boxAt, DARK, GLASS
       const B = loft([[5.0, 0.1, 0.1, 0], [3.2, 0.86, 0.9, 0], [-3.4, 0.9, 0.92, 0], [-7, 0.12, 0.14, 0.2]], 18, 14); B.translate(s * 2.1, 0, -1.5); P.push([B, 'paint', d.paint]);
       for (const x of [6.0, 9.4, 13.2, 17]) P.push([boxAt(0.2, 1.8, 0.34, s * x, -4.6 - (x - 6) * 0.26, 1.72 - (x - 6) * 0.066), 'paint', d.accent]);
       P.push([wing([[0.2, -20.4, -25.2, 9.55, 0.1], [5.2, -22.6, -26.0, 9.5, 0.09], [8.7, -24.3, -26.6, 9.46, 0.07]], m, 0), 'paint', d.paint]);
-      P.push([boxAt(0.34, 2.6, 3.4, s * 1.25, -7.6, 3.7), 'paint', d.accent]);                                     // the struts of the radar
+      if (dome) P.push([boxAt(0.34, 2.6, 3.4, s * 1.25, -7.6, 3.7), 'paint', d.accent]);                                     // the struts of the radar
     }
     P.push([fin([[1.4, -13.4, -23.6, 0.04], [2.9, -15.8, -24.0, 0.09], [9.6, -20.6, -25.4, 0.085]]), 'paint', d.paint], [loft([[1.7, 0.05, 0.05, 0], [1.2, 0.3, 0.32, 0], [-2.6, 0.32, 0.34, 0], [-4.6, 0.06, 0.06, 0]], 16, 12).translate(0, -21.6, 9.7), 'paint', d.accent]);
-    const R = new THREE.SphereGeometry(1, 48, 16); R.rotateX(PI / 2); R.scale(dome, dome, 0.98); R.translate(0, -7.6, 5.7); P.push([R, 'paint', d.nation === 'cn' ? 0x969da0 : 0x757d80]);
-    const band = new THREE.CylinderGeometry(dome * 0.985, dome * 0.985, 0.34, 48, 1, true); band.rotateX(PI / 2); band.translate(0, -7.6, 5.7); P.push([band, 'paint', d.nation === 'cn' ? 0x555d61 : 0x474f53]);
+    if (dome) {
+      const R = new THREE.SphereGeometry(1, 48, 16); R.rotateX(PI / 2); R.scale(dome, dome, 0.98); R.translate(0, -7.6, 5.7); P.push([R, 'paint', d.nation === 'cn' ? 0x969da0 : 0x757d80]);
+      const band = new THREE.CylinderGeometry(dome * 0.985, dome * 0.985, 0.34, 48, 1, true); band.rotateX(PI / 2); band.translate(0, -7.6, 5.7); P.push([band, 'paint', d.nation === 'cn' ? 0x555d61 : 0x474f53]);
+    }
+    // the ramp under the tail, the gunner's turret (Il-76)
+    P.push([patch(F, -9, -17.5, 232, 308, 0.03, 8, 6), 'paint', d.accent]); if (d.name.startsWith('Il')) P.push([boxAt(0.9, 1.1, 0.8, 0, -24.4, 2.2), 'paint', d.accent], [tube(0.05, 0.05, 0.9, -0.14, -25.2, 2.1, 6), 'dark', DARK], [tube(0.05, 0.05, 0.9, 0.14, -25.2, 2.1, 6), 'dark', DARK]);
     for (const [a, b] of [[40, 66], [68, 89], [91, 112], [114, 140]]) P.push([patch(F, 19.7, 18.5, a, b, 0.03, 4, 6), 'glass', GLASS]);
     if (d.nation === 'ru') P.push([patch(F, 21.7, 19.9, 226, 314, 0.03, 6, 10), 'dark', 0x2a2f31]);
     P.push([patch(F, 22.35, 20.6, 0, 360, 0.012, 6, 28), 'paint', d.accent], [boxAt(0.3, 1.6, 0.5, 0, 11, 2.6), 'paint', d.accent], [boxAt(0.12, 4, 0.4, 0, 3, -2.6), 'paint', d.accent]);
     return { parts: P, body: F, props: [], marks: [-1, 1].flatMap((s) => [1, 0].map((u) => ({ p: [s * 19, -6.6, u ? 1.34 : 0.92], s: 1.9, up: !!u }))).concat([-1, 1].map((s) => ({ p: [s * 0.36, -21.6, 6.4], s: 2.1, side: s }))) };
   }
-  return { geran, kh101: (d) => cruise(d, 7.4, 0.37, true), cj20: (d) => cruise(d, 6.8, 0.38, false), a50: (d) => awacs(d, 5.1), kj2000: (d) => awacs(d, 6.6) };
+  // co: two rotors on one mast (Kamov), side by side seats; else a slim body, tandem seats, a tail rotor
+  function attack(d, { co, R, n, L }) {
+    const w = co ? 1 : 0.66, F = co ? [[6.5, 0.12, 0.12, -0.35], [6.0, 0.62, 0.56, -0.24], [4.8, 0.96, 0.98, 0], [2.8, 1.04, 1.18, 0.08], [0, 0.96, 1.16, 0.12], [-2.6, 0.7, 0.86, 0.24], [-5, 0.38, 0.46, 0.44], [-7.6, 0.18, 0.28, 0.62]]
+      : [[6.6, 0.1, 0.12, -0.55], [6.1, 0.42, 0.42, -0.46], [4.6, 0.6, 0.86, -0.12], [2.4, 0.66, 1.12, 0.12], [0, 0.72, 1.02, 0.06], [-2.4, 0.52, 0.74, 0.22], [-5, 0.28, 0.4, 0.42], [-L, 0.14, 0.24, 0.62]], P = [[loft(F, 22, 30), 'paint', d.paint]];
+    for (const m of [false, true]) {
+      const s = m ? -1 : 1, N = loft([[1.8, 0.34, 0.36, 0], [1.3, 0.42, 0.44, 0], [-1.0, 0.42, 0.42, 0], [-1.9, 0.28, 0.28, 0]], 16, 12); N.translate(s * w * 0.98, -0.2, 0.98); P.push([N, 'paint', d.accent], [disc(0.3, s * w * 0.98, 1.62, 0.98, 14), 'dark', DARK], [tube(0.24, 0.24, 0.5, s * w * 1.12, -2.1, 1.02, 12), 'metal', 0x4c4640]);
+      P.push([wing([[w * 0.8, 0.95, -0.55, -0.06, 0.13], [3.3, 0.6, -0.55, -0.16, 0.11], [3.5, 0.45, -0.5, -0.17, 0.06]], m, 0), 'paint', d.paint]);
+      const pod = tube(0.3, 0.3, 1.9, s * 1.75, 0.15, -0.52, 14); P.push([pod, 'paint', 0x3e443c], [disc(0.27, s * 1.75, 1.11, -0.52, 14), 'dark', 0x1b1d1c]); for (const q of [-0.2, 0.2]) P.push([tube(0.09, 0.09, 1.8, s * 2.85 + q, 0.1, -0.42, 8), 'paint', 0x777d70], [tube(0.09, 0.09, 1.8, s * 2.85 + q, 0.1, -0.64, 8), 'paint', 0x777d70]);
+      P.push([wing([[0.1, -5.6, -6.5, 0.62, 0.1], [co ? 2.4 : 1.7, -5.8, -6.5, 0.62, 0.08]], m, 0), 'paint', d.paint]); if (co) P.push([boxAt(0.08, 1.2, 1.5, s * 2.4, -6.3, 0.75), 'paint', d.accent]);
+      // skids of the main wheels
+      P.push([boxAt(0.1, 0.12, 0.7, s * w * 1.1, 0.9, -1.35), 'metal', 0x6a6f68], [tube(0.3, 0.3, 0.2, 0, 0, 0, 14).rotateZ(PI / 2).translate(s * w * 1.2, 0.9, -1.68), 'dark', 0x161716]);
+    }
+    P.push([fin([[0.6, -L + 1.5, -L - 0.2, 0.1], [co ? 1.9 : 2.7, -L + 0.5, -L - 0.55, 0.08]]), 'paint', d.paint], [boxAt(0.5, 1.5, co ? 1.1 : 0.8, 0, -0.1, 1.5), 'paint', d.accent], [tube(0.13, 0.13, 1.2, 0, 0, 0, 10).rotateX(PI / 2).translate(0, 0, co ? 2.5 : 1.9), 'metal', 0x5d615c]);
+    P.push(co ? [patch(F, 5.6, 3.5, 34, 146, 0.03, 8, 12), 'glass', GLASS] : [patch(F, 5.4, 4.1, 28, 152, 0.03, 6, 10), 'glass', GLASS]); if (!co) P.push([loft([[1.1, 0.08, 0.06, 0], [0.7, 0.46, 0.42, 0], [-0.7, 0.5, 0.5, 0.06], [-1.2, 0.3, 0.3, 0]], 16, 10).translate(0, 2.9, 1.02), 'glass', GLASS]);
+    P.push([new THREE.SphereGeometry(0.32, 14, 10).translate(0, 5.9, -0.75), 'dark', 0x1f2322], co ? [tube(0.06, 0.06, 1.7, 1.05, 3.9, -0.5, 8), 'dark', 0x1e2120] : [tube(0.06, 0.06, 1.6, 0, 4.6, -1.25, 8), 'dark', 0x1e2120]);
+    if (!co) { for (let k = 0; k < 4; k++) { const b = boxAt(0.04, 0.2, 2.5, 0, 0, 0); b.rotateX(k * PI / 4); P.push([b.translate(0.3, -L - 0.1, 1.9), 'dark', 0x2a2d2b]); } }
+    if (d.nation === 'us') P.push([new THREE.CylinderGeometry(0.5, 0.42, 0.42, 20).rotateX(PI / 2).translate(0, 0, 2.75), 'paint', d.accent]);          // the Longbow radar over the rotor
+    return { parts: P, body: F, props: [], rotors: co ? [{ p: [0, 0, 2.35], R, n, dir: 1 }, { p: [0, 0, 3.25], R, n, dir: -1 }] : [{ p: [0, 0, 2.35], R, n, dir: 1 }], marks: [-1, 1].map((s) => ({ p: [s * (co ? 0.6 : 0.42), -3.6, 0.36], s: 0.7, side: s })) };
+  }
+  return { ka52: (d) => attack(d, { co: true, R: 7.25, n: 3, L: 7.6 }), z10: (d) => attack(d, { R: 6.5, n: 5, L: 7.3 }), ah64: (d) => attack(d, { R: 7.3, n: 4, L: 7.6 }), geran, kh101: (d) => cruise(d, 7.4, 0.37, true), cj20: (d) => cruise(d, 6.8, 0.38, false), a50: (d) => awacs(d, 5.1), kj2000: (d) => awacs(d, 6.6), il76: (d) => awacs(d, 0), y20: (d) => awacs(d, 0) };
 }

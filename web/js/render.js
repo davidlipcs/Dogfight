@@ -1748,6 +1748,7 @@ export class SceneView {
         }
         const props = v.outside.userData.model && v.outside.userData.model.userData.props;
         if (props) for (const q of props) q.o.rotation.y += q.dir * dt * 38;                  // a bomber's contra-rotating pairs
+        const rot = v.outside.userData.model && v.outside.userData.model.userData.rotors; if (rot) for (const q of rot) q.o.rotation.z += q.dir * dt * 27;          // helicopters
         const ph = (this.time + v.phase) % 1.2;
         for (const s of v.strobes) s.visible = ph < 0.06 || (ph > 0.18 && ph < 0.24);
       } else for (const s of v.strobes) s.visible = false;

@@ -338,6 +338,13 @@ export function buildBomber(key, env, decalMat = null) {
   model.userData.bombBays = bays;
   if (decalMat) for (const g of marks(K)) { const q = new THREE.Mesh(g, decalMat); q.renderOrder = 1; model.add(q); }
   model.userData.props = props;
+  // a helicopter's rotors: they turn about their mast
+  const rotors = [];
+  for (const { p: at, R, n, dir } of K.S.rotors || []) {
+    const o = new THREE.Group(), L = []; o.position.set(...at); for (let k = 0; k < n; k++) { const b = wing([[0.4, 0.12, -0.12, 0, 0.3], [1.1, 0.27, -0.27, 0, 0.1], [R, 0.24, -0.24, 0.12, 0.07]], false, 0); b.rotateZ(k * 2 * PI / n); L.push([b, 'dark', 0x2b2e2c]); }
+    L.push([new THREE.CylinderGeometry(0.34, 0.34, 0.26, 14).rotateX(PI / 2), 'dark', 0x343835]); o.add(new THREE.Mesh(fuse(L), m.dark)); const q = new THREE.Mesh(new THREE.CircleGeometry(R, 40), m.blur); q.renderOrder = 3; o.add(q); model.add(o); rotors.push({ o, dir });
+  }
+  model.userData.rotors = rotors;
   return { model, parts: {}, gear };
 }
 // the national markings: on the fin (Russia) or the rear fuselage, and on the wings

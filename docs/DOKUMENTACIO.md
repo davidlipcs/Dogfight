@@ -876,6 +876,16 @@ Minden módban egyformán (az Arcade-ban is).
   légi csatákba eggyel több vadászt hoz (`watched`). Küldetés: 38 km-re a bázistól köröz kísérőkkel; 1200 m fölött 78 km-ről meglát (lopakodót
   12 km-ről), alacsonyan csak 22 km-ről. Riasztás után a leghosszabb úton menekül. Lelövése: 10 napig gyengébb ellenség, 18 nap múlva jön új.
 
+### 6.32 Légideszant és harci helikopterek (`para.js`, `helo.js`)
+
+* **Légideszant** (`warboard.js` `isDrop`, `landTroops`): négy Il–76 (Oroszország) vagy Y–20 (Kína) ejtőernyősöket hoz egy célpont mellé. Ha
+  legalább 30 % átjut, új, gyenge ellenséges csapat (`para`) jelenik meg a hátunkban; utánpótlás nélkül naponta 4,5 %-ot veszít, bázist nem
+  foglalhat el, és ha elfogy, a terület visszakerül. `ParaMission` (a `RaidMission` változata): a gépek 1300 m-en jönnek egy mező fölé a bázis
+  és a front között (`aimAt`), ott ugranak (`DropPilot`, gépenként 22 fő). Az ejtőernyők egyetlen példányosított háló (`Troops`).
+* **Harci helikopterek** (`HeloPilot`, `strike.js` `helicopters`): csapattámogatásnál a csata kezdete után 14 másodperccel 1–3 Ka–52 vagy Z–10 jön
+  az ellenség tankjai mögé, és irányított rakétával (`ATGM`) lövi a mieinket; főhadnagytól két saját AH–64E segít. Magasabb rangnál a
+  hadoszlop fölött is járőröznek. Sínen repülnek, mint a drónok. A gépi vadászok nem vadásznak rájuk (`ai.js`): a légvédelem fölé csalnák őket.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -991,8 +1001,10 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/sites.js` | a célterületek helye (`pickSite`) és felépítése (`buildTarget`), saját légvédelem (`homeDefence`, `carrierGroup`) |
 | `js/strikeai.js` | bombázni tudó robotpilóták (`WingStriker`, `FlightStriker`) és a nehézbombázó pilótája (`BomberPilot`) |
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
-| `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000 alakja |
+| `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/para.js` | légideszant elfogása (`ParaMission`), ejtőernyősök (`Troops`) |
+| `js/helo.js` | harci helikopterek pilótája (`HeloPilot`) |
 | `js/hunt.js` | AWACS-vadászat (`HuntMission`) |
 | `js/landpaint.js` | festett talaj, ahol nincs műholdkép: szántóföldek, utak, falvak, erdők, sivatag, hó |
 | `js/flightdeck.js` | a bombázók pilótafülkéje: műszerfal, ablakkeret, gázkarok, kormány, másodpilóta |
@@ -1151,6 +1163,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 74 | Bombázó-kötelék és pilótafülke | belső nézet mind a 11 bombázóhoz, második bombázó az oldaladon, saját körvonal a sérülésjelzőn, bombázó-oktatás; javítva: telefonon az oktatás az első lépésnél elakadt |
 | 75 | Szebb talaj műholdkép nélkül | ha a műholdkép nem tölthető be (blokkolt hálózat, offline), a táj szántóföldekkel, utakkal, falvakkal, erdőkkel, sivataggal festve látszik; ha betöltődik, nem kell előre kifesteni, így gyorsabb az indulás; lágyabb felhőárnyék |
 | 76 | Drónraj és AWACS-vadászat | két új háborús küldetés: Geran–2 drónok és robotrepülők a bázisod ellen, illetve lopakodás az ellenség radargépéhez; öt új gépmodell, térképi figurák, kártyaképek, három kitüntetés |
+| 77 | Légideszant és harci helikopterek | Il–76 / Y–20 szállítógépek ejtőernyősökkel (ha leérnek, ellenséges csapat a hátunkban), Ka–52 / Z–10 helikopterek a csatákban, saját Apache-ok; két kitüntetés |
 
 ---
 

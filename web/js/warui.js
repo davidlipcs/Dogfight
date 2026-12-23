@@ -2,7 +2,7 @@
 // fronts, the mission card, the tabs (air forces, crew, politics, results), the news line and the alarm.
 // CareerMode owns the game's side (who you are, flying, promotions); this file shows it and calls back.
 import { POWERS, FRONTS, seenFleet, totalFleet, trustOf, alliedWith, atWar, budgetOf, COST } from './campaign.js';
-import { FLAGS, boardOf, unitOf, optionsFor, enemiesAt, openFront, balanceOf, landShare, sideRel, REL_HU, KIND_HU, ADJ, FRONT_IN, RAIDER_HU, isSwarm, strengthWord, working, distDeg, pickOrder, orderStale } from './warboard.js';
+import { FLAGS, boardOf, unitOf, optionsFor, enemiesAt, openFront, balanceOf, landShare, sideRel, REL_HU, KIND_HU, ADJ, FRONT_IN, RAIDER_HU, isSwarm, isDrop, strengthWord, working, distDeg, pickOrder, orderStale } from './warboard.js';
 import { WarMap, FRONT_VIEW } from './warmap.js';
 import { MISSIONS, textOf, contextOf, threatOf, isStrike, weatherOf, SKY_HU, HEAVY_US, HEAVY_RANK, heavyRec } from './warmissions.js';
 import { portraitUrl, RANKS, STATUS_HU, rating } from './roster.js';
@@ -210,10 +210,10 @@ export class WarUI {
     if (!u && !r && !f) { this.select(null); return; }
     const O = this.options(), o = O[Math.min(this.opt, O.length - 1)];
     const who = u ? u.side : r ? r.side : null, rel = who ? sideRel(w, who) : '';
-    const title = u ? u.name : r ? isSwarm(r.type) ? (r.type === 'geran' ? 'Drónraj (Geran–2)' : RAIDER_HU[r.type] + 'k') : `${RAIDER_HU[r.type]} bombázók` : f.name;
+    const title = u ? u.name : r ? isSwarm(r.type) ? (r.type === 'geran' ? 'Drónraj (Geran–2)' : RAIDER_HU[r.type] + 'k') : isDrop(r.type) ? `Légideszant (${RAIDER_HU[r.type].split(' ')[0]})` : `${RAIDER_HU[r.type]} bombázók` : f.name;
     const sub = u ? `${KIND_HU[u.kind]} · <span style="color:${POWERS[u.side].colour}">${POWERS[u.side].name}</span> · ${REL_HU[rel]}` : r ? `<span style="color:${POWERS[r.side].colour}">${POWERS[r.side].name}</span> · ${REL_HU[rel]} · célpont: ${esc(r.tname)}` : f.why;
     const st = u ? { fight: 'harcban áll', advance: 'előrenyomul', retreat: 'visszavonul', repair: 'javításon', out: 'üzemképtelen', hold: u.kind === 'army' || u.kind === 'fleet' ? 'állást tart' : 'működik' }[u.st] || '' : '';
-    let html = `<button type="button" class="wm-cx" title="Bezárás">✕</button><div class="wm-hero" data-t="${o ? o.type : u ? u.kind : 'air'}">${o ? `<img src="${pic(r && isSwarm(r.type) ? (r.type === 'geran' ? 'geran' : 'kh101') : o.type)}" alt="" onerror="this.remove()">` : ''}<div><h3>${esc(title)}</h3><p>${sub}</p></div></div>`;
+    let html = `<button type="button" class="wm-cx" title="Bezárás">✕</button><div class="wm-hero" data-t="${o ? o.type : u ? u.kind : 'air'}">${o ? `<img src="${pic(r && isSwarm(r.type) ? (r.type === 'geran' ? 'geran' : 'kh101') : r && isDrop(r.type) ? 'drop' : o.type)}" alt="" onerror="this.remove()">` : ''}<div><h3>${esc(title)}</h3><p>${sub}</p></div></div>`;
     if (u) html += `<div class="wm-hp"><span>Erő</span><div class="bar"><i class="${u.hp > 60 ? '' : u.hp > 30 ? 'mid' : 'low'}" style="width:${Math.max(2, u.hp)}%"></i></div><b>${Math.max(1, Math.round(u.hp))}%</b><small>${st}${u.kind === 'army' || u.kind === 'fleet' ? ` · ${strengthWord(u.hp)}` : ''}</small></div>`;
     if (r) html += `<div class="wm-hp"><span>Érkezés</span><b>${r.pending ? 'MOST' : r.held ? 'kíséretre vár' : `${Math.max(1, r.eta)} nap`}</b><small>${r.n} gép · ${esc(r.from.name)} → ${esc(r.tname)}</small></div>`;
     if (f) html += this.frontInfo(f);

@@ -26,6 +26,7 @@ const ENGINES = {
   t38: { whine: 1650, twin: true, rumble: 0.12, crackle: 0.3 },         // J85 turbojets: the high scream
   t45: { whine: 1350, rumble: 0.1, crackle: 0 },
   // the bombers: the Bear's eight-bladed propellers, the Olympus howl of the Vulcan, the hushed stealth ones
+  geran: { whine: 420, rumble: 0.05, crackle: 0, prop: 105 }, ka52: { whine: 760, twin: true, rumble: 0.06, crackle: 0, prop: 22 }, z10: { whine: 820, twin: true, rumble: 0.06, crackle: 0, prop: 26 }, ah64: { whine: 790, twin: true, rumble: 0.06, crackle: 0, prop: 20 }, a50: { whine: 1050, twin: true, rumble: 0.05, crackle: 0.5 }, il76: { whine: 1050, twin: true, rumble: 0.05, crackle: 0.5 },
   b52: { whine: 1080, twin: true, rumble: 0.05, crackle: 0.5 }, b1b: { whine: 940, twin: true, rumble: 0.04, crackle: 1.0 }, b2: { whine: 860, twin: true, rumble: 0.055, crackle: 0.2 }, b21: { whine: 900, twin: true, rumble: 0.06, crackle: 0.15 },
   tu95: { whine: 610, twin: true, rumble: 0.07, crackle: 0, prop: 100 }, tu22m: { whine: 700, twin: true, rumble: 0.038, crackle: 1.1 }, tu160: { whine: 640, twin: true, rumble: 0.035, crackle: 1.1 },
   h6: { whine: 880, twin: true, rumble: 0.05, crackle: 0.5 }, h20: { whine: 850, twin: true, rumble: 0.055, crackle: 0.3 }, vulcan: { whine: 520, twin: true, rumble: 0.04, crackle: 0.9 }, tornado: { whine: 1010, twin: true, rumble: 0.055, crackle: 0.9 },

@@ -72,7 +72,7 @@ export function paintLand(ctx, W, grid, n, cell, half, lat, lon = 0) {
             const fu = wx / 2300 - bi, fv = wy / 2300 - bj, road = Math.min(Math.min(fu, 1 - fu), Math.min(fv, 1 - fv)) * 2300;
             const rk = clamp((8 + px * 0.3 - road) / px + 0.5, 0, 1) * 0.72; if (rk > 0) { cr += (164 - cr) * rk; cg += (156 - cg) * rk; cb += (140 - cb) * rk; mul += (1 - mul) * rk; }
             // a village at the middle of some blocks: roofs, gardens, streets
-            if (h1 < 0.17) { const vr = Math.hypot(fu - 0.5, fv - 0.5) * 2300, R = 260 + hash(bi, bj, 6) * 480 + (n3 - 0.5) * 420; if (vr < R) { const o = hash(qx, py, 7); if (o < 0.4) { cr = 122 + o * 60; cg = 100 + o * 70; cb = 88 + o * 80; } else if (o < 0.62) { cr = 134; cg = 132; cb = 124; } else { cr = 84; cg = 94; cb = 62; } mul = 0.94; } }
+            if (h1 < 0.17) { const vr = Math.hypot(fu - 0.5, fv - 0.5) * 2300, R = 260 + hash(bi, bj, 6) * 480 + (n3 - 0.5) * 420; if (vr < R) { const o = hash(qx, py, 7); if (o < 0.4) { cr = 116 + o * 46; cg = 103 + o * 56; cb = 93 + o * 64; } else if (o < 0.62) { cr = 134; cg = 132; cb = 124; } else { cr = 84; cg = 94; cb = 62; } mul = 0.94; } }
           } else { const c = T[Math.floor(N(x / 1500, y / 1500) * 0.999 * T.length)]; cr = c[0]; cg = c[1]; cb = c[2]; }
           mul *= 0.95 + n4 * 0.1; r += (cr * mul - r) * plain; g += (cg * mul - g) * plain; b += (cb * mul - b) * plain;
         }

@@ -112,3 +112,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.5 Bombázó-kötelék, pilótafülke | kész | belső nézet, második bombázó, bombázó-oktatás, telefonos feladat-panel |
 | 7.6 Festett táj | kész | `landpaint.js`: hihető talaj műholdkép nélkül is, lágy felhőárnyék |
 | 7.7 Drónraj, AWACS-vadászat | kész | rajtámadások a térképen, `SwarmMission`, `HuntMission`, új modellek |
+| 7.8 Légideszant, helikopterek | kész | `ParaMission`, `HeloPilot`, új modellek |
