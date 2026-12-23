@@ -36,6 +36,7 @@ import { buildWorld, PLACES } from './world.js';
 import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
 import { FrontBattle } from './front.js';
+import { townHere, TOWN_PLACES } from './city.js';
 import { HungarianWar } from './hungary.js';
 import { SingleMissions } from './single.js';
 import { CareerMode } from './careermode.js';
@@ -54,6 +55,7 @@ import { TransitPilot as RoutePilot } from './mission.js';
 // The fight happens on the far side of the map: the enemies live in the combat zone and never attack anyone
 // near the home base (safe area), so taking off and landing is quiet.  An air start puts the player on the
 // way there, just outside the zone.
+const TODS_OK = new Set(['day', 'overcast', 'sunset', 'night']);
 const ZONE = { x: -14000, y: 16000, r: 16000 }, ENGAGE_MARGIN = 12000, SAFE_RADIUS = 14000;
 const TAKEOFF_HINT_NOAB = 'FELSZÁLLÁS: Shift tartva = gáz 100%-ig  ·  felemelkedési sebességnél emeld az egeret (vagy S)  ·  G = futómű';
 const TAKEOFF_HINT = 'FELSZÁLLÁS: Shift tartva = gáz 100%-ig, újra Shift = utánégető  ·  ~280 km/h-nál emeld az egeret (vagy S)  ·  G = futómű';
@@ -621,6 +623,10 @@ class Game {
       // quick play (friends mode): inside the combat zone, heading north - the enemies come a few km ahead
       pos = V(ZONE.x + this.rnd.uniform(-2500, 2500), ZONE.y - ZONE.r * 0.5, 4200);
       pos.z = Math.max(pos.z, this.terrain.height(pos.x, pos.y) + 1500); speed = 250;
+    } else if (air && sc === 'front' && townHere(this)) {
+      // over the town we defend, side by side, facing where they come from (front.js)
+      const t = townHere(this), h = t.from * DEG, sl = this.net.active && room.me ? room.me.sl : 0, o = (sl % 2 ? 1 : -1) * Math.ceil(sl / 2) * 260;
+      pos = V(t.x - Math.sin(h) * 3200 + Math.cos(h) * o, t.y - Math.cos(h) * 3200 - Math.sin(h) * o, 0); pos.z = Math.max(1500, this.terrain.height(pos.x, pos.y) + 1300); speed = 240; heading = t.from;
     } else if (air) {
       // between the base and the combat zone, heading for the zone
       const k = 0.45;
@@ -2301,7 +2307,8 @@ class Game {
     this.curPr = this.basePr; this.renderer.setPixelRatio(this.curPr);
     this.view.setQuality(s.quality);
     if (this.view.weather !== (s.weather || 'clear')) this.view.setWeather(s.weather || 'clear');
-    if (this.view.timeOfDay !== s.tod) this.view.setTimeOfDay(s.tod);
+    const tod = (this.place && TODS_OK.has(this.place.tod) && this.place.tod) || s.tod;          // (a town's defence is by day or by night for the whole room)
+    if (this.view.timeOfDay !== tod) this.view.setTimeOfDay(tod);
     this.resize();
   }
   gameFlow(dt) {
@@ -2551,7 +2558,7 @@ async function boot() {
   if (menuSaved.enemies) $('enemies').value = menuSaved.enemies;
   $('assist').checked = menuSaved.assist ?? !menuSaved.plane;
   // the place (world map): saved with the menu, built when a match starts there
-  let place = menuSaved.place || PLACES[0];
+  let place = menuSaved.place && !/^city-/.test(menuSaved.place.id) ? menuSaved.place : PLACES[0], townKeep = null;          // (townKeep: the menu's place while a town is defended)
   const showPlace = () => { $('place-name').textContent = place.name; };
   showPlace();
   const picker = new MapPicker();
@@ -2721,13 +2728,13 @@ async function boot() {
     if (!tutorial && !benchmark && room.open && NET_SCENS.has(opts.scenario)) {
       room.introduce(me());                                    // the jet may have changed in the menu
       // the whole room flies the same match (a friend who joins later comes straight into it)
-      if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon } });
+      if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon, ...(place.tod ? { tod: place.tod } : {}) } });
     }
     if (!tutorial && !benchmark) { career.data.matches++; career.save(); }
     $('menu').hidden = true;
     let game = window.game;
     const fresh = !game;
-    if (game && placeKey(game.place) === placeKey(place)) game.newMatch(opts);
+    if (game && placeKey(game.place) === placeKey(place)) { if (placeKey(place) !== 'island') game.place = place; game.newMatch(opts); }
     else if (game) { goPlace(game, opts); return; }
     else {
       game = makeGame(opts);
@@ -2879,8 +2886,8 @@ async function boot() {
   room.on('start', (m) => {
     if (!m || !NET_SCENS.has(m.scen)) return;
     const pl = m.place && typeof m.place === 'object' && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon)
-      ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon } : null;
-    nd.open(false); $('quick').hidden = true;
+      ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon, ...(TODS_OK.has(m.place.tod) ? { tod: m.place.tod } : {}) } : null;
+    nd.open(false); $('quick').hidden = true; if (pl && /^city-/.test(pl.id) && !townKeep) townKeep = place;
     setPick('scen', m.scen); place = pl || PLACES[0]; showPlace(); showHints();
     fromPeer = true;
     try { start(true, false, false, m.quick ? { quick: true, airStart: true, carrierStart: false } : null); } finally { fromPeer = false; }
@@ -3023,8 +3030,13 @@ async function boot() {
   $('nd-coop').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { ...QUICK, enemies: 2 + Math.min(4, room.members.size) }); });
   const playFront = () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { ...QUICK, scenario: 'front' }); };
   $('nd-front').addEventListener('click', playFront); single.onFront = playFront;
+  // a town defended together: the room flies there, the menu's own place stays as it was
+  $('nd-city').innerHTML = TOWN_PLACES.map((t) => `<option value="${t.id}">${t.town}</option>`).join('');
+  const playCity = () => { const t = TOWN_PLACES.find((q) => q.id === $('nd-city').value) || TOWN_PLACES[0], tod = $('nd-tod').value; if (!townKeep) townKeep = place; nd.open(false); $('quick').hidden = true; place = { id: t.id, name: t.name, lat: t.lat, lon: t.lon, tod }; start(true, false, false, { ...QUICK, scenario: 'front' }); };
+  $('nd-citygo').addEventListener('click', playCity); window.dogfightPlayCity = playCity;
   $('nd-pvp').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { scenario: 'pvp', airStart: true, carrierStart: false, mode: 'arcade', quick: true }); });
   const goLobby = async () => {
+    if (townKeep) { place = townKeep; townKeep = null; showPlace(); saveMenu(); }
     let game = window.game;
     const opts = lobbyOpts();
     $('menu').hidden = true;

@@ -997,6 +997,14 @@ Minden módban egyformán (az Arcade-ban is).
   `duelOver`). Győzelem: +400 KP, az ellenség harci kedve −9; vereség után öt nappal újra kihív.
 * Jutalom: a legyőzött ász festése a saját gépre (`ACE_PAINTS`, `taskStore().grant('ace:…')`, festésszerkesztő külön sor).
 
+### 6.44 Városvédelem haverokkal (`front.js`, `city.js`)
+
+* A szoba ablakában: város (Budapest, Varsó, Tajpej, Tokió, Párizs, London, New York), napszak, **Városvédelem** gomb. A Frontcsata tíz támadása jön, de a célpont
+  a város: a `FrontBattle` a `townHere(g)` alapján vált át (`this.town`, `this.city`), a szövegeket a `w()` cseréli le.
+* Indulás a város felett, egymás mellett (`spawnPlayer`), támadásonként levegőben újratöltés (a repülőtér messze van). Vereség után az épületek újra épek (`heal`).
+* Szobában a gazda futtatja; az állapotüzenet (`st`) új mezője a `h`: az eltalált épületek bitjei, így mindenkinél ugyanaz ég. A `start` üzenet `place.tod` mezője
+  a napszak, hogy mindenkinél egyszerre legyen éjjel. A menü saját helyszíne megmarad (`townKeep`).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1300,6 +1308,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 88 | Világvárosok 3D-ben | tíz város valódi nevezetességei, felhőkarcolók éjjel világító ablakokkal; hét új hely a térképes listában |
 | 89 | Fővárosok védelme | Budapest, Varsó, Tajpej, Tokió a hadi térképen; bombázók és drónok a nevezetességek ellen, keresőfények, égő épületek |
 | 90 | Párbaj az ászokkal | nyolc ász sorban, szakaszos főellenfél-csata a hegyek között; a riválisok kihívása a hadi térképen; a legyőzött ász festése a tiéd |
+| 91 | Városvédelem haverokkal | hét város közös védelme a szobában, nappal vagy éjjel, tíz támadás a nevezetességek ellen |
 
 ---
 
