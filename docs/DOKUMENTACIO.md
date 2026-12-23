@@ -954,6 +954,14 @@ Minden módban egyformán (az Arcade-ban is).
   előtt felállítják a rakétát, aztán lőnek (`BallisticShot`: lángcsóva, füstoszlop). Győzelem: legfeljebb egy indul el.
 * Vadászgéppel repülhető (bombázó túl lassú hozzá). Karrier-számláló és kitüntetés: `T.scuds`, „Rakétavadász”.
 
+### 6.40 „Címlapon vagy!” (`newspaper.js`)
+
+* Háromcsillagos, legalább 3 győzelmes vagy hadműveletet lezáró bevetés után a jelentésben megjelenik a másnapi újság címlapja (`showPaper` a
+  `careermode.js`-ben; az egyedi küldetéseknél is, három csillagra). Magyar pilótánál „Magyar Égbolt”, egyébként „Frontújság”.
+* A fotó valódi: a küldetés végén `game.js` `snapPhoto` a gép napos oldaláról rajzol egy külön képkockát, és azonnal átmásolja. A szöveget a `story`
+  írja a bevetés adataiból (típus, front, győzelmek, veszteség), a szélső hasáb a hadi tábla legfrissebb hírei.
+* „Mentés képként”: PNG letöltés, telefonon a megosztás ablaka. Kattintásra nagyítható. A címek az Eredmények fülön gyűlnek (`s.papers`), képet nem mentünk.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1071,6 +1079,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/newspaper.js` | újságcímlap a kiemelkedő bevetésekről, valódi fotóval |
 | `js/scud.js` | rakétavadászat: ballisztikusrakéta-indítók visszaszámlálással |
 | `js/hungary.js` | a háború magyar pilótaként, saját mentéssel |
 | `js/tanker.js` | légi utántöltés: tartálygép, töltőrúd, kapcsolódás-segítő |
@@ -1246,6 +1255,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 82 | Légi utántöltés | KC–135R töltőrúddal, egyedi küldetés, hazaúton választható a karrierben |
 | 83 | Magyar pilóta a háborúban | új kampány Kecskemétről Gripennel, NATO-oldalon, saját mentéssel; a játékmódok sora a gyors képernyőn |
 | 84 | Rakétavadászat | Iszkander- és DF–17-indítók felállítható rakétával, visszaszámlálás, füstoszlopos indítás; új támadás a térképen és egyedi küldetés |
+| 85 | Címlapon vagy! | újságcímlap a remek bevetések után, fotóval a gépedről, menthető és megosztható |
 
 ---
 

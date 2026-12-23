@@ -187,7 +187,7 @@ export class Sortie {
   }
   fightOver(r) {
     this.result = { ...r, scrambleSec: this.scramble && this.airT ? Math.round(this.airT) : null };       // the time from the alarm to being airborne
-    const g = this.g, p = this.p;
+    const g = this.g, p = this.p; if (r.won && this.m.war && p.alive && !p.ejected && !p.onGround) this.result.photo = g.snapPhoto(p);          // (for the front page: newspaper.js)
     if (this.m.single) { this.setPhase('over'); setTimeout(() => this.end(null), p.alive && !p.ejected ? 1800 : 600); return; }          // (no way home, no log)
     // the enemies are gone, the sky quietens
     g.world.aircraft = g.world.aircraft.filter((a) => a === p || a.team === 'blue' && a.alive);

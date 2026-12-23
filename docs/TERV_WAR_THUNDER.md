@@ -120,3 +120,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.13 Légi utántöltés | kész | `tanker.js` |
 | 7.14 Magyar pilóta a háborúban | kész | `hungary.js` |
 | 7.15 Rakétavadászat | kész | `scud.js`, `ground.js` `tel` |
+| 7.16 Címlapon vagy! | kész | `newspaper.js` |

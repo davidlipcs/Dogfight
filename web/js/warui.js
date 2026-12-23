@@ -409,7 +409,7 @@ export class WarUI {
   resHtml() {
     const cm = this.cm, s = cm.s, w = this.w, b = this.b, st = b.stars || {}, sum = Object.values(st).reduce((x, y) => x + y, 0);
     return `<h2>Eredmények</h2><div class="wm-stats"><div><b>${s.sorties || 0}</b>bevetés</div><div><b>${s.kills || 0}</b>légi győzelem</div><div><b>${b.done || 0}</b>teljesített küldetés</div><div><b>★ ${sum}</b>csillag</div><div><b>${s.radioAvg ?? '–'}%</b>rádiófegyelem</div><div><b>${w.day}</b>nap a háborúban</div></div>
-      ${this.tallyHtml()}${this.rivalsHtml()}
+      ${this.tallyHtml()}${this.rivalsHtml()}${(s.papers || []).length ? `<h4>Címlapjaid (${s.papers.length})</h4><div class="wm-hist">${s.papers.slice(0, 8).map((q) => `<div><b>${q.day}. nap</b><span>📰 ${esc(q.head)}</span></div>`).join('')}</div>` : ''}
       <h4>Kitüntetések (${(s.awards || []).length})</h4><p>${(s.awards || []).map((a) => `<span class="wm-med">🎖 ${esc(a)}</span>`).join(' ') || 'Még nincs.'}</p>
       <div class="buttons"><button type="button" class="small" id="wm-log">Repülési napló (${(s.logbook || []).length})</button></div>
       <h4>A háború naplója</h4><div class="wm-hist">${w.log.slice(0, 50).map((l) => `<div><b>${l.day}. nap</b><span>${esc(l.text)}</span></div>`).join('') || 'Még üres.'}</div>`;

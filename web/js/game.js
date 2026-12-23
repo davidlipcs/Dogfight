@@ -1795,6 +1795,16 @@ class Game {
     try { cv.toBlob((b) => { if (b) download(b, `dogfight-${what}-${stamp()}.png`); }, 'image/png'); } catch (e) { return; }
     this.hud.message('KÉP MENTVE', 'good', 1.5, 'shot');
   }
+  // a photograph of a jet as it flies right now, from its sunny side (the newspaper: newspaper.js).  One extra frame is
+  // drawn and copied at once; the camera goes back to where it was.
+  snapPhoto(ac) {
+    const v = this.view, cam = v.camera, keep = { p: cam.position.clone(), q: cam.quaternion.clone(), up: cam.up.clone(), fov: cam.fov, ck: v.cockpitView };
+    try {
+      const f = ac.fm.forward, r = ac.fm.right, u = ac.fm.up, L = ac.spec.length || 15, sun = v.sunDir || V(0, 0, 1), s = dot(sun, r) >= 0 ? 1 : -1, P = ac.pos, at = add(P, add(mul(f, L * 0.72), add(mul(r, s * L * 0.92), V(0, 0, L * 0.2)))); void u;
+      at.z = Math.max(at.z, this.terrain.height(at.x, at.y) + 3); cam.position.copy(at); cam.up.set(0, 0, 1); cam.lookAt(P.x, P.y, P.z + L * 0.03); cam.fov = 42; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); v.cockpitView = false;
+      v.update(0.001, this.player); v.render(); const src = this.renderer.domElement, c = document.createElement('canvas'), k = Math.min(1, 1300 / src.width); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
+    } catch (e) { console.warn('photo', e); return null; } finally { cam.position.copy(keep.p); cam.quaternion.copy(keep.q); cam.up.copy(keep.up); cam.fov = keep.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); v.cockpitView = keep.ck; }
+  }
   // ------------------------------------------------------------ photo mode
   // The game stops (a room's match goes on), a free camera starts where the view is, the HUD can go; Enter saves
   // the picture.

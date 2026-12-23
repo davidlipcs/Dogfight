@@ -106,6 +106,7 @@ export class SingleMissions extends CareerMode {
       <ul class="sm-goals">${goals.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul><p>${fate} ${more}</p>
       <div class="stats"><div class="stat"><b>${r.kills || 0}</b><span>légi győzelem</span></div><div class="stat"><b>${(r.blueLost || []).length}</b><span>saját veszteség</span></div><div class="stat"><b>${kp ? `+${kp}` : '0'}</b><span>KP</span></div></div>
       <div class="buttons"><button type="button" class="primary" id="sm-again">↻ Újra</button><button type="button" id="sm-list">Másik küldetés</button></div>`, 'Egyedi küldetés · jelentés');
+    if (st.n === 3 && r.photo) this.showPaper(m, { ...r }, { quiet: true, rank: this.pickd.hard }).catch((e) => console.warn('paper', e));
     const home = async (then) => { this.root.hidden = true; if (window.dogfightLobby) await window.dogfightLobby(); $('menu').hidden = true; const q = $('quick'); if (q) q.hidden = true; then(); };
     $('sm-again').onclick = () => home(() => { this.root.hidden = false; this.card(k); }); $('sm-list').onclick = () => home(() => { this.root.hidden = false; this.list(); });
   }

@@ -12,13 +12,14 @@ import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
 import { FLAGS, RAIDER, isSwarm, isDrop, watched, pickRaider, boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
-import { WarUI } from './warui.js';
+import { WarUI, warDate } from './warui.js';
 import { OPS, OP_KP, opDay, opSortie } from './ops.js';
 import { MISSIONS, isStrike, starsOf, threatOf, weatherOf, textOf, swarmGoals } from './warmissions.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, COST } from './campaign.js';
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
 import { Grader, Incident, sheetHtml, scoreReply, gradeOf, INCIDENT_NAME } from './exam.js';
+import { story, drawPaper, loadImg, savePaper } from './newspaper.js';
 import { RIVAL, RIVALS, TAUNT, pickLine } from './aces.js';
 
 const $ = (id) => document.getElementById(id);
@@ -769,7 +770,20 @@ export class CareerMode {
     const G = m.raid && W.type === 'intercept' && (isSwarm(m.raid.type) || isDrop(m.raid.type) || m.raid.type === 'hunters') ? swarmGoals(m.raid.type) : MISSIONS[W.type || 'air'].goals;
     const stars = `<div class="wm-result"><div class="big">${[0, 1, 2].map((i) => `<i class="${i < st.n ? 'on' : ''}">★</i>`).join('')}</div><ul>${G.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul>${kp ? `<p><b>+${kp} KP</b>${W.order ? ' (a parancsért másfélszeres)' : ''}</p>` : ''}</div>`;
     const effect = eff.lines.length ? `<div class="cr-news"><b>🗺 HATÁSA A TÉRKÉPEN</b>${eff.lines.map((l) => `<span>${l}</span>`).join('')}</div>` : '';
+    const rankNow = this.s.rank || 0, lastAward = extra.find((e) => /^KITÜNTETÉS|Rend|Star|Medal|Kereszt|kereszt/.test(e)) || '';
     this.debrief({ ...r, title: m.title, extra: stars + effect + extra.map((e) => `<p class="cr-award">🎖 ${e}</p>`).join('') + fates + this.raceLine() });
+    if (r.won && (st.n === 3 || (r.kills || 0) >= 3 || (op && op.done))) this.showPaper(m, r, { op: op && op.done ? op.name : null, award: lastAward, rank: rankNow }).catch((e) => console.warn('paper', e));
+  }
+  // an outstanding sortie: the next morning's front page (newspaper.js) under the report, with a button to save it
+  async showPaper(m, r, o = {}) {
+    const W = m.war || {}, b = this.war.board, u = W.unit ? unitOf(b, W.unit) : null, s = this.s, jet = (AIRCRAFT[m.playerType] || {}).name || String(m.playerType).toUpperCase(), hu = s.nation === 'hu';
+    const T = story({ type: W.type || 'air', raid: m.raid && m.raid.type, front: m.front, unit: u ? u.name : m.title.split(':')[0], r, op: o.op, name: s.name, rank: o.rank ?? s.rank, callsign: s.callsign, jet, sorties: s.sorties || 1, kills: s.kills || 0, award: (o.award || '').replace(/^KITÜNTETÉS: /, '').split(' – ')[0] });
+    if (!o.quiet) { (s.papers = s.papers || []).unshift({ day: this.war.day, head: T.head }); s.papers = s.papers.slice(0, 30); this.save(); }
+    const pic = `war/m_${m.strike || (W.type === 'intercept' ? 'intercept' : W.type) || 'air'}.jpg`, asset = (p) => (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`;
+    const [face, alt] = await Promise.all([loadImg(portraitUrl({ nation: s.nation || 'us', portrait: s.portrait || 0 })), r.photo ? null : loadImg(asset(pic))]), card = this.root.querySelector('.cr-card .buttons'); if (!card || this.root.hidden) return;
+    const c = drawPaper({ paper: hu ? 'MAGYAR ÉGBOLT' : 'FRONTÚJSÁG', date: warDate(this.war.day), day: this.war.day, ...T, photo: r.photo || alt, caption: r.photo ? `${s.name} ${RANKS[s.rank || 0]} ${jet} gépe a bevetésen. – Haditudósítónk felvétele` : 'Archív felvétel', news: b.news.filter((n) => !/bizalom/i.test(n.text)).slice(0, 6).map((n) => n.text), face, who: `${s.name} „${s.callsign}”`, about: `${RANKS[s.rank || 0]}, ${s.sorties || 1} bevetés, ${s.kills || 0} légi győzelem. ${(s.awards || []).length ? `Kitüntetései: ${s.awards.slice(-3).join(', ')}.` : 'Az első kitüntetésére vár.'}` });
+    const top = this.root.querySelector('.cr-card .wm-result'), box = document.createElement('div'); box.className = 'np'; box.innerHTML = '<div class="np-top"><b>📰 CÍMLAPON VAGY!</b><button type="button" class="small">Mentés képként</button></div>'; c.className = 'np-page'; c.title = 'Kattints a nagyításhoz'; box.appendChild(c); if (top) top.after(box); else card.parentNode.insertBefore(box, card);
+    box.querySelector('button').onclick = () => savePaper(c, `cimlap-${this.war.day}-nap`); c.onclick = () => box.classList.toggle('big');
   }
   // what you hit in the war, counted over the whole career - and the decorations for it
   tallyUp(m, r, st, extra) {
