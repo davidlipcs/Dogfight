@@ -27,6 +27,16 @@ export const MISSIONS = {
 export const STRIKES = ['cas', 'army', 'airbase', 'naval', 'sead', 'factory'];
 export const isStrike = (t) => STRIKES.includes(t);
 
+// the weather over a front: the same for everybody who looks, a new one every second day.  Mostly fair; rain over the
+// Atlantic and the Baltic, fog now and then in the north, storms over the south seas
+const SKY = { baltic: [0.62, 0.86, 0.9], poland: [0.7, 0.9, 0.93], arctic: [0.6, 0.82, 0.88], atlantic: [0.52, 0.8, 0.92], blacksea: [0.76, 0.92, 0.97], hungary: [0.74, 0.92, 0.96], alaska: [0.6, 0.8, 0.88], taiwan: [0.66, 0.84, 0.95], scs: [0.68, 0.84, 0.97], japan: [0.68, 0.88, 0.95], siberia: [0.76, 0.9, 0.95], india: [0.8, 0.9, 0.95] };
+export const SKY_HU = { clear: ['☀', 'tiszta idő'], rain: ['🌧', 'eső'], storm: ['⛈', 'vihar'], fog: ['🌫', 'köd'] };
+export function weatherOf(w, front) {
+  let h = 2166136261; for (const c of `${front}:${Math.floor((w.day || 0) / 2)}:${w.seed || 7}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const r = ((h ^ (h >>> 13)) >>> 0) / 4294967296, s = SKY[front] || [0.72, 0.9, 0.95];
+  return (w.day || 0) < 2 || r < s[0] ? 'clear' : r < s[1] ? 'rain' : r < s[2] ? 'storm' : 'fog';
+}
+
 // what the card needs to know about an option { type, unit, raid, front, foe }
 export function contextOf(w, o) {
   const b = w.board, unit = o.unit ? unitOf(b, o.unit) : null, raid = o.raid ? b.raids.find((r) => r.id === o.raid) : null;

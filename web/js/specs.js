@@ -516,6 +516,20 @@ export const HEAVIES = {
     hitboxes: [[[0, -1, 0], [1.7, 24.5, 1.9]], [[0, 0.5, 1.4], [14, 6.5, 0.8]], [[21, -8, 1.9], [7, 5, 0.7]], [[-21, -8, 1.9], [7, 5, 0.7]], [[0, -21, 5], [0.6, 4, 4.4]], [[0, -22.5, 1], [8.2, 3.2, 0.5]]] }),
   b1b: heavy('b1b', { name: 'B-1B', short: 'B-1B', callsign: 'Bone', mass: 140000, mach: 0.92, wingArea: 181, wingSpan: 36, length: 44.5, hp: 430, gearHeight: 3.35, cd0: 0.02, drop: 16, gunTail: null, rollRate: 36, rcsFront: 6, rcsSide: 40,
     hitboxes: [[[0, 0, 0], [2.2, 21.5, 1.5]], [[0, -5, -0.7], [5.5, 8, 1.5]], [[11.5, -6, 0], [6.6, 4, 0.5]], [[-11.5, -6, 0], [6.6, 4, 0.5]], [[0, -18, 4.4], [0.5, 4, 3.4]], [[0, -20.5, 3.4], [6.8, 2.8, 0.4]]] }),
+  // the stealth bombers: a radar sees them only from near, and their engines are hidden on the top
+  b2: heavy('b2', { name: 'B-2A Spirit', short: 'B-2A', callsign: 'Spirit', mass: 150000, mach: 0.85, wingArea: 478, wingSpan: 52.4, length: 21, hp: 420, gearHeight: 3.11, cd0: 0.0115, drop: 16, gunTail: null, rollRate: 28, rcsFront: 0.002, rcsSide: 0.02, irScale: 0.7,
+    hitboxes: [[[0, 1, 0.2], [3, 9.6, 1.7]], [[0, -1, 0.1], [9.4, 6, 0.9]], [[15, -3.4, 0.15], [6, 4, 0.45]], [[-15, -3.4, 0.15], [6, 4, 0.45]], [[22.6, -7, 0.25], [3.4, 2.8, 0.3]], [[-22.6, -7, 0.25], [3.4, 2.8, 0.3]]] }),
+  b21: heavy('b21', { name: 'B-21A Raider', short: 'B-21A', callsign: 'Raider', mass: 82000, mach: 0.85, wingArea: 285, wingSpan: 42.6, length: 16, hp: 360, gearHeight: 3.12, cd0: 0.0115, drop: 10, gunTail: null, rollRate: 30, rcsFront: 0.001, rcsSide: 0.01, irScale: 0.6,
+    hitboxes: [[[0, 1, 0.2], [2.8, 8, 1.8]], [[0, 0, 0.1], [7, 4.4, 0.8]], [[12, -2.6, 0.15], [5, 3.6, 0.4]], [[-12, -2.6, 0.15], [5, 3.6, 0.4]], [[18.6, -5.8, 0.25], [2.7, 2.4, 0.3]], [[-18.6, -5.8, 0.25], [2.7, 2.4, 0.3]]] }),
+  h20: heavy('h20', { name: 'H-20', short: 'H-20', callsign: 'Phoenix', mass: 105000, mach: 0.84, wingArea: 330, wingSpan: 45, length: 18.6, hp: 380, gearHeight: 3.11, cd0: 0.012, drop: 12, gunTail: null, rollRate: 28, rcsFront: 0.005, rcsSide: 0.05, irScale: 0.75,
+    hitboxes: [[[0, 1, 0.2], [3, 8.8, 1.8]], [[0, 0, 0.1], [8, 5, 0.85]], [[13, -2.2, 0.15], [5.4, 3.6, 0.45]], [[-13, -2.2, 0.15], [5.4, 3.6, 0.45]], [[19.6, -5.8, 0.25], [2.9, 2.5, 0.3]], [[-19.6, -5.8, 0.25], [2.9, 2.5, 0.3]]] }),
+  tu160: heavy('tu160', { name: 'Tu-160M', short: 'Tu-160M', callsign: 'Blackjack', mass: 230000, mach: 0.95, wingArea: 400, wingSpan: 50.7, length: 54.1, hp: 560, gearHeight: 3.63, cd0: 0.019, drop: 20, gunTail: null, rollRate: 30, rcsFront: 12, rcsSide: 80,
+    hitboxes: [[[0, 1, 0], [2.2, 27, 1.7]], [[0, -4, -0.6], [8.4, 9, 1.5]], [[16.5, -8, 0.1], [8.6, 5, 0.5]], [[-16.5, -8, 0.1], [8.6, 5, 0.5]], [[0, -18, 5], [0.5, 5.6, 4.2]], [[0, -20.5, 3.3], [6.6, 2.8, 0.4]]] }),
+  // Europe has no heavy bomber today: the Tornado is its strike aircraft in service, the Vulcan comes back from the museum
+  vulcan: heavy('vulcan', { name: 'Avro Vulcan B.2', short: 'Vulcan B.2', callsign: 'Vulcan', mass: 82000, mach: 0.88, wingArea: 368, wingSpan: 33.8, length: 30.5, hp: 360, gearHeight: 3.48, cd0: 0.0145, drop: 21, gunTail: null, rollRate: 40, gMax: 2.7, rcsFront: 25, rcsSide: 60,
+    hitboxes: [[[0, 1, 0], [1.7, 15.4, 1.6]], [[0, -2, 0], [6, 8.6, 1]], [[9.4, -4.6, 0], [3.6, 5.6, 0.6]], [[-9.4, -4.6, 0], [3.6, 5.6, 0.6]], [[14.6, -8, 0], [2.3, 3, 0.4]], [[-14.6, -8, 0], [2.3, 3, 0.4]], [[0, -10.6, 4], [0.5, 3.4, 3]]] }),
+  tornado: heavy('tornado', { name: 'Tornado IDS', short: 'Tornado', callsign: 'Tonka', mass: 24000, mach: 0.92, wingArea: 34, wingSpan: 11.8, length: 17.2, hp: 170, gearHeight: 2.3, cd0: 0.022, drop: 4, gunTail: null, rollRate: 110, gMax: 5, rcsFront: 6, rcsSide: 20, irScale: 1.1, thrustDry: 118000, thrustAb: 150000,
+    hitboxes: [[[0, 0.5, 0], [1.1, 8.2, 0.9]], [[3.6, -2, 0.4], [2.4, 2.4, 0.3]], [[-3.6, -2, 0.4], [2.4, 2.4, 0.3]], [[0, -5.6, 2.4], [0.25, 2.2, 1.7]], [[0, -6.2, -0.1], [3.4, 1.6, 0.3]]] }),
 };
 
 // the enemies fly the same jets with a weaker airframe: less G, slower roll, lower angle of attack limit

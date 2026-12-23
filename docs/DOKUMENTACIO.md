@@ -823,7 +823,17 @@ Minden módban egyformán (az Arcade-ban is).
   négyesével), AGM–88 HARM (radarra), AGM–84 Harpoon (hajóra, a víz felett). A cél az, amire nézel, a <kbd>T</kbd> rögzíti.
 * **Bombázók** (`RaidMission`): `raid` = visszaszámlálás a riadótól, aki átjut, tényleg ledobja a bombáit a bázisra; a megsérült
   bombázó visszafordul, a Tu–95 és a Tu–22M3 farok-lövésze visszalő; `escort` = a saját B–52 / B–1B kötelék kísérése valódi célig.
-* **Modellek kódból:** Tu–95MS, Tu–22M3, H–6K, B–52H, B–1B valódi méretekkel (`bombers.js`: repülve és a földön), harckocsik,
+* **Időjárás a frontokon** (`weatherOf`): két naponta más, mindenkinek ugyanaz (eső, vihar, köd – a kártya kiírja, a küldetés abban
+  repül). **Csata a légiharc alatt** (`battleBelow`): a szárazföldi frontokon a vadászok alatt is lövik egymást a harckocsik
+  (csak látvány; alacsony fokozaton nincs). A harcmezőn kiégett roncsok füstoszlopai és kráterek jelzik messziről, hol folyik a csata.
+* **Összesítés és kitüntetések** (`tallyUp`): páncélos, hajó, légvédelmi állás, bombázó, megmentett csapat – az Eredmények fülön;
+  tíz új kitüntetés (Tankvadász, Vad Menyét, Bombázóvadász, Égi pajzs…).
+* **Bombázók országonként** (`RAIDER`, `pickRaider`): USA B–52H, B–1B, B–2A Spirit, B–21A Raider; Oroszország Tu–95MS, Tu–22M3,
+  Tu–160M; Kína H–6K, H–20; Európa Tornado IDS, Rafale-kötelék, Avro Vulcan. A lopakodók (`STEALTHY`) párban jönnek, a radar és a
+  légvédelem nehezebben állítja meg őket. A H–20 alakja nem nyilvános (a megjelent rajzok alapján), a Vulcan a valóságban
+  1984 óta nyugdíjas: itt a háború miatt tér vissza.
+* **Modellek kódból:** a bombázók valódi méretekkel (`bombers.js`, `bombers2.js`: repülve és a földön). A csupaszárny gépek
+  egyetlen sima felületből állnak (`Skin`: magasság a körvonal felett, `pod`: hajtóműpúp fogazott beömlővel). Harckocsik,
   rakétaütegek, hajók, gyár, bázis (`groundmodels.js`). A küldetéskártyák képei a játékból készültek (`assets/war/m_*.jpg`).
 
 ---
@@ -941,6 +951,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/sites.js` | a célterületek helye (`pickSite`) és felépítése (`buildTarget`), saját légvédelem (`homeDefence`, `carrierGroup`) |
 | `js/strikeai.js` | bombázni tudó robotpilóták (`WingStriker`, `FlightStriker`) és a nehézbombázó pilótája (`BomberPilot`) |
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
+| `js/bombers2.js` | újabb bombázók alakja: B–2A, B–21A, H–20 (csupaszárny-felület), Tu–160M, Vulcan B.2, Tornado IDS |
 | `js/groundmodels.js` | földi egységek, hajók, épületek, bombák modelljei és kirajzolása (`GroundView`, `storeModel`) |
 | `js/warmap.js` | a háború 3D térképe (`WarMap`): dombormű, országszínek, frontvonalak, figurák, kamera, napok animációja |
 | `js/warboard.js` | a háború tábla-modellje: bázisok, seregek, flották, terület, bombázó-rajok, harci kedv (`stepBoard`, `applySortie`, `pickOrder`) |
@@ -1089,6 +1100,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 69 | Izgalmasabb karrier és harc | időgyorsítás és robotpilóta, pontozott vizsgák váratlan helyzetekkel, fordulatok a bevetéseken, rivális, ászok, pilótaszint (README „Plus 6”) | – |
 | 70 | Hadi tábla 2.0 (1/3) | a háború fő képernyője az élő világtérkép: műholdas dombormű, országszínek, izzó frontvonal, miniatűrök, valódi nevű bázisok és seregek, területfoglalás, offenzívák, harci kedv; új felület csillagos küldetéskártyával; a hatszöges tábla (`hexwar.js`) megszűnt (6.28) | – |
 | 71 | Hadi tábla 2.0 (2/3): küldetések | minden küldetés a valódi helyen, valódi terepen: harckocsicsata támogatása, hadoszlop, légibázis, gyár, hajókötelék, légvédelem, bombázók elfogása és kísérése; irányított fegyverek; légvédelem mindkét oldalon; 5 nehézbombázó-modell; küldetéskártya-képek (6.29) | – |
+| 72 | Hadi tábla 2.0 (3/3) és új bombázók | sodródó felhők és csatazaj a térképen; a parancsnok elküldheti a pilótáit maga helyett; időjárás a frontokon; füstös csatatér a légiharc alatt; összesítés, tíz kitüntetés, új háborúvége-képernyő; hat új bombázó: B–2A Spirit, B–21A Raider, Tu–160M, H–20, Avro Vulcan, Tornado IDS |
 
 ---
 

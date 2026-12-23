@@ -5,7 +5,7 @@
 // Also the scenery of the target areas (runway, apron, tower, chimneys, tank berms), the wakes of the ships and the
 // stores themselves (bombs, pods, guided weapons: storeModel, used by render.js).
 import { THREE, V, clamp } from './util.js';
-import { loft, wing, fin, patch, fuse, parkedBomber } from './bombers.js';
+import { loft, wing, fin, patch, fuse, parkedBomber, isBomberModel } from './bombers.js';
 
 const PI = Math.PI;
 const PAL = {
@@ -234,6 +234,26 @@ function strip(d, terrain) {
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: stripTexture(d.t), polygonOffset: true, polygonOffsetFactor: rw ? -3 : -2, polygonOffsetUnits: rw ? -6 : -4 })); m.receiveShadow = true;
   return m;
 }
+// shell holes: burnt earth with a soft edge, laid on the ground (all of a field in one mesh)
+function craters(d, terrain) {
+  if (!TEX.crater) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), R = Math.random;
+    const ray = (r0, r1, st) => { const q = g.createRadialGradient(64, 64, r0, 64, 64, r1); for (const [t, k] of st) q.addColorStop(t, k); g.fillStyle = q; g.fillRect(0, 0, 128, 128); };
+    ray(0, 63, [[0, 'rgba(74,60,42,0.85)'], [0.45, 'rgba(92,76,54,0.7)'], [1, 'rgba(96,80,58,0)']]);
+    for (let i = 0; i < 46; i++) { const a = R() * 6.283, l = 26 + R() * 34; g.strokeStyle = `rgba(52,42,30,${0.15 + R() * 0.3})`; g.lineWidth = 1 + R() * 3; g.beginPath(); g.moveTo(64 + Math.cos(a) * 16, 64 + Math.sin(a) * 16); g.lineTo(64 + Math.cos(a) * l, 64 + Math.sin(a) * l); g.stroke(); }
+    ray(0, 26, [[0, 'rgba(22,18,14,0.95)'], [0.7, 'rgba(30,25,19,0.9)'], [0.86, 'rgba(120,102,76,0.5)'], [1, 'rgba(110,92,66,0)']]);
+    TEX.crater = new THREE.CanvasTexture(c); TEX.crater.encoding = THREE.sRGBEncoding; TEX.crater.anisotropy = 4;
+  }
+  const pos = [], uv = [], idx = [], n = 3;
+  for (const [x0, y0, r, a] of d.holes) {
+    const c = Math.cos(a), s = Math.sin(a), b = pos.length / 3;
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, v = j / n * 2 - 1, x = x0 + (u * c - v * s) * r * 2, y = y0 + (u * s + v * c) * r * 2; pos.push(x, y, terrain.height(x, y) + 0.12); uv.push(i / n, j / n); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = b + j * (n + 1) + i; idx.push(k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TEX.crater, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.receiveShadow = true; m.renderOrder = 1;
+  return m;
+}
 const DECO = {
   tower: () => merge([box(9, 9, 20, [0.6, 0.59, 0.55], 0, 0, 0), box(13, 13, 4.4, GLASS, 0, 0, 20.4), box(14, 14, 0.8, [0.66, 0.65, 0.6], 0, 0, 24.8), box(14, 14, 0.6, [0.66, 0.65, 0.6], 0, 0, 19.9), box(18, 26, 6, [0.56, 0.55, 0.5], -13, 0, 0), cylZ(0.15, 7, STEEL, 2, 2, 25.6, 6), part(new THREE.SphereGeometry(1.5, 10, 8), WHITE, -3, -3, 26.8)]),
   stack: () => merge([cylZ(2.6, 46, [0.56, 0.5, 0.46], 0, 0, 0, 16, 1.7), cylZ(1.86, 3, [0.62, 0.2, 0.15], 0, 0, 40, 16, 1.8), cylZ(2.0, 3, WHITE, 0, 0, 34, 16, 1.95)]),
@@ -247,7 +267,7 @@ function modelOf(u) {
   const pw = palOf(u), key = `${u.kind}:${u.kind === 'bomber' || u.kind === 'fighter' ? u.model || pw : pw}`;
   if (cacheM[key]) return cacheM[key];
   let m;
-  if (u.kind === 'bomber') { const b = parkedBomber({ tu95: 'tu95', tu22m: 'tu22m', h6: 'h6', b52: 'b52', b1b: 'b1b' }[u.model] || { cn: 'h6', us: 'b52' }[pw] || 'tu22m'); m = { body: b.geo, bmat: b.mat, z: b.z, top: null, pivot: [0, 0, 0], squash: true }; }
+  if (u.kind === 'bomber') { const b = parkedBomber(isBomberModel(u.model) ? u.model : { cn: 'h6', us: 'b52', eu: 'tornado' }[pw] || 'tu22m'); m = { body: b.geo, bmat: b.mat, z: b.z, top: null, pivot: [0, 0, 0], squash: true }; }
   else if (u.kind === 'fighter') { const f = parkedFighter(u.model || { cn: 'j20', eu: 'typhoon', us: 'f35' }[pw] || 'su35'); m = { body: f.geo, z: f.z, top: null, pivot: [0, 0, 0], squash: true }; }
   else m = MAKE[u.kind](PAL[pw] || PAL.ru, pw);
   return (cacheM[key] = m);
@@ -278,6 +298,12 @@ export class GroundView {
       this.items.push({ u, root, body, top, md, wake, dead: false, far: u.def.ship ? 26000 : u.def.box || u.kind === 'bomber' || u.kind === 'fuel' ? 20000 : 9000 });
     }
     for (const s of this.ground.sites) for (const d of s.deco || []) {
+      if (d.t === 'craters') { if (d.holes.length) { const o = craters(d, this.terrain); this.group.add(o); this.deco.push({ o, d, site: s, own: true, far: 7000 }); } continue; }
+      if (d.t === 'wreck') {                                   // a tank burnt out earlier (its shapes belong to the living ones)
+        const md = modelOf({ kind: 'tank', team: d.side, site: s }), o = new THREE.Group(), b = new THREE.Mesh(md.body, this.mat.dead), k = md.dead || [0.2, 0.3, 0.1]; b.castShadow = true; o.add(b);
+        if (md.top) { const t = new THREE.Mesh(md.top, this.mat.dead); t.position.fromArray(md.pivot); t.rotation.set(k[0], k[1], k[2] + d.yaw); t.castShadow = true; o.add(t); }
+        o.position.set(d.x, d.y, this.terrain.height(d.x, d.y)); o.rotation.z = -d.yaw; this.group.add(o); this.deco.push({ o, d, site: s, own: false, far: 9000 }); continue;
+      }
       const flat = d.t === 'runway' || d.t === 'taxi' || d.t === 'apron';
       const o = flat ? strip(d, this.terrain) : new THREE.Mesh(DECO[d.t](d), this.mat.live);
       if (!flat) { o.position.set(d.x, d.y, this.terrain.height(d.x, d.y)); o.rotation.z = -d.yaw; o.castShadow = o.receiveShadow = true; }
@@ -319,6 +345,15 @@ export class GroundView {
       }
     }
     for (const d of this.deco) d.o.visible = Math.hypot(d.d.x - camPos.x, d.d.y - camPos.y) < d.far;
+    // the burnt-out wrecks of a battlefield: a tall dark column each, seen from far away
+    if (this.view && this.view.smoke && dt > 0) for (const s of G.sites) for (const c of s.smokes || []) {
+      c.t = (c.t ?? Math.random()) - dt;
+      if (c.t > 0 || Math.hypot(c.x - camPos.x, c.y - camPos.y) > 26000) continue;
+      c.t = (low ? 1.3 : 0.5) * (0.8 + Math.random() * 0.4); const z = this.terrain.height(c.x, c.y), R = Math.random, k = c.s;
+      this.view.smoke.spawn(V(c.x + (R() - 0.5) * 3, c.y + (R() - 0.5) * 3, z + 3), V(3.4 + R(), 1.6 + R(), (11 + 4 * R()) * k), 30 + 8 * R(), [9 * k, (72 + 38 * R()) * k],
+        [[0.05, 0.045, 0.045, 0.88], [0.13, 0.125, 0.12, 0.62, 0.3], [0.25, 0.245, 0.24, 0.3, 0.7], [0.36, 0.355, 0.35, 0]], 0.025, 0, { grow: 1.15 });
+      if (!low && this.view.fire && Math.hypot(c.x - camPos.x, c.y - camPos.y, z - camPos.z) < 4000) for (let i = 0; i < 3; i++) this.view.fire.spawn(V(c.x + (R() - 0.5) * 3, c.y + (R() - 0.5) * 3, z + 1.5), V(0.4, 0.2, 3 + 3 * R()), 0.7 + 0.5 * R(), [3.4 * k, 1.4 * k], [[1, 0.72, 0.36, 0.8], [1, 0.38, 0.1, 0.55, 0.45], [0.5, 0.1, 0.02, 0]], 0.3, 2, { frame: 4 + Math.floor(R() * 4), delay: R() * 0.5 });
+    }
     // chimneys smoke while their plant works; dust behind rolling vehicles
     this.smokeT -= dt;
     if (this.smokeT <= 0 && this.view && this.view.smoke && !low && dt > 0) {

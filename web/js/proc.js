@@ -72,7 +72,13 @@ export function decal(kind) {
     }
     g.closePath(); g.fillStyle = fill; g.fill();
   };
-  if (kind === 'us') {                                  // star and bar
+  if (kind === 'uslow') {                               // the same in one dark tone (low visibility: bombers)
+    g.fillStyle = 'rgba(24,28,32,0.75)'; g.fillRect(4, 52, 120, 24); g.clearRect(8, 56, 112, 16); g.fillRect(8, 60, 112, 8);
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.arc(64, 64, 34, 0, Math.PI * 2); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(24,28,32,0.75)'; g.beginPath(); g.arc(64, 64, 34, 0, Math.PI * 2); g.fill(); g.globalCompositeOperation = 'destination-out'; star(64, 64, 30, '#000'); g.globalCompositeOperation = 'source-over';
+  } else if (kind === 'de') {                           // the German cross
+    for (const [w, c] of [[30, '#ffffff'], [20, '#15181b']]) { g.fillStyle = c; const k = w === 30 ? 0 : 5; for (const r of [0, Math.PI / 2]) { g.save(); g.translate(64, 64); g.rotate(r); g.beginPath(); g.moveTo(-58 + k, -w / 2 - 9 + k * 0.4); g.quadraticCurveTo(-26, -w / 2 + 3, 0, -w / 2 + 3); g.quadraticCurveTo(26, -w / 2 + 3, 58 - k, -w / 2 - 9 + k * 0.4); g.lineTo(58 - k, w / 2 + 9 - k * 0.4); g.quadraticCurveTo(26, w / 2 - 3, 0, w / 2 - 3); g.quadraticCurveTo(-26, w / 2 - 3, -58 + k, w / 2 + 9 - k * 0.4); g.closePath(); g.fill(); g.restore(); } }
+  } else if (kind === 'us') {                           // star and bar
     g.fillStyle = '#ffffff'; g.fillRect(4, 50, 120, 28);
     g.fillStyle = '#b22234'; g.fillRect(8, 60, 112, 8);
     g.fillStyle = '#1b2f6b'; g.beginPath(); g.arc(64, 64, 34, 0, Math.PI * 2); g.fill();
@@ -83,7 +89,7 @@ export function decal(kind) {
     g.fillStyle = '#cc1d1d'; g.fillRect(2, 54, 124, 20); g.fillStyle = '#f2c230'; g.fillRect(2, 60, 124, 8);
     star(64, 64, 46, '#f2c230'); star(64, 64, 38, '#cc1d1d');
   } else {                                              // roundels: [outer, middle, centre] (or the Swedish crowns)
-    const ring = { uk: ['#1f3b8a', '#ffffff', '#c8102e'], fr: ['#c8102e', '#ffffff', '#1f3b8a'], se: ['#1f5aa8', '#1f5aa8', '#1f5aa8'] }[kind] || ['#888', '#ccc', '#444'];
+    const ring = { uklow: ['#24366f', '#24366f', '#a3202f'], uk: ['#1f3b8a', '#ffffff', '#c8102e'], fr: ['#c8102e', '#ffffff', '#1f3b8a'], se: ['#1f5aa8', '#1f5aa8', '#1f5aa8'] }[kind] || ['#888', '#ccc', '#444'];
     ring.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(64, 64, 58 - i * 19, 0, Math.PI * 2); g.fill(); });
     if (kind === 'se') {
       g.fillStyle = '#f5c400';
@@ -337,7 +343,7 @@ const bomberMarks = {};
 export function buildProc(key, env, skin = null) {
   const d = DESIGNS[key];
   if (d.bomber) {
-    const m = bomberMarks[d.nation] || (bomberMarks[d.nation] = new THREE.MeshLambertMaterial({ map: decal(d.nation), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const nk = d.mark || d.nation, m = bomberMarks[nk] || (bomberMarks[nk] = new THREE.MeshLambertMaterial({ map: decal(nk), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
     return buildBomber(key, env, m);
   }
   const ck = `${key}:${skin ? skin.id : '-'}`;

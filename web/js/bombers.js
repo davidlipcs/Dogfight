@@ -1,9 +1,11 @@
-// The heavy bombers of the war (Tu-95MS, Tu-22M3, H-6K, B-52H, B-1B), built in code from their real dimensions: lofted
+// The heavy bombers of the war (Tu-95MS, Tu-22M3, H-6K, B-52H, B-1B; the others are in bombers2.js), built in code from
+// their real dimensions: lofted
 // bodies, wings with an airfoil section, engine pods, contra-rotating propellers, glazing, the tail gunner's cabin.
 // Used three ways: flying (proc.js hands their design to buildBomber: the same kind of object the jets have), parked on
 // an airfield (parkedBomber: one merged mesh, wheels down) and as the source of their reference points (procInfo).
 // Frame: +Y forward, +Z up, +X right, metres, the origin at the centre of gravity.
 import { THREE } from './util.js';
+import { DESIGNS2, shapes2 } from './bombers2.js';
 
 const PI = Math.PI, DEG = PI / 180;
 // what the game needs to know of each: `fus` (nose and tail), `wing` (tips, for the lights), engines' outlets, wheels
@@ -20,14 +22,15 @@ export const BOMBER_DESIGNS = {
     fus: [[17.2, 0.05, 0.05, -0.35], [12, 1.25, 1.3, 0], [0, 1.25, 1.27, 0], [-17.6, 0.3, 0.4, 0.6]], canopy: [[14.9, 12.2], 0.8, 0.4], seats: [0.4],
     wing: { root: [5.2, -3.8], tip: [-6.8, -9.0], x0: 1.2, x1: 16.5, z0: 0.1, z1: -0.7, thick: 0.11 }, vtails: [], nozzles: [[-2.35, -8.3, 0.1, 0.55], [2.35, -8.3, 0.1, 0.55]], gun: [0, -17, 0.7],
     gear: [[0, 9.4, -1.0, 1.9, 0.5, -95, 2], [-5.9, -3.4, -0.5, 2.2, 0.55, 95, 4], [5.9, -3.4, -0.5, 2.2, 0.55, 95, 4]] },
-  b52: { name: 'B–52H', nation: 'us', bomber: true, paint: 0x5a6064, accent: 0x42474b,
+  b52: { name: 'B–52H', nation: 'us', mark: 'uslow', bomber: true, paint: 0x5a6064, accent: 0x42474b,
     fus: [[22.8, 0.1, 0.1, -0.4], [16, 1.5, 1.77, 0.12], [0, 1.5, 1.77, 0.1], [-25.7, 0.55, 0.6, 0.8]], canopy: [[21.0, 18.4], 0.8, 0.4], seats: [0.4],
     wing: { root: [7.6, -3.0], tip: [-12.3, -15.7], x0: 1.5, x1: 28.0, z0: 1.35, z1: 2.1, thick: 0.12 }, vtails: [], nozzles: [], gun: [0, -25.5, 0.8],
     gear: [[-1.2, 9.4, -1.5, 1.35, 0.6, 95, 2], [1.2, 9.4, -1.5, 1.35, 0.6, 95, 2], [-1.2, -6.2, -1.5, 1.35, 0.6, 95, 2], [1.2, -6.2, -1.5, 1.35, 0.6, 95, 2]] },
-  b1b: { name: 'B–1B', nation: 'us', bomber: true, paint: 0x4d5359, accent: 0x383d42,
+  b1b: { name: 'B–1B', nation: 'us', mark: 'uslow', bomber: true, paint: 0x4d5359, accent: 0x383d42,
     fus: [[21.5, 0.03, 0.03, -0.5], [12, 1.35, 1.5, 0.1], [0, 1.8, 1.45, 0], [-22.8, 0.2, 0.3, 0.4]], canopy: [[17.4, 14.4], 0.8, 0.4], seats: [0.4],
     wing: { root: [1.0, -7.0], tip: [-9.4, -11.6], x0: 5.6, x1: 18.0, z0: 0.0, z1: 0.0, thick: 0.1 }, vtails: [], nozzles: [[-4.1, -13.4, -1.3, 0.66], [-2.55, -13.4, -1.3, 0.66], [2.55, -13.4, -1.3, 0.66], [4.1, -13.4, -1.3, 0.66]], gun: [0, -22, 0.4],
     gear: [[0, 12.4, -1.2, 1.5, 0.45, -95, 2], [-2.3, -3.6, -1.6, 1.15, 0.6, 95, 4], [2.3, -3.6, -1.6, 1.15, 0.6, 95, 4]] },
+  ...DESIGNS2,
 };
 export const isBomberModel = (k) => !!BOMBER_DESIGNS[k];
 
@@ -220,7 +223,7 @@ function b1b(d) {
   P.push([patch(F, 16.7, 15.5, 40, 140, 0.03, 4, 14), 'glass', GLASS], [patch(F, 15.3, 14.6, 34, 56, 0.03), 'glass', GLASS], [patch(F, 15.3, 14.6, 124, 146, 0.03), 'glass', GLASS], [patch(F, 21.45, 18.6, 0, 360, 0.02, 8, 24), 'paint', 0x3a3f44]);
   return { parts: P, body: F, props: [] };
 }
-const SHAPES = { tu95, tu22m, h6, b52, b1b };
+const SHAPES = { tu95, tu22m, h6, b52, b1b, ...shapes2({ loft, patch, wing, fin, tube, disc, boxAt, missile, DARK, GLASS, HOT, RADOME }) };
 
 // ------------------------------------------------------------------ putting it together
 // a faint skin: panel lines, rivet rows, oil and soot streaks along the flow; it multiplies the paint
@@ -271,6 +274,23 @@ function kit(key) {
   for (const p of S.parts) (by[p[1]] = by[p[1]] || []).push(p);
   return (cache[key] = { d, S, geo: Object.fromEntries(Object.entries(by).map(([k, l]) => [k, fuse(l)])), blade: S.props.length ? blades(S.propR) : null });
 }
+// where the wheels of a leg sit
+const wheels = (n) => (n === 1 ? [[0, 0]] : n === 2 ? [[-0.32, 0], [0.32, 0]] : n === 6 ? [-1.32, 0, 1.32].flatMap((y) => [[-0.6, y], [0.6, y]]) : n === 8 ? [-0.55, 0.55].flatMap((y) => [-0.62, -0.24, 0.24, 0.62].map((x) => [x, y])) : [[-0.5, 0.7], [0.5, 0.7], [-0.5, -0.7], [0.5, -0.7]]);
+// two-tone camouflage: big wavy patches, one tile 40 m wide (the UVs repeat every 12 m)
+const blotch = (x, y) => Math.sin(x * 0.29 + 1.3 * Math.sin(y * 0.21 + 0.6)) + Math.sin(y * 0.36 + 1.1 * Math.sin(x * 0.24) + 1.9) + 0.35 * Math.sin(x * 0.9 + y * 0.7);
+const camos = {};
+function camoOf(d, env) {
+  const k = d.camo.join();
+  if (!camos[k]) {
+    const N = 1024, L = 40, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), rgb = d.camo.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = rgb[blotch((i / N - 0.5) * L, (0.5 - j / N) * L) > 0.05 ? 0 : 1], o = (j * N + i) * 4, n = (Math.random() - 0.5) * 7; for (let e = 0; e < 3; e++) im.data[o + e] = q[e] + n; im.data[o + 3] = 255; }
+    g.putImageData(im, 0, 0); g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 1; for (let y = 12; y < N; y += 34 + (y % 7) * 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(N, y); g.stroke(); } for (let x = 9; x < N; x += 58 + (x % 5) * 11) { g.beginPath(); g.moveTo(x, (x * 37) % N); g.lineTo(x, (x * 37) % N + N * 0.45); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12 / L, 12 / L); t.offset.set(0.5, 0.5); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    camos[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0.15, side: THREE.DoubleSide, envMapIntensity: 0.5 });
+  }
+  if (env && camos[k].envMap !== env) { camos[k].envMap = env; camos[k].needsUpdate = true; }
+  return camos[k];
+}
 let mats = null;
 function materials(env) {
   if (!mats) mats = {
@@ -287,7 +307,7 @@ function materials(env) {
 // flying: { model, parts, gear } like proc.js buildProc.  Its propellers: model.userData.props [{ o, dir }]
 export function buildBomber(key, env, decalMat = null) {
   const K = kit(key), m = materials(env), model = new THREE.Group(), gear = [], props = [], d = K.d;
-  for (const [k, g] of Object.entries(K.geo)) model.add(new THREE.Mesh(g, m[k]));
+  for (const [k, g] of Object.entries(K.geo)) model.add(new THREE.Mesh(g, k === 'camo' ? camoOf(d, env) : m[k]));
   for (const [x, y, z] of K.S.props) for (const [dy, dir] of [[0.12, 1], [0.78, -1]]) {
     const o = new THREE.Group(); o.position.set(x, y + dy, z); o.add(new THREE.Mesh(K.blade, m.dark));
     const dsc = new THREE.Mesh(new THREE.CircleGeometry(K.S.propR, 36).rotateX(PI / 2), m.blur); dsc.renderOrder = 3; o.add(dsc);
@@ -296,7 +316,7 @@ export function buildBomber(key, env, decalMat = null) {
   for (const [x, y, z, l, r, fold, n] of d.gear) {
     const pivot = new THREE.Group(); pivot.position.set(x, y, z);
     pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, l, 10).rotateX(PI / 2).translate(0, 0, -l / 2), m.leg));
-    for (const [wx, wy] of n === 4 ? [[-0.5, 0.7], [0.5, 0.7], [-0.5, -0.7], [0.5, -0.7]] : [[-0.32, 0], [0.32, 0]]) pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 0.55, 18).rotateZ(PI / 2).translate(wx, wy, -l), m.tyre));
+    for (const [wx, wy] of wheels(n)) pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 0.55, 18).rotateZ(PI / 2).translate(wx, wy, -l), m.tyre));
     model.add(pivot); gear.push({ o: pivot, rest: pivot.quaternion.clone(), angle: fold * DEG, door: false });
   }
   if (decalMat) for (const g of marks(K)) { const q = new THREE.Mesh(g, decalMat); q.renderOrder = 1; model.add(q); }
@@ -306,6 +326,10 @@ export function buildBomber(key, env, decalMat = null) {
 // the national markings: on the fin (Russia) or the rear fuselage, and on the wings
 function marks(K) {
   const d = K.d, w = d.wing, out = [], s = 2.0, f = K.S.body;
+  if (K.S.marks) {                                             // (bombers2.js gives them one by one)
+    for (const { p: at, s: size, up, side } of K.S.marks) { const p = new THREE.PlaneGeometry(size, size); if (side) { p.rotateY(PI / 2); p.rotateX(PI / 2); if (side < 0) p.rotateZ(PI); } else if (!up) p.rotateY(PI); p.translate(...at); out.push(p); }
+    return out;
+  }
   const t = 0.62, wx = lerp(w.x0, w.x1, t), wy = (lerp(w.root[0], w.tip[0], t) + lerp(w.root[1], w.tip[1], t)) / 2, chord = lerp(w.root[0] - w.root[1], w.tip[0] - w.tip[1], t);
   const zz = (key) => ({ tu95: 0.32 - (wx - 1.4) * 0.044, tu22m: -0.28, h6: 0.12 - (wx - 1.2) * 0.05, b52: 1.42 + (wx - 1.5) * 0.022 + ((wx / 28) ** 2) * 0.55, b1b: 0.02 }[key]);
   const key = Object.keys(BOMBER_DESIGNS).find((k) => BOMBER_DESIGNS[k] === d), size = Math.min(s, chord * 0.6);
@@ -325,10 +349,15 @@ export function parkedBomber(key) {
     const L = K.S.parts.map(([g, k, c]) => [g.clone(), k, c]);
     for (const [x, y, z, l, r, , n] of d.gear) {
       L.push([new THREE.CylinderGeometry(0.13, 0.15, l, 8).rotateX(PI / 2).translate(x, y, z - l / 2), 'metal', 0xc9cdd0]);
-      for (const [wx, wy] of n === 4 ? [[-0.5, 0.7], [0.5, 0.7], [-0.5, -0.7], [0.5, -0.7]] : [[-0.32, 0], [0.32, 0]]) L.push([new THREE.CylinderGeometry(r, r, r * 0.55, 14).rotateZ(PI / 2).translate(x + wx, y + wy, z - l), 'dark', 0x141414]);
+      for (const [wx, wy] of wheels(n)) L.push([new THREE.CylinderGeometry(r, r, r * 0.55, 14).rotateZ(PI / 2).translate(x + wx, y + wy, z - l), 'dark', 0x141414]);
     }
     for (const [x, y, z] of K.S.props) for (const dy of [0.12, 0.78]) { const b = K.blade.clone(); b.translate(x, y + dy, z); L.push([b, 'dark', 0x24282b]); }
-    K.parked = fuse(L); K.z = Math.max(...d.gear.map(([, , z, l, r]) => l + r - z));
+    K.parked = fuse(L);
+    if (d.camo) {                                              // (one material for all parked ones: the camouflage goes into the corners' colours)
+      const P = K.parked.attributes.position.array, C = K.parked.attributes.color.array, q = d.camo.map((h) => new THREE.Color(h).convertSRGBToLinear());
+      for (let i = 0; i < P.length; i += 3) if (C[i] > 0.98 && C[i + 1] > 0.98) { const e = q[blotch(P[i], P[i + 1]) > 0.05 ? 0 : 1]; C[i] = e.r; C[i + 1] = e.g; C[i + 2] = e.b; }
+    }
+    K.z = Math.max(...d.gear.map(([, , z, l, r]) => l + r - z));
   }
   return { geo: K.parked, mat: materials(null).paint, z: K.z };
 }

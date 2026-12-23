@@ -39,7 +39,7 @@ export class WarMap {
     boardOf(this.w);                                        // (a new war's board is laid out on the map's own ground)
     this.initGl();
     this.readHeight(height);
-    this.buildTable(); this.buildTerrain(world); this.buildBorders(); this.buildTokens();
+    this.buildTable(); this.buildTerrain(world); this.buildBorders(); this.buildTokens(); if (!this.low) this.buildClouds();
     this.bind();
     this.refresh();
     progress(1);
@@ -88,6 +88,21 @@ export class WarMap {
     const x = clamp((((lon + 180) % 360 + 360) % 360) / 360 * this.hw - 0.5, 0, this.hw - 1.001), y = clamp((LAT1 - lat) / (LAT1 - LAT0) * this.hh - 0.5, 0, this.hh - 1.001);
     const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, k = j * this.hw + i, h = this.hgt;
     return (h[k] * (1 - fx) + h[k + 1] * fx) * (1 - fy) + (h[k + this.hw] * (1 - fx) + h[k + this.hw + 1] * fx) * fy;
+  }
+  // thin clouds drifting high over the map (seen from far; they part when you look closer)
+  buildClouds() {
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data, P = 6, oct = [];
+    for (let o = 0; o < 5; o++) { const n = P << o, v = new Float32Array(n * n); for (let i = 0; i < v.length; i++) v[i] = Math.random(); oct.push([n, v]); }
+    const at = ([n, v], x, y) => { const fx = x * n, fy = y * n, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j, a = u * u * (3 - 2 * u), b = w * w * (3 - 2 * w), q = (p, r) => v[((r % n + n) % n) * n + ((p % n + n) % n)]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let f = 0, k = 0.5; for (const o of oct) { f += at(o, x / N, y / N) * k; k *= 0.5; }
+      const a = clamp((f - 0.53) * 4.2, 0, 1), i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = 226 + a * 26; d[i + 3] = a * a * (3 - 2 * a) * 215;
+    }
+    g.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 2); t.encoding = THREE.sRGBEncoding;
+    const m = this.clouds = new THREE.Mesh(new THREE.PlaneGeometry(360, LAT1 - LAT0), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(0, 4.2, -(LAT1 + LAT0) / 2); m.renderOrder = 7; this.scene.add(m);
   }
   // the table the map lies on: a dark frame with a brass line, the room around it falls into the dark
   buildTable() {
@@ -365,7 +380,7 @@ export class WarMap {
     for (const e of this.labels.values()) e.keep = false;
     if (this.o.frontMark) for (const f of FRONTS) { const v = FRONT_VIEW[f.id], html = this.o.frontMark(f); if (html) this.mark(`f:${f.id}`, 'wm-front', html, () => [v[0], 1.6, -v[1]], { click: () => this.o.onPick({ front: f.id }), show: () => this.view.dist > 62 }); }
     if (b.order && !b.order.done) { const o = b.order; this.mark('order', 'wm-order', '<i>★</i><b>PARANCS</b>', () => this.orderAt(o), { click: () => this.o.onPick(o.unit ? { unit: o.unit } : o.raid ? { raid: o.raid } : { front: o.front }) }); }
-    for (const r of b.raids) { const own = r.tside === w.player, rel = sideRel(w, r.side); this.mark(`r:${r.id}`, `wm-raid ${rel}${own ? ' own' : ''}`, `<b>${own ? '⚠ ' : ''}${{ tu95: 'Tu–95', tu22m: 'Tu–22M3', h6: 'H–6K', b52: 'B–52', b1b: 'B–1B', strike: 'Csapásmérők' }[r.type]}</b>`, () => (r.at ? [r.at[0], r.at[2] + 1.6 * this.figScale, -r.at[1]] : null), { click: () => this.o.onPick({ raid: r.id }), show: () => this.view.dist < 95 || own }); }
+    for (const r of b.raids) { const own = r.tside === w.player, rel = sideRel(w, r.side); this.mark(`r:${r.id}`, `wm-raid ${rel}${own ? ' own' : ''}`, `<b>${own ? '⚠ ' : ''}${{ tu95: 'Tu–95', tu22m: 'Tu–22M3', tu160: 'Tu–160', h6: 'H–6K', h20: 'H–20', b52: 'B–52', b1b: 'B–1B', b2: 'B–2', b21: 'B–21', tornado: 'Tornado', vulcan: 'Vulcan', strike: 'Csapásmérők' }[r.type]}</b>`, () => (r.at ? [r.at[0], r.at[2] + 1.6 * this.figScale, -r.at[1]] : null), { click: () => this.o.onPick({ raid: r.id }), show: () => this.view.dist < 95 || own }); }
     for (const [id, e] of [...this.labels]) if (!e.keep && !id.startsWith('n:') && id !== 'tip') this.unmark(id);
   }
   orderAt(o) {
@@ -417,6 +432,7 @@ export class WarMap {
     if (this.spark <= 0) {
       this.spark = 0.09;
       const F = [...this.tok.values()].filter((t) => t.u.st === 'fight' && this.shown(t)), D = [...this.tok.values()].filter((t) => t.u.hp <= 30 && this.shown(t));
+      if (F.length && this.view.dist < 60 && this.time - (this.boomT || 0) > 0.9 + Math.random() * 1.6) { this.boomT = this.time; if (this.o.onBoom) this.o.onBoom(clamp(1.15 - this.view.dist / 60, 0.1, 1)); }          // (the guns are heard when you look closer)
       if (F.length) { const t = F[Math.floor(Math.random() * F.length)], [x, , z] = this.xyz(t), a = t.rot + (Math.random() - 0.5) * 1.4, r = (1.2 + Math.random() * 0.8) * s; if (Math.random() < 0.45) this.puff(x + Math.cos(a) * r, -z + Math.sin(a) * r, { s: 0.42 * s, g: 0.3 * s, vy: 0, c: [1, 0.72, 0.3], a: 0.85, l: 0.16, y: 0.16 * s }); else this.puff(x + Math.cos(a) * r, -z + Math.sin(a) * r, { s: 0.3 * s, g: 0.5 * s, vy: 0.24 * s, vx: 0.08 * s, c: [0.16, 0.15, 0.14], a: 0.3, l: 2.6 }); }
       if (D.length && Math.random() < 0.7) { const t = D[Math.floor(Math.random() * D.length)], [x, , z] = this.xyz(t); this.puff(x + (Math.random() - 0.5) * 0.5 * s, -z, { s: 0.35 * s, g: 0.6 * s, vy: 0.45 * s, vx: 0.1 * s, c: [0.07, 0.065, 0.06], a: 0.45, l: 3, y: 0.3 * s }); }
     }
@@ -545,6 +561,7 @@ export class WarMap {
     this.ring.visible = !!sel;
     if (sel) { const [x, y, z] = this.xyz(sel), s = this.figScale * (1 + 0.05 * Math.sin(this.time * 4)); this.ring.position.set(x, y + 0.03, z); this.ring.scale.set(s, s, 1); }
     this.borders.material.opacity = clamp(0.75 - v.dist * 0.0032, 0.22, 0.62);
+    if (this.clouds) { const q = this.clouds.material; q.map.offset.x = this.time * 0.0011; q.map.offset.y = Math.sin(this.time * 0.02) * 0.01; q.opacity = clamp((v.dist - 34) / 90, 0, 1) * 0.5; this.clouds.visible = q.opacity > 0.01; }
     this.gl.render(this.scene, c);
     this.drawMarks();
     this.dirty = false;

@@ -14,7 +14,7 @@ import { InstructorPilot } from './autopilot.js';
 import { BANDITS, AIRCRAFT, buildLoadout, missilesFor } from './specs.js';
 import { makeAce, TAUNT, pickLine } from './aces.js';
 import { GroundForces } from './ground.js';
-import { homeDefence, carrierGroup } from './sites.js';
+import { homeDefence, carrierGroup, buildTarget, startBattle } from './sites.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -89,7 +89,7 @@ export class Mission {
     const lim = g.terrain.half - 12000;
     const P = this.P = this.fightAt(f, dir, lim);
     this.dir = norm(sub(P, V(f.x, f.y, 0)), dir);
-    if (m.war) this.homeGuns();
+    if (m.war) { this.homeGuns(); if (m.war.type === 'air') this.battleBelow(); }
     this.area = { x: P.x, y: P.y, r: 20000, engage: 36000 };
     g.nav.zone = { ...this.area }; g.state.missionLine = (m.title || 'BEVETÉS').toUpperCase();   // the HUD's zone mark: the fight
     const p = g.player, start = add(P, mul(this.dir, -16000));
@@ -213,6 +213,19 @@ export class Mission {
     w.ground.time = w.time;
     if (w.ground.sites.some((s) => s.home)) return;
     if (g.opts.carrierStart && g.carrier && g.carrier.active !== false) carrierGroup(w.ground, g.carrier); else homeDefence(w.ground, g.terrain.airfield);
+  }
+  // an air battle over a land front: under it the troops fight (only to see: tank against tank, a little flak); it starts
+  // when you come near
+  battleBelow() {
+    const g = this.g, T = g.terrain, P = this.P, gf = g.world.ground, m = this.m;
+    if ((g.view && g.view.quality === 'low') || m.front === 'atlantic' || !gf) return;
+    for (const [dx, dy] of [[0, 0], [3000, 0], [-3000, 0], [0, 3000], [0, -3000], [5000, 5000], [-5000, -5000]]) {
+      const x = P.x + dx, y = P.y + dy; let lo = 1e9, hi = -1e9;
+      for (let a = 0; a < 8; a++) for (const r of [700, 1900]) { const h = T.rawHeight(x + Math.cos(a * 0.785) * r, y + Math.sin(a * 0.785) * r); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (lo < 4 || hi - lo > 420) continue;
+      this.below = buildTarget(gf, 'cas', { x, y }, { dir: this.dir, size: 1, foe: m.foe, scenery: true });
+      return;
+    }
   }
   // who flies the jets of your flight once they are up (strike.js: pilots that also bomb)
   pilotFor(a, kind) {
@@ -424,6 +437,7 @@ export class Mission {
         this.say('awacs', `${this.g.radio.callsign}, reinforcements: ${n} more hostile${n > 1 ? 's' : ''} inbound, bearing ${this.bearingTo(this.red[this.red.length - 1])}.`);
       }
     }
+    if (this.below && !this.below.battle.on && Math.hypot(p.pos.x - this.below.x, p.pos.y - this.below.y) < 17000) startBattle(this.g.world.ground, this.below);
     this.twistStep(dt, reds);
     if (this.endStep(dt, reds)) return;
     if (!p.alive && !this.over) this.finish(false, 'killed');

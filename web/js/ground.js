@@ -493,8 +493,8 @@ export class GroundForces {
     for (const s of this.shells) {
       if (s.t > this.time) { keep.push(s); continue; }
       const z = this.terrain.height(s.x, s.y);
-      if (s.hit && s.u.deadAt === null) { world.emit('explosion', { pos: V(s.u.pos.x, s.u.pos.y, s.u.pos.z + 1.6), size: 0.45, ground: false, kind: 'rocket' }); this.damage(s.u, s.dmg, s.by.shooter, 'shell', world); }
-      else world.emit('explosion', { pos: V(s.x, s.y, z), size: 0.55, ground: true, kind: 'rocket' });
+      if (s.hit && s.u.deadAt === null) { world.emit('explosion', { pos: V(s.u.pos.x, s.u.pos.y, s.u.pos.z + 1.6), size: 0.45, ground: false, kind: 'shell' }); this.damage(s.u, s.dmg, s.by.shooter, 'shell', world); }
+      else world.emit('explosion', { pos: V(s.x, s.y, z), size: 0.55, ground: true, kind: 'shell' });
     }
     this.shells = keep;
   }

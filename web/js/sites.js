@@ -149,11 +149,24 @@ function cas(gf, p, o) {
     site.deco.push({ t: 'berm', x: u.x + d.x * 4, y: u.y + d.y * 4, yaw, r: 6, front: true });
   }
   for (const s of [-140, 0, 150]) put('ifv', s, blueLine - 120 - r() * 40, yaw, { team: 'blue', nerve: 1 });
-  put('truck', -60, blueLine - 260, yaw + 2, { team: 'blue' }); put('truck', 70, blueLine - 280, yaw + 1, { team: 'blue' }); put('sam', 220, blueLine - 240, yaw, { team: 'blue' });
+  put('truck', -60, blueLine - 260, yaw + 2, { team: 'blue' }); put('truck', 70, blueLine - 280, yaw + 1, { team: 'blue' }); if (!o.scenery) put('sam', 220, blueLine - 240, yaw, { team: 'blue' });
   const pairs = 4 + Math.min(2, o.size);
   for (let i = 0; i < pairs; i++) for (let k = 0; k < 2; k++) put('tank', (i - (pairs - 1) / 2) * 150 + k * 30 + r() * 10, redLine + (i % 2) * 90 + r() * 25, yaw + Math.PI, { nerve: 0.86 + r() * 0.3 });
   for (let i = 0; i < 3 + Math.min(2, o.size); i++) put('ifv', (i - 1.5) * 170 + 60, redLine + 230 + r() * 40, yaw + Math.PI, { nerve: 0.8 + r() * 0.2 });
   put('aaa', -260, redLine + 480, yaw + Math.PI); put('aaa', 280, redLine + 430, yaw + Math.PI); if (o.size > 1) put('aaa', 20, redLine + 620, yaw + Math.PI);
+  // what the fighting has left already: burnt-out tanks that smoke (from the air they show where the battle is), craters
+  site.smokes = [];
+  for (const [s, f, sz] of [[-230, 640, 1.2], [150, 330, 1], [340, 1010, 1.15], [-70, redLine + 330, 0.9], [-340, blueLine - 70, 0.75]]) {
+    const [x, y] = at(site, yaw, s + (r() - 0.5) * 90, f + (r() - 0.5) * 90);
+    if (gf.terrain.rawHeight(x, y) < 2) continue;
+    site.deco.push({ t: 'wreck', x, y, yaw: r() * 6.28, side: f > 0 ? 'red' : 'blue' }); site.smokes.push({ x, y, s: sz });
+  }
+  const holes = []; for (let i = 0; i < 26; i++) { const [x, y] = at(site, yaw, (r() - 0.5) * 760, -760 + r() * 2300); if (gf.terrain.rawHeight(x, y) > 2) holes.push([x, y, 3.5 + r() * r() * 7, r() * 6.28]); }
+  site.deco.push({ t: 'craters', x: site.x, y: site.y, yaw, holes });
+  if (o.scenery) {                                             // only the battle below a dogfight (mission.js): no missiles, a slow fight
+    site.scenery = true; site.battle = { on: false, over: null, stop: 1050, dir: d, breakAt: 3, acc: { red: 0.034, blue: 0.034 }, red: 0, blue: 0 };
+    return site;
+  }
   put('sam', -60, redLine + 700, yaw + Math.PI); if (o.size > 0) put('sam', 420, redLine + 760, yaw + Math.PI); put('radar', 180, redLine + 1100, yaw);
   if (o.sams > 0) battery(gf, site, 900 * (r() < 0.5 ? 1 : -1), redLine + 1500, yaw, 2);
   const red = site.units.filter((u) => u.team === 'red' && u.def.armour).length;

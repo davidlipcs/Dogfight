@@ -10,9 +10,9 @@ import { V, DEG } from './util.js';
 import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
-import { FLAGS, RAIDER, boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
+import { FLAGS, RAIDER, pickRaider, boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
 import { WarUI } from './warui.js';
-import { MISSIONS, isStrike, starsOf } from './warmissions.js';
+import { MISSIONS, isStrike, starsOf, threatOf, weatherOf } from './warmissions.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, COST } from './campaign.js';
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
@@ -499,7 +499,7 @@ export class CareerMode {
   // ---- launching a flight and the debriefing after it
   async fly(m, place, after) {
     const quickLog = (this.s.logbook || []).length > 0;          // after the first handwritten log: the quick one is offered
-    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, agLoad: m.kind === 'strike' ? m.strike : false, scenario: 'waves', tutorial: false, wingman: 0, tod: m.tod || 'day',
+    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, agLoad: m.kind === 'strike' ? m.strike : false, scenario: 'waves', tutorial: false, wingman: 0, weather: m.weather || null, tod: m.tod || 'day',
       portraits: m.portraits || {},
       activity: (g) => new Sortie(g, { ...m, quickLog, permadeath: this.s.permadeath }, (r) => {
         if (!r.quick && !r.scramble && r.log) this.s.fullSorties = (this.s.fullSorties || 0) + 1;     // the whole ritual flown once: the shortcut opens
@@ -535,7 +535,7 @@ export class CareerMode {
     const fate = !this.s.alive ? '<p><b>Nem katapultáltál – hősi halált haltál.</b></p>'
       : r.status === 'ejected' ? `<p>Katapultáltál – életben vagy, a gép elveszett.${this.s.pow ? ' Ellenséges terület felett értél földet: <b>hadifogságba estél</b> (3 bevetésből kimaradsz).' : ' A mentőhelikopter kimentett.'}</p>`
         : r.status === 'shot_down' ? '<p>Lelőttek – kórházba kerültél (2 bevetésből kimaradsz).</p>' : '';
-    this.frame(`<h1>${r.title || 'Jelentés'}: ${r.won ? 'SIKER' : 'nem sikerült'}</h1>${fate}${r.text ? `<p>${r.text}</p>` : ''}
+    this.frame(`<h1>${r.title || 'Jelentés'} – ${r.won ? 'SIKER' : 'nem sikerült'}</h1>${fate}${r.text ? `<p>${r.text}</p>` : ''}
       <div class="stats"><div class="stat"><b>${r.kills || 0}</b><span>lelövés</span></div><div class="stat"><b>${r.radio ?? '-'}%</b><span>rádiófegyelem</span></div>
       <div class="stat"><b>${(r.blueLost || []).length}</b><span>saját veszteség</span></div><div class="stat"><b>${(r.redLost || []).length}</b><span>ellenséges veszteség</span></div></div>
       ${r.extra || ''}<div class="buttons"><button type="button" class="primary" id="cr-cont">Tovább ▶</button></div>`, 'Karrier · jelentés');
@@ -643,7 +643,7 @@ export class CareerMode {
   // the pilots with you: from captain on the ones you picked in the crew tab, else the squadron decides
   planFlight(role) {
     if (role === 'lead' && (this.s.rank || 0) >= 2) { const ids = (this.s.wingPick || []).filter((id) => (this.pilot(id) || {}).status === 'ready'); if (ids.length) return { leadId: null, wingIds: ids.slice(0, 3) }; }
-    return this.autoFlight(role, 1);
+    return this.autoFlight(role, (this.s.rank || 0) >= 5 ? 3 : (this.s.rank || 0) >= 4 ? 2 : 1);
   }
   toggleWing(id) {
     const L = this.s.wingPick || []; this.s.wingPick = L.includes(id) ? L.filter((x) => x !== id) : [...L, id].slice(-3);
@@ -653,7 +653,7 @@ export class CareerMode {
   flyWar(o, x = {}) {
     const ord = this.makeOrder(o, x), m = this.missionOf(ord, o, x);
     m.quick = !!x.quick && !x.scramble;
-    if (x.alert) { m.alert = true; m.drill = !!x.drill; m.late = x.late || 0; m.title = x.drill || !o.raid ? 'RIADÓ' : `RIADÓ! Bombázók tartanak ide: ${(unitOf(this.war.board, (this.war.board.raids.find((r) => r.id === o.raid) || {}).target) || { name: 'a bázis' }).name}`; }
+    if (x.alert) { m.alert = true; m.drill = !!x.drill; m.late = x.late || 0; m.title = x.drill || !o.raid ? 'RIADÓ' : `Riadó! Bombázók a célpontjuk felé: ${(unitOf(this.war.board, (this.war.board.raids.find((r) => r.id === o.raid) || {}).target) || { name: 'a bázis' }).name}`; }
     const place = x.alert && !o.raid ? this.homePlace() : this.placeOf(o);
     this.fly(m, place, (r) => (x.alert ? this.afterAlert(m, ord, r) : this.afterWarMission(m, ord.foe, r, ord.flight)));
   }
@@ -683,10 +683,10 @@ export class CareerMode {
   missionOf(ord, o, x = {}) {
     const b = this.war.board, u = o.unit ? unitOf(b, o.unit) : null, f = FRONTS.find((q) => q.id === o.front), sams = u ? b.units.filter((v) => v.kind === 'sam' && v.side === ord.foe && v !== u && v.hp > 30 && Math.hypot(v.lon - u.lon, (v.lat - u.lat) * 1.6) < 3.4).length : 0;
     const m = { kind: ord.kind, role: ord.role, playerType: ord.jet, red: ord.red, blue: ord.blue.map((q) => ({ ...q })), skill: ord.skill, minutes: ord.minutes, bearing: ord.bearing, front: o.front, foe: ord.foe,
-      war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? o.type : null, sam: ord.rank < 1 && o.type !== 'sead' ? 0 : Math.min(2, sams), raid: ord.raid, size: Math.min(2, ord.rank < 1 ? 0 : ord.rank < 3 ? 1 : 2), raider: (RAIDER[ord.foe] || [])[0] || null,
+      war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? o.type : null, sam: ord.rank < 1 && o.type !== 'sead' ? 0 : Math.min(2, sams), raid: ord.raid, size: Math.min(2, ord.rank < 1 ? 0 : ord.rank < 3 ? 1 : 2), raider: pickRaider(ord.foe, Math.random(), (RAIDER[ord.foe] || ['tu95']).filter((k) => k !== 'strike')),
       parked: pickTypes(this.war.powers[ord.foe].fleet, 5), flattop: !!(u && u.kind === 'fleet' && /kötelék/i.test(u.name)),
       target: o.type === 'escort' ? (this.placeOf(o).site || {}).kind : null, title: `${u ? u.name : f.name}: ${MISSIONS[o.type].name}`,
-      callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident };
+      callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident, weather: weatherOf(this.war, o.front) };
     this.applyFlight(m, ord.flight);
     if (ord.rival) m.portraits.ace = portraitUrl(RIVAL.portrait);
     return m;
@@ -753,12 +753,52 @@ export class CareerMode {
     if (this.s.mate) { const mp = this.pilot(this.s.mate.id); if (mp && mp.status === 'ready' && !(flight && [flight.leadId, ...(flight.wingIds || [])].includes(mp.id)) && Math.random() < 0.4) this.s.mate.kills++; }
     for (const l of trustLines) extra.push(l);
     if (r.scramble && r.scrambleSec != null) extra.push(r.scrambleSec <= 150 ? `Riadó → felszállás: ${r.scrambleSec} s – gyors reakció!` : `Riadó → felszállás: ${r.scrambleSec} s – lassú volt.`);
+    this.tallyUp(m, r, st, extra);
     const fates = flight ? this.flightFates(flight, r) : '';
     this.save();
     const G = MISSIONS[W.type || 'air'].goals;
     const stars = `<div class="wm-result"><div class="big">${[0, 1, 2].map((i) => `<i class="${i < st.n ? 'on' : ''}">★</i>`).join('')}</div><ul>${G.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul>${kp ? `<p><b>+${kp} KP</b>${W.order ? ' (a parancsért másfélszeres)' : ''}</p>` : ''}</div>`;
     const effect = eff.lines.length ? `<div class="cr-news"><b>🗺 HATÁSA A TÉRKÉPEN</b>${eff.lines.map((l) => `<span>${l}</span>`).join('')}</div>` : '';
     this.debrief({ ...r, title: m.title, extra: stars + effect + extra.map((e) => `<p class="cr-award">🎖 ${e}</p>`).join('') + fates + this.raceLine() });
+  }
+  // what you hit in the war, counted over the whole career - and the decorations for it
+  tallyUp(m, r, st, extra) {
+    const T = this.s.tally = { armour: 0, ships: 0, flak: 0, parked: 0, halls: 0, bombers: 0, cas: 0, shield: 0, three: 0, strikes: 0, ...(this.s.tally || {}) }, K = r.mineKinds || {}, n = (...k) => k.reduce((s, x) => s + (K[x] || 0), 0);
+    T.armour += n('tank', 'ifv'); T.ships += n('ship', 'destroyer', 'flattop'); T.flak += n('sam', 'lsam', 'fcr', 'aaa', 'radar'); T.parked += n('bomber', 'fighter'); T.halls += n('plant', 'hangar', 'fuel');
+    T.bombers += (r.killTypes || []).filter((x) => /^(Tu-|H-6|B-|Bomb)/.test(x)).length;
+    if (r.won && m.strike) T.strikes++;
+    if (r.won && m.strike === 'cas') T.cas++;
+    if (m.kind === 'raid' && r.won && !r.bombersThrough) T.shield++;
+    if (st.n === 3) T.three++;
+    const give = (ok, name) => { if (ok && !this.s.awards.includes(name)) { this.award(name); extra.push(`KITÜNTETÉS: ${name}`); } };
+    give(T.armour >= 10, 'Tankvadász (10 páncélos)'); give(T.armour >= 40, 'Páncélosok réme (40 páncélos)'); give(T.ships >= 3, 'Hajóvadász (3 hajó)'); give(n('flattop') > 0, 'Hordozó-gyilkos');
+    give(T.flak >= 10, 'Vad Menyét (10 légvédelmi állás)'); give(T.bombers >= 5, 'Bombázóvadász (5 bombázó)'); give(T.cas >= 3, 'A gyalogság őrangyala (3 csapattámogatás)');
+    give(T.shield >= 3, 'Égi pajzs (3 visszavert bombázó-támadás)'); give(T.three >= 10, 'Ezüst Csillag (10 háromcsillagos bevetés)'); give(T.strikes >= 15, 'Repülő Kereszt (15 sikeres csapás)');
+  }
+  // ---- a commander sends his pilots on a mission of the map (warui.js): who goes, how likely it works, what came of it
+  crewFor(o) {
+    const kind = isStrike(o.type) ? 'strike' : { intercept: 'intercept', escort: 'escort' }[o.type] || 'sweep';
+    this.ensureRoster();
+    const ok = (p) => p && p.status === 'ready', pick = (this.s.wingPick || []).map((id) => this.pilot(id)).filter(ok);
+    const rest = this.roster.filter((p) => ok(p) && !pick.includes(p) && p.fatigue < 0.75).sort((a, b) => rating(b, kind) - rating(a, kind)), pilots = [...pick, ...rest].slice(0, 4);
+    const avg = pilots.length ? pilots.reduce((s, p) => s + rating(p, kind), 0) / pilots.length : 0, t = threatOf(this.war, o);
+    return { kind, pilots, t, p: Math.min(0.92, Math.max(0.08, 0.3 + (avg - 60) / 85 + pilots.length * 0.05 - (t - 2) * 0.1)) };
+  }
+  sendCrew(o, C = this.crewFor(o)) {
+    const w = this.war, b = boardOf(w), R = Math.random, won = R() < C.p, frac = won ? 0.55 + R() * 0.45 : R() * 0.45, foe = o.foe, losses = { [foe]: {}, us: {} }, out = [], raid = o.raid ? b.raids.find((x) => x.id === o.raid) : null;
+    let red = 0;
+    if (!isStrike(o.type)) for (const t of pickTypes(w.powers[foe].fleet, 2 + Math.floor(R() * 3))) if (R() < (won ? 0.75 : 0.35)) { losses[foe][t] = (losses[foe][t] || 0) + 1; red++; }
+    for (const p of C.pilots) {
+      const shot = R() < (0.03 + C.t * 0.035) * (won ? 0.7 : 1.5) * (1.45 - rating(p, C.kind) / 120), kills = red > 0 && R() < 0.5 ? (red--, 1) : 0;
+      if (shot) losses.us[p.type] = (losses.us[p.type] || 0) + 1;
+      out.push({ p, kills, fate: afterSortie(p, { kills, shotDown: shot, overEnemy: R() < 0.6 }) });
+    }
+    const n = raid ? raid.n : 3, r = { won, status: 'ok', targets: 10, destroyed: Math.round(frac * 10), bombers: n, bombersThrough: won ? Math.floor(R() * 0.45 * n) : Math.ceil((0.5 + R() * 0.5) * n), bombersLost: won ? (R() < 0.3 ? 1 : 0) : Math.ceil(R() * n) };
+    if (o.type === 'escort') r.bombersThrough = n - r.bombersLost;
+    const eff = applySortie(w, { war: o, front: o.front, foe }, r);
+    applyMission(w, { losses, front: o.front, won });
+    this.passDays(1); this.replay.fx = eff.fx; this.save();
+    return { won, lines: eff.lines, pilots: out };
   }
   // ---- the pilots: pick who flies a mission you do not fly yourself
   rosterScreen(frontId) {
@@ -835,14 +875,20 @@ export class CareerMode {
     };
     $('cr-back').onclick = () => this.warRoom();
   }
+  // the war is over: how it ended, what you did in it
   warEnd() {
-    const w = this.war, won = w.over.player;
+    const w = this.war, won = w.over.player, s = this.s, b = w.board || {}, T = s.tally || {}, stars = Object.values(b.stars || {}).reduce((x, y) => x + y, 0), pic = (n) => (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[`war/${n}.jpg`]) || `assets/war/${n}.jpg`;
     if (won) this.award('Győzelem a 3. világháborúban');
-    this.frame(`<div class="cr-recruit"><img src="${person('general')}" alt="" class="cr-big"><div><h1>${won ? 'GYŐZELEM' : 'VERESÉG'}</h1>
-      <p>${w.over.day}. nap. ${won ? 'Az ellenség légiereje megsemmisült. Vége a háborúnak.' : 'A légierőnk elfogyott. A háború a mi vereségünkkel ért véget.'}</p>
-      <p>${RANKS[this.s.rank || 0]} ${this.s.name}: ${this.s.sorties} bevetés, ${this.s.kills} légi győzelem.</p><p class="hint">${this.s.awards.join(' · ')}</p>
-      <div class="buttons"><button type="button" class="primary" id="cr-new">Új háború</button></div></div></div>`, 'Karrier · a háború vége');
-    $('cr-new').onclick = () => { this.war = newWar('us'); this.war.started = true; this.save(); this.warRoom(); };
+    const falls = w.log.filter((l) => /letette a fegyvert|kiesett|elfogyott|megadta/i.test(l.text)).slice(0, 6).reverse(), hits = [[T.armour, 'páncélos'], [T.ships, 'hajó'], [T.flak, 'légvédelmi állás'], [T.parked, 'gép a földön'], [T.bombers, 'bombázó']].filter((x) => x[0] > 0);
+    this.frame(`<div class="we-hero ${won ? 'we-win' : 'we-lost'}"><img src="${pic(won ? 'm_escort' : 'm_airbase')}" alt=""><div><h1>${won ? 'GYŐZELEM' : 'VERESÉG'}</h1>
+      <p>A háború ${w.over.day}. napja. ${won ? 'Az utolsó ellenség is letette a fegyvert: elhallgattak a fegyverek.' : 'Az országunk nem bírta tovább: letettük a fegyvert.'}</p></div></div>
+      <div class="wm-stats"><div><b>${s.sorties}</b>bevetés</div><div><b>${s.kills}</b>légi győzelem</div><div><b>★ ${stars}</b>csillag</div><div><b>${b.done || 0}</b>sikeres küldetés</div><div><b>${w.over.day}</b>nap</div></div>
+      ${hits.length ? `<div class="wm-tally">${hits.map(([n, t]) => `<span><b>${n}</b> ${t}</span>`).join('')}</div>` : ''}
+      ${falls.length ? `<h3>Így dőlt el</h3><div class="we-time">${falls.map((l) => `<div><b>${l.day}. nap</b><span>${l.text}</span></div>`).join('')}</div>` : ''}
+      <h3>${RANKS[s.rank || 0]} ${s.name} „${s.callsign}”</h3><p>${s.awards.map((a) => `<span class="wm-med">🎖 ${a}</span>`).join(' ')}</p>
+      <p class="hint">${won ? 'Egy új háborúban ugyanezzel a pilótával, a rangoddal és a kitüntetéseiddel folytathatod.' : 'A rangod és a kitüntetéseid megmaradnak: egy új háborúban visszavághatsz.'}</p>
+      <div class="buttons"><button type="button" class="primary" id="cr-new">Új háború</button></div>`, 'Karrier · a háború vége');
+    $('cr-new').onclick = () => { this.war = newWar('us'); this.war.started = true; if (this.map) { this.map.close(); this.map = null; } this.replay = null; this.save(); this.warRoom(); };
   }
 }
 const DAYS = 2;

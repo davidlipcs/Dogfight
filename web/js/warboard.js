@@ -475,8 +475,13 @@ function surrenders(w) {
 
 // ------------------------------------------------------------------ bomber raids
 // what a power sends: strategic bombers, or (Europe has none) strike fighters
-export const RAIDER = { ru: ['tu95', 'tu22m'], cn: ['h6'], us: ['b52', 'b1b'], eu: ['strike'] };
-export const RAIDER_HU = { tu95: 'Tu–95MSZ', tu22m: 'Tu–22M3', h6: 'H–6K', b52: 'B–52H', b1b: 'B–1B', strike: 'Rafale csapásmérők' };
+// the bombers of each power and how often they come (the new stealth ones are few)
+export const RAIDER = { ru: ['tu95', 'tu22m', 'tu160'], cn: ['h6', 'h20'], us: ['b52', 'b1b', 'b2', 'b21'], eu: ['tornado', 'strike', 'vulcan'] };
+const RAID_K = { tu95: 3, tu22m: 3, tu160: 2, h6: 5, h20: 2, b52: 3, b1b: 3, b2: 2.4, b21: 1.6, tornado: 3, strike: 2, vulcan: 2 };
+export const RAIDER_HU = { tu95: 'Tu–95MSZ', tu22m: 'Tu–22M3', tu160: 'Tu–160M', h6: 'H–6K', h20: 'H–20', b52: 'B–52H', b1b: 'B–1B', b2: 'B–2A Spirit', b21: 'B–21A Raider', tornado: 'Tornado IDS', strike: 'Rafale csapásmérők', vulcan: 'Avro Vulcan' };
+// a stealth bomber is seen late, and the batteries on its way stop it more rarely
+export const STEALTHY = { b2: 1, b21: 1, h20: 1 };
+export function pickRaider(side, r, types = RAIDER[side]) { let x = r * types.reduce((s, k) => s + (RAID_K[k] || 1), 0); return types.find((k) => (x -= RAID_K[k] || 1) <= 0) || types[0]; }
 function raidDay(w) {
   const b = w.board;
   for (const s of Object.keys(POWERS)) {
@@ -495,7 +500,7 @@ function raidDay(w) {
     let x = rnd(b) * list.reduce((q, e) => q + e.k, 0);
     const pick = list.find((e) => (x -= e.k) <= 0) || list[0], types = RAIDER[s];
     // the shorter their way, the sooner they are there; the Bears of the far bases need two days
-    launchRaid(w, s, pick.base, pick.t, types[Math.floor(rnd(b) * types.length)], pick.d > 30 ? 2 : 1);
+    launchRaid(w, s, pick.base, pick.t, pickRaider(s, rnd(b), types), pick.d > 30 ? 2 : 1);
   }
   for (const r of b.raids) {
     if (r.fresh) { r.fresh = false; continue; }
@@ -507,7 +512,7 @@ function raidDay(w) {
   b.raids = b.raids.filter((r) => !r.done);
 }
 function launchRaid(w, side, base, t, type, eta) {
-  const b = w.board, r = { id: b.nextId++, side, type, n: type === 'strike' ? 4 : 3, from: { lon: base.lon, lat: base.lat, name: base.name }, to: { lon: t.lon, lat: t.lat }, target: t.id, tside: t.side, tname: t.name, front: t.front, eta, total: eta + 1, day: w.day, fresh: true };
+  const b = w.board, r = { id: b.nextId++, side, type, n: type === 'strike' || type === 'tornado' ? 4 : type === 'b2' || type === 'b21' || type === 'h20' ? 2 : 3, from: { lon: base.lon, lat: base.lat, name: base.name }, to: { lon: t.lon, lat: t.lat }, target: t.id, tside: t.side, tname: t.name, front: t.front, eta, total: eta + 1, day: w.day, fresh: true };
   placeRaid(b, r); b.raids.push(r);
   if (side === w.player) r.held = true;                          // our own bombers wait for an escort for a while
   return r;
@@ -522,7 +527,7 @@ function raidArrives(w, r) {
   const b = w.board, t = unitOf(b, r.target);
   if (!t || !atWar(w, r.side, r.tside)) { r.done = true; return; }
   const guards = b.units.filter((u) => u.kind === 'sam' && u.side === t.side && working(u) && distDeg(u, t) < 2.4).length + (t.kind === 'fleet' ? 1 : 0);
-  if (rnd(b) < 0.2 + 0.22 * guards) {
+  if (rnd(b) < (0.2 + 0.22 * guards) * (STEALTHY[r.type] ? 0.45 : 1)) {
     r.done = true;
     if (t.side === w.player || r.side === w.player || rnd(b) < 0.4) news(w, 'raidstop', `Légvédelem: ${ADJ[r.side]} bombázókat állítottak meg ${t.name} előtt`, t, t.side);
     morale(w, r.side, -1);
@@ -555,7 +560,7 @@ export function resolveRaid(w, id, through) {
   const t = unitOf(b, r.target);
   if (through <= 0) {
     r.done = true; morale(w, r.side, -3);
-    news(w, 'raidstop', `Elfogtátok a ${ADJ[r.side]} bombázókat – ${t ? t.name : 'a cél'} megmenekült`, t || r, w.player);
+    news(w, 'raidstop', `Elfogtátok ${r.side === 'cn' ? 'a' : 'az'} ${ADJ[r.side]} bombázókat – ${t ? t.name : 'a cél'} megmenekült`, t || r, w.player);
   } else if (t) {
     const hp0 = t.hp;
     raidHits(w, r); if (through < 1) t.hp = Math.min(hp0, t.hp + (hp0 - t.hp) * (1 - through) * 0.8);

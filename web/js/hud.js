@@ -546,7 +546,7 @@ export class HUD {
     for (const t of gf.units) {
       if (t.deadAt !== null) continue;
       const own = t.team === ac.team, d = len(sub(t.pos, ac.pos));
-      if (d > (own ? 9000 : t.def.ship ? 26000 : 14000) || (own && t.site.home && d < 5000 && ac.onGround)) continue;
+      if (d > (t.site.scenery ? 4500 : own ? 9000 : t.def.ship ? 26000 : 14000) || (own && t.site.home && d < 5000 && ac.onGround)) continue;
       const p = this.project(cam, V(t.pos.x, t.pos.y, t.pos.z + t.def.h + 2));
       if (!p) continue;
       const threat = !own && THREAT[t.kind], col = own ? CYAN : threat ? AMBER : ENEMY, k = (d < 3000 ? 7 : 4.5) * u;

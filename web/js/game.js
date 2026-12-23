@@ -2746,6 +2746,7 @@ async function boot() {
     applySettings();
     game.newMatch(opts);
     if (o.tod) game.view.setTimeOfDay(o.tod);
+    if (o.weather) game.view.setWeather(o.weather);              // (the war's fronts have their own weather; the next match goes back to the setting)
     game.resume();
     return game;
   };

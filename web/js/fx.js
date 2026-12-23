@@ -441,7 +441,16 @@ export class Effects {
   isWater(p) { return !!this.terrain && this.terrain.rawHeight(p.x, p.y) <= 0.5 && p.z < 8; }
 
   // kind: 'warhead' (a missile in the air), 'kill' (a jet blown up), 'crash' (a jet into the ground), 'strike'
+  // a tank round strikes: a small flash and a fountain of earth (or, on armour, sparks and a dark puff)
+  shellHit(pos, size, ground) {
+    const R = Math.random, s = size * 1.6, C = ground ? [[0.33, 0.27, 0.2, 0.9], [0.45, 0.39, 0.31, 0.5, 0.45], [0.52, 0.47, 0.4, 0]] : [[0.12, 0.11, 0.1, 0.8], [0.26, 0.25, 0.24, 0.45, 0.5], [0.34, 0.33, 0.32, 0]];
+    this.fire.spawn(pos, null, 0.11, [5 * s, 15 * s], [[1, 0.72, 0.4, 0.7], [1, 0.42, 0.12, 0]], 0, 0, { frame: FRAME.STAR, rot: R() * 6.28 });
+    for (let i = 0, n = this.count(ground ? 6 : 3); i < n; i++) { const a = R() * 6.283, h = R() * 6; this.smoke.spawn(jit(pos, s), V(Math.cos(a) * h, Math.sin(a) * h, ground ? 12 + 20 * R() : 4 + 5 * R()), 2.4 + 2 * R(), [2.5 * s, (9 + 6 * R()) * s], C, 1.2, ground ? -4 : 0.6, { grow: 1.6 }); }
+    if (ground) for (let i = 0, n = this.count(2); i < n; i++) this.smoke.spawn(jit(pos, 3 * s), V(1.5 + R() * 2, 0.6, 1.5 + R()), 7 + 4 * R(), [6 * s, 26 * s], [[0.5, 0.45, 0.38, 0], [0.52, 0.47, 0.4, 0.34, 0.15], [0.56, 0.52, 0.46, 0]], 0.3, 0.1, { grow: 1.4 });
+    for (let i = 0, n = this.count(ground ? 5 : 12); i < n; i++) { const v = rdir().multiplyScalar(30 + 80 * R()); v.z = Math.abs(v.z); this.streaks.spark(pos, v, 0.25 + 0.5 * R(), HOT, EMBER, 0.12 + 0.16 * R(), 1, 0.03, 9.8, 1.4); }
+  }
   explosion(pos, size, o = {}) {
+    if (o.kind === 'shell') { this.shellHit(pos, size, o.ground); return; }
     const R = Math.random, N = (n) => this.count(n), s = size * 1.25;
     const iv = o.vel ? o.vel.clone().multiplyScalar(0.45) : null;          // a blast on a moving jet is carried along a little
     const go = (v) => (iv ? v.add(iv) : v);

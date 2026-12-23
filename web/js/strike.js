@@ -69,7 +69,7 @@ export class StrikeMission extends Mission {
     const u = d.unit;
     if (u.team === 'red') {
       this.groundKills.push(u.kind);
-      if (d.killer === this.p) { this.mine = (this.mine || 0) + 1; if (this.type === 'cas' && this.mine === 2) this.say('jtac', 'Good hits, good hits! Keep it coming!', 900); }
+      if (d.killer === this.p) { this.mine = (this.mine || 0) + 1; (this.mineKinds = this.mineKinds || {})[u.kind] = (this.mineKinds[u.kind] || 0) + 1; if (this.type === 'cas' && this.mine === 2) this.say('jtac', 'Good hits, good hits! Keep it coming!', 900); }
       if (u.kind === 'fcr' && this.site.units.some((q) => q.kind === 'lsam' && q.deadAt === null)) { this.say('awacs', `${this.g.radio.callsign}, Magic, their radar is off the air. The launchers are blind!`, 700); this.g.hud.message('A TŰZVEZETŐ RADAR MEGSEMMISÜLT – az indítók vakok', 'good', 4, 'fcr'); }
     } else if (u.site === this.site && u.kind === 'tank') {
       const n = this.friends.filter((q) => q.deadAt === null).length;
@@ -140,7 +140,7 @@ export class StrikeMission extends Mission {
   extra() {
     const got = this.total - this.goal.filter((u) => u.deadAt === null).length;
     return { strike: this.type, targets: this.total, destroyed: got, defences: this.guards.filter((u) => u.deadAt !== null).length, firstHit: this.firstHit, bombsLeft: this.bombsLeft(),
-      friendsLeft: this.friends.length ? this.friends.filter((u) => u.deadAt === null).length : undefined, time: this.t - (this.airT || 0), groundKills: this.mine || 0 };
+      friendsLeft: this.friends.length ? this.friends.filter((u) => u.deadAt === null).length : undefined, time: this.t - (this.airT || 0), groundKills: this.mine || 0, mineKinds: this.mineKinds || {} };
   }
   render() {
     if (this.quiet || !this.panel || !this.goal) return;
