@@ -503,34 +503,61 @@ export const LINER = {
 
 // the heavy bombers of the war (never a player's aircraft): slow, big, with a tail gun where the real one has it, and
 // plenty of flares.  drop: how many bombs they let go of over the target; gunTail: where the tail gun sits
-const heavy = (id, o) => ({ ...LINER, id, model: id, bomber: true, reach: 30, vne: 330, gMax: 2.2, rollRate: 22, rcsFront: 40, rcsSide: 100, thrustDry: o.mass * 3.9, thrustAb: o.mass * 3.9, emptyMass: o.mass * 0.72, internalFuel: o.mass * 0.28,
+const heavy = (id, o) => ({ ...LINER, id, model: id, bomber: true, internal: true, reach: 30, vne: 330, gMax: 2.2, rollRate: 22, rcsFront: 40, rcsSide: 100, thrustDry: o.mass * 3.9, thrustAb: o.mass * 3.9, emptyMass: o.mass * 0.72, internalFuel: o.mass * 0.28,
   waveDrag: [[0, 0], [o.mach - 0.05, 0], [o.mach, 0.012], [o.mach + 0.05, 0.06], [o.mach + 0.1, 0.16]], cm: { ...LINER.cm, flares: 40, chaff: 40, interval: 0.5 }, tailStrike: 14, irScale: 1.7, ...o });
 export const HEAVIES = {
-  tu95: heavy('tu95', { name: 'Tu-95MS', short: 'Tu-95MS', callsign: 'Bear', mass: 150000, mach: 0.74, wingArea: 290, wingSpan: 50, length: 46, hp: 430, gearHeight: 4.35, cd0: 0.022, drop: 12, gunTail: [0, -23.8, 0.45],
+  tu95: heavy('tu95', { engines: 4, rotateIas: 74, name: 'Tu-95MS', short: 'Tu-95MS', callsign: 'Bear', mass: 150000, mach: 0.74, wingArea: 290, wingSpan: 50, length: 46, hp: 430, gearHeight: 4.35, cd0: 0.022, drop: 12, gunTail: [0, -23.8, 0.45],
     hitboxes: [[[0, 0, 0], [1.6, 23, 1.6]], [[0, -2.5, 0.1], [14, 5, 0.7]], [[19.5, -10, -0.5], [6, 4.2, 0.6]], [[-19.5, -10, -0.5], [6, 4.2, 0.6]], [[0, -20.5, 4.6], [0.6, 3.6, 4.6]], [[0, -20.5, 1.2], [7.4, 3, 0.5]]] }),
-  tu22m: heavy('tu22m', { name: 'Tu-22M3', short: 'Tu-22M3', callsign: 'Backfire', mass: 110000, mach: 0.9, wingArea: 180, wingSpan: 29, length: 42, hp: 360, gearHeight: 3.5, cd0: 0.021, drop: 12, gunTail: [0, -21.9, 1.35], rollRate: 34,
+  tu22m: heavy('tu22m', { engines: 2, rotateIas: 80, name: 'Tu-22M3', short: 'Tu-22M3', callsign: 'Backfire', mass: 110000, mach: 0.9, wingArea: 180, wingSpan: 29, length: 42, hp: 360, gearHeight: 3.5, cd0: 0.021, drop: 12, gunTail: [0, -21.9, 1.35], rollRate: 34,
     hitboxes: [[[0, 0, 0], [2.6, 21, 1.4]], [[0, -4, -0.3], [8.5, 5.5, 0.5]], [[11, -9.5, -0.3], [4, 3, 0.4]], [[-11, -9.5, -0.3], [4, 3, 0.4]], [[0, -17.5, 4.4], [0.5, 3.6, 4]], [[0, -18, -0.1], [5.7, 3, 0.4]]] }),
-  h6: heavy('h6', { name: 'H-6K', short: 'H-6K', callsign: 'Badger', mass: 76000, mach: 0.77, wingArea: 165, wingSpan: 33, length: 35, hp: 330, gearHeight: 3.2, cd0: 0.022, drop: 10, gunTail: null,
+  h6: heavy('h6', { engines: 2, rotateIas: 70, name: 'H-6K', short: 'H-6K', callsign: 'Badger', mass: 76000, mach: 0.77, wingArea: 165, wingSpan: 33, length: 35, hp: 330, gearHeight: 3.2, cd0: 0.022, drop: 10, gunTail: null,
     hitboxes: [[[0, 0, 0], [2.8, 17, 1.4]], [[0, -1.5, 0], [8, 5, 0.6]], [[12.2, -6, -0.4], [4.4, 3.2, 0.5]], [[-12.2, -6, -0.4], [4.4, 3.2, 0.5]], [[0, -15, 3.8], [0.5, 3, 3.4]], [[0, -15.5, 0.9], [5.9, 2.6, 0.4]]] }),
-  b52: heavy('b52', { name: 'B-52H', short: 'B-52H', callsign: 'Buff', mass: 170000, mach: 0.78, wingArea: 370, wingSpan: 56, length: 48.5, hp: 520, gearHeight: 3.45, cd0: 0.022, drop: 16, gunTail: null,
+  b52: heavy('b52', { engines: 8, rotateIas: 72, name: 'B-52H', short: 'B-52H', callsign: 'Buff', mass: 170000, mach: 0.78, wingArea: 370, wingSpan: 56, length: 48.5, hp: 520, gearHeight: 3.45, cd0: 0.022, drop: 16, gunTail: null,
     hitboxes: [[[0, -1, 0], [1.7, 24.5, 1.9]], [[0, 0.5, 1.4], [14, 6.5, 0.8]], [[21, -8, 1.9], [7, 5, 0.7]], [[-21, -8, 1.9], [7, 5, 0.7]], [[0, -21, 5], [0.6, 4, 4.4]], [[0, -22.5, 1], [8.2, 3.2, 0.5]]] }),
-  b1b: heavy('b1b', { name: 'B-1B', short: 'B-1B', callsign: 'Bone', mass: 140000, mach: 0.92, wingArea: 181, wingSpan: 36, length: 44.5, hp: 430, gearHeight: 3.35, cd0: 0.02, drop: 16, gunTail: null, rollRate: 36, rcsFront: 6, rcsSide: 40,
+  b1b: heavy('b1b', { engines: 4, rotateIas: 86, name: 'B-1B', short: 'B-1B', callsign: 'Bone', mass: 140000, mach: 0.92, wingArea: 181, wingSpan: 36, length: 44.5, hp: 430, gearHeight: 3.35, cd0: 0.02, drop: 16, gunTail: null, rollRate: 36, rcsFront: 6, rcsSide: 40,
     hitboxes: [[[0, 0, 0], [2.2, 21.5, 1.5]], [[0, -5, -0.7], [5.5, 8, 1.5]], [[11.5, -6, 0], [6.6, 4, 0.5]], [[-11.5, -6, 0], [6.6, 4, 0.5]], [[0, -18, 4.4], [0.5, 4, 3.4]], [[0, -20.5, 3.4], [6.8, 2.8, 0.4]]] }),
   // the stealth bombers: a radar sees them only from near, and their engines are hidden on the top
-  b2: heavy('b2', { name: 'B-2A Spirit', short: 'B-2A', callsign: 'Spirit', mass: 150000, mach: 0.85, wingArea: 478, wingSpan: 52.4, length: 21, hp: 420, gearHeight: 3.11, cd0: 0.0115, drop: 16, gunTail: null, rollRate: 28, rcsFront: 0.002, rcsSide: 0.02, irScale: 0.7,
+  b2: heavy('b2', { engines: 4, rotateIas: 62, name: 'B-2A Spirit', short: 'B-2A', callsign: 'Spirit', mass: 150000, mach: 0.85, wingArea: 478, wingSpan: 52.4, length: 21, hp: 420, gearHeight: 3.11, cd0: 0.0115, drop: 16, gunTail: null, rollRate: 28, rcsFront: 0.002, rcsSide: 0.02, irScale: 0.7,
     hitboxes: [[[0, 1, 0.2], [3, 9.6, 1.7]], [[0, -1, 0.1], [9.4, 6, 0.9]], [[15, -3.4, 0.15], [6, 4, 0.45]], [[-15, -3.4, 0.15], [6, 4, 0.45]], [[22.6, -7, 0.25], [3.4, 2.8, 0.3]], [[-22.6, -7, 0.25], [3.4, 2.8, 0.3]]] }),
-  b21: heavy('b21', { name: 'B-21A Raider', short: 'B-21A', callsign: 'Raider', mass: 82000, mach: 0.85, wingArea: 285, wingSpan: 42.6, length: 16, hp: 360, gearHeight: 3.12, cd0: 0.0115, drop: 10, gunTail: null, rollRate: 30, rcsFront: 0.001, rcsSide: 0.01, irScale: 0.6,
+  b21: heavy('b21', { engines: 2, rotateIas: 60, name: 'B-21A Raider', short: 'B-21A', callsign: 'Raider', mass: 82000, mach: 0.85, wingArea: 285, wingSpan: 42.6, length: 16, hp: 360, gearHeight: 3.12, cd0: 0.0115, drop: 10, gunTail: null, rollRate: 30, rcsFront: 0.001, rcsSide: 0.01, irScale: 0.6,
     hitboxes: [[[0, 1, 0.2], [2.8, 8, 1.8]], [[0, 0, 0.1], [7, 4.4, 0.8]], [[12, -2.6, 0.15], [5, 3.6, 0.4]], [[-12, -2.6, 0.15], [5, 3.6, 0.4]], [[18.6, -5.8, 0.25], [2.7, 2.4, 0.3]], [[-18.6, -5.8, 0.25], [2.7, 2.4, 0.3]]] }),
-  h20: heavy('h20', { name: 'H-20', short: 'H-20', callsign: 'Phoenix', mass: 105000, mach: 0.84, wingArea: 330, wingSpan: 45, length: 18.6, hp: 380, gearHeight: 3.11, cd0: 0.012, drop: 12, gunTail: null, rollRate: 28, rcsFront: 0.005, rcsSide: 0.05, irScale: 0.75,
+  h20: heavy('h20', { engines: 4, rotateIas: 62, name: 'H-20', short: 'H-20', callsign: 'Phoenix', mass: 105000, mach: 0.84, wingArea: 330, wingSpan: 45, length: 18.6, hp: 380, gearHeight: 3.11, cd0: 0.012, drop: 12, gunTail: null, rollRate: 28, rcsFront: 0.005, rcsSide: 0.05, irScale: 0.75,
     hitboxes: [[[0, 1, 0.2], [3, 8.8, 1.8]], [[0, 0, 0.1], [8, 5, 0.85]], [[13, -2.2, 0.15], [5.4, 3.6, 0.45]], [[-13, -2.2, 0.15], [5.4, 3.6, 0.45]], [[19.6, -5.8, 0.25], [2.9, 2.5, 0.3]], [[-19.6, -5.8, 0.25], [2.9, 2.5, 0.3]]] }),
-  tu160: heavy('tu160', { name: 'Tu-160M', short: 'Tu-160M', callsign: 'Blackjack', mass: 230000, mach: 0.95, wingArea: 400, wingSpan: 50.7, length: 54.1, hp: 560, gearHeight: 3.63, cd0: 0.019, drop: 20, gunTail: null, rollRate: 30, rcsFront: 12, rcsSide: 80,
+  tu160: heavy('tu160', { engines: 4, rotateIas: 78, name: 'Tu-160M', short: 'Tu-160M', callsign: 'Blackjack', mass: 230000, mach: 0.95, wingArea: 400, wingSpan: 50.7, length: 54.1, hp: 560, gearHeight: 3.63, cd0: 0.019, drop: 20, gunTail: null, rollRate: 30, rcsFront: 12, rcsSide: 80,
     hitboxes: [[[0, 1, 0], [2.2, 27, 1.7]], [[0, -4, -0.6], [8.4, 9, 1.5]], [[16.5, -8, 0.1], [8.6, 5, 0.5]], [[-16.5, -8, 0.1], [8.6, 5, 0.5]], [[0, -18, 5], [0.5, 5.6, 4.2]], [[0, -20.5, 3.3], [6.6, 2.8, 0.4]]] }),
   // Europe has no heavy bomber today: the Tornado is its strike aircraft in service, the Vulcan comes back from the museum
-  vulcan: heavy('vulcan', { name: 'Avro Vulcan B.2', short: 'Vulcan B.2', callsign: 'Vulcan', mass: 82000, mach: 0.88, wingArea: 368, wingSpan: 33.8, length: 30.5, hp: 360, gearHeight: 3.48, cd0: 0.0145, drop: 21, gunTail: null, rollRate: 40, gMax: 2.7, rcsFront: 25, rcsSide: 60,
+  vulcan: heavy('vulcan', { engines: 4, rotateIas: 56, name: 'Avro Vulcan B.2', short: 'Vulcan B.2', callsign: 'Vulcan', mass: 82000, mach: 0.88, wingArea: 368, wingSpan: 33.8, length: 30.5, hp: 360, gearHeight: 3.48, cd0: 0.0145, drop: 21, gunTail: null, rollRate: 40, gMax: 2.7, rcsFront: 25, rcsSide: 60,
     hitboxes: [[[0, 1, 0], [1.7, 15.4, 1.6]], [[0, -2, 0], [6, 8.6, 1]], [[9.4, -4.6, 0], [3.6, 5.6, 0.6]], [[-9.4, -4.6, 0], [3.6, 5.6, 0.6]], [[14.6, -8, 0], [2.3, 3, 0.4]], [[-14.6, -8, 0], [2.3, 3, 0.4]], [[0, -10.6, 4], [0.5, 3.4, 3]]] }),
-  tornado: heavy('tornado', { name: 'Tornado IDS', short: 'Tornado', callsign: 'Tonka', mass: 24000, mach: 0.92, wingArea: 34, wingSpan: 11.8, length: 17.2, hp: 170, gearHeight: 2.3, cd0: 0.022, drop: 4, gunTail: null, rollRate: 110, gMax: 5, rcsFront: 6, rcsSide: 20, irScale: 1.1, thrustDry: 118000, thrustAb: 150000,
+  tornado: heavy('tornado', { engines: 2, rotateIas: 74, name: 'Tornado IDS', short: 'Tornado', callsign: 'Tonka', mass: 24000, mach: 0.92, wingArea: 34, wingSpan: 11.8, length: 17.2, hp: 170, gearHeight: 2.3, cd0: 0.022, drop: 4, gunTail: null, rollRate: 110, gMax: 5, rcsFront: 6, rcsSide: 20, irScale: 1.1, thrustDry: 118000, thrustAb: 150000,
     hitboxes: [[[0, 0.5, 0], [1.1, 8.2, 0.9]], [[3.6, -2, 0.4], [2.4, 2.4, 0.3]], [[-3.6, -2, 0.4], [2.4, 2.4, 0.3]], [[0, -5.6, 2.4], [0.25, 2.2, 1.7]], [[0, -6.2, -0.1], [3.4, 1.6, 0.3]]] }),
 };
+
+// The same bombers flown by the player (heavy.js: the stick of bombs, one bomb per target, the targeting camera, the
+// tail gunner).  load: [store, [x, y, z]] by station - racks in the bays let go of one round at a time
+const HEAVY_RADAR = { ...APG68, name: 'APQ', searchRange: 90000, lockRange: 45000, rwrSymbol: 'B' };
+const SUPER = [[0, 0], [0.88, 0], [0.95, 0.009], [1.02, 0.021], [1.1, 0.023], [1.5, 0.017], [2.1, 0.015]];
+const flyable = (k, group, load, o = {}) => {
+  const h = HEAVIES[k], stations = {}, layout = {};
+  load.forEach(([key, at], i) => { stations[i + 1] = at; layout[i + 1] = key; });
+  return { ...h, heavy: true, internal: true, group, stations, loadouts: { default: layout }, firingOrder: Object.keys(stations).map(Number), radar: HEAVY_RADAR, cm: { ...h.cm, flares: 60, chaff: 60, interval: 0.3 }, gMax: Math.max(2.6, h.gMax), rollRate: Math.round(h.rollRate * 1.35), ...o };
+};
+const AB = (k, o = {}) => ({ noAB: false, thrustDry: HEAVIES[k].mass * 2.8, thrustAb: HEAVIES[k].mass * 4.7, vne: 560, waveDrag: SUPER, fuelFlowAb: 3.2, ...o });
+export const BOMBERS = {
+  b2: flyable('b2', 'us', [['GBU-31x6', [-1.55, 0.4, -1.5]], ['GBU-31x6', [1.55, 0.4, -1.5]], ['GBU-57', [0, 0, -1.7]]], { rcsBay: 1.2 }),
+  b21: flyable('b21', 'us', [['GBU-31x4', [-0.7, 1, -1.6]], ['GBU-31x4', [0.7, 1, -1.6]], ['AGM-158x2', [0, 0.4, -1.7]]], { rcsBay: 0.8 }),
+  b1b: flyable('b1b', 'us', [['GBU-31x4', [-0.5, 4, -1.7]], ['GBU-31x4', [0.5, 4, -1.7]], ['AGM-158x2', [0, 9, -1.7]], ['Mk 82x14', [-0.4, -5, -1.6]], ['Mk 82x14', [0.4, -5, -1.6]]], AB('b1b', { gMax: 3.2 })),
+  b52: flyable('b52', 'us', [['AGM-158x3', [-5.2, 2.6, -0.6]], ['AGM-158x3', [5.2, 2.6, -0.6]], ['GBU-31x4', [0, 1, -2]], ['Mk 82x18', [-0.5, -1, -2]], ['Mk 82x18', [0.5, -1, -2]]]),
+  tu160: flyable('tu160', 'ru', [['Kh-101x4', [0, 5, -1.9]], ['Kh-101x4', [0, -8, -1.9]], ['FAB-500x12', [-0.4, 3, -1.9]], ['FAB-500x12', [0.4, 3, -1.9]]], AB('tu160')),
+  tu95: flyable('tu95', 'ru', [['Kh-101x4', [-4.2, 1, -1.2]], ['Kh-101x4', [4.2, 1, -1.2]], ['FAB-500x12', [0, -1, -1.7]]]),
+  tu22m: flyable('tu22m', 'ru', [['Kh-32', [0, -1.2, -2]], ['FAB-500x12', [-0.6, 1, -1.8]], ['FAB-500x12', [0.6, 1, -1.8]]], AB('tu22m', { gMax: 2.8 })),
+  h6: flyable('h6', 'cn', [['CJ-20x3', [-8.2, -1.6, -1.2]], ['CJ-20x3', [8.2, -1.6, -1.2]], ['FAB-500x12', [0, 1, -1.6]]]),
+  h20: flyable('h20', 'cn', [['LS-6x6', [-1, 0.6, -1.6]], ['LS-6x6', [1, 0.6, -1.6]], ['CJ-20x3', [0, 0.4, -1.7]]], { rcsBay: 1.2 }),
+  vulcan: flyable('vulcan', 'eu', [['MC 1000x7', [0, 4, -1.7]], ['MC 1000x7', [0, 1.6, -1.7]], ['MC 1000x7', [0, -1, -1.7]]], { gMax: 3.2 }),
+  tornado: flyable('tornado', 'eu', [['Taurus', [-0.5, 0.2, -1.2]], ['Taurus', [0.5, 0.2, -1.2]], ['GBU-54x2', [-2.75, -0.9, -0.8]], ['GBU-54x2', [2.75, -0.9, -0.8]]],
+    { ...AB('tornado', { thrustDry: 80000, thrustAb: 146000 }), gMax: 6.5, rollRate: 180, gun: { ...M61A1, name: 'BK-27', rateRpm: 3400, ammo: 360, muzzle: 1025, damage: 12, dispersionMrad: 2.2 }, gunPos: [0.45, 6.2, -0.55] }),
+};
+Object.assign(AIRCRAFT, BOMBERS);
+PLANE_GROUPS.splice(PLANE_GROUPS.length - 1, 0, ['Bombázók', ['b2', 'b21', 'b1b', 'b52', 'tu160', 'tu95', 'tu22m', 'h6', 'h20', 'vulcan', 'tornado']]);
 
 // the enemies fly the same jets with a weaker airframe: less G, slower roll, lower angle of attack limit
 export const BANDITS = {
@@ -563,12 +590,13 @@ export const BR = {
   mig29: 11.0, mig31: 11.3, f15a: 11.7, f16: 12.0, fa18: 12.3, gripen: 12.3,
   f15: 13.0, typhoon: 13.0, rafale: 13.0, su35: 13.0, f35: 13.7, su57: 13.7, j20: 13.7, f22: 14.0,
   t6: 10.0, t38: 10.0, t45: 10.0,
+  b52: 11.0, tu95: 11.0, h6: 11.0, vulcan: 11.0, tornado: 11.7, tu22m: 12.0, b1b: 12.3, tu160: 12.7, h20: 13.3, b2: 13.7, b21: 14.0,
 };
 export const BR_SPREAD = 0.7;
 export const fmtBR = (k) => (BR[k] ?? 12).toFixed(1).replace('.', ',');
 // the enemy types for a jet: every one within the spread (wider when fewer than three fit)
 export function brFoes(k) {
-  const me = BR[k] ?? 12, keys = Object.keys(BANDITS).filter((x) => BR[x] !== undefined);
+  const me = BR[k] ?? 12, keys = Object.keys(BANDITS).filter((x) => BR[x] !== undefined && !BANDITS[x].bomber);
   for (let s = BR_SPREAD; s <= 4; s += 0.3) {
     const list = keys.filter((x) => Math.abs(BR[x] - me) <= s + 1e-6);
     if (list.length >= 3) return list;
@@ -619,13 +647,28 @@ export const AG_WEAPONS = {
 };
 // twin racks (two bombs on one pylon) and the small glide bombs of the weapon bays (four in the place of one)
 AG_WEAPONS['GBU-39'] = { ...AG_WEAPONS['GBU-54'], name: 'GBU-39', short: 'SDB', label: 'GBU-39 kis siklóbomba', mass: 129, length: 1.8, diameter: 0.19, blast: { lethal: 9, radius: 32, damage: 300 } };
+// what the heavy bombers carry: big satellite guided bombs, the bunker buster, cruise missiles that follow the terrain
+// (`cruise`: how high over it), sticks of iron bombs.  boom: how much bigger the explosion looks than a 500 lb bomb's
+AG_WEAPONS['GBU-31'] = { ...AG_WEAPONS['GBU-54'], name: 'GBU-31', short: 'JDAM', label: 'GBU-31 JDAM (900 kg)', mass: 925, length: 3.88, diameter: 0.46, dragK: 3e-5, steerG: 2.8, blast: { lethal: 20, radius: 72, damage: 950 }, boom: 1.22 };
+AG_WEAPONS['GBU-57'] = { ...AG_WEAPONS['GBU-54'], name: 'GBU-57', short: 'MOP', label: 'GBU-57 bunkerromboló (13,6 t)', mass: 13600, length: 6.25, diameter: 0.8, dragK: 2.2e-5, steerG: 2, blast: { lethal: 48, radius: 165, damage: 6000 }, boom: 2.1 };
+AG_WEAPONS['AGM-158'] = { name: 'AGM-158', short: 'JASSM', label: 'AGM-158 robotrepülő', ag: 'missile', guided: 'any', mass: 1020, length: 4.27, diameter: 0.55, dragK: 1e-5, steerG: 5, accel: 34, burn: 1e9, vmax: 280, range: 70000, cruise: 100, smoke: 0.1,
+  blast: { lethal: 20, radius: 68, damage: 900 }, boom: 1.22, eject: 4 };
+AG_WEAPONS['Kh-101'] = { ...AG_WEAPONS['AGM-158'], name: 'Kh-101', short: 'H-101', label: 'H–101 robotrepülő', mass: 2300, length: 7.45, diameter: 0.74 };
+AG_WEAPONS['CJ-20'] = { ...AG_WEAPONS['AGM-158'], name: 'CJ-20', short: 'CJ-20', label: 'CJ–20 robotrepülő', mass: 1700, length: 6.3, diameter: 0.68 };
+AG_WEAPONS['Taurus'] = { ...AG_WEAPONS['AGM-158'], name: 'Taurus', short: 'TAURUS', label: 'Taurus KEPD 350 robotrepülő', mass: 1400, length: 5.1, diameter: 0.6 };
+AG_WEAPONS['Kh-32'] = { ...AG_WEAPONS['AGM-158'], name: 'Kh-32', short: 'H-32', label: 'H–32 nehéz rakéta (4 Mach)', mass: 5800, length: 11.6, diameter: 0.92, accel: 85, vmax: 1150, cruise: undefined, loft: 0.3, steerG: 9, smoke: 0.7, blast: { lethal: 26, radius: 90, damage: 1500 }, boom: 1.5 };
+AG_WEAPONS['LS-6'] = { ...AG_WEAPONS['GBU-31'], name: 'LS-6', short: 'LS-6', label: 'LS–6 siklóbomba (500 kg)', mass: 540, length: 3.3, diameter: 0.38, blast: { lethal: 16, radius: 60, damage: 650 }, boom: 1.1 };
+AG_WEAPONS['FAB-500'] = { ...AG_WEAPONS['Mk 82'], name: 'FAB-500', short: 'FAB500', label: 'FAB–500 bomba', mass: 500, length: 2.5, diameter: 0.4, dragK: 3.2e-5, blast: { lethal: 17, radius: 64, damage: 560 }, boom: 1.1 };
+AG_WEAPONS['MC 1000'] = { ...AG_WEAPONS['Mk 82'], name: 'MC 1000', short: 'MC1000', label: 'MC 1000 lb bomba', mass: 454, length: 2.2, diameter: 0.42, dragK: 3.3e-5, blast: { lethal: 16, radius: 62, damage: 540 }, boom: 1.08 };
 const rack = (key, n, podMass) => { const r = AG_WEAPONS[key]; return { ...r, name: `${key}x${n}`, rounds: n, podMass, mass: r.mass * n + podMass, round: r }; };
 AG_WEAPONS['GBU-54x2'] = rack('GBU-54', 2, 60); AG_WEAPONS['Mk 82x2'] = rack('Mk 82', 2, 60); AG_WEAPONS['GBU-39x4'] = rack('GBU-39', 4, 40);
+for (const [k, n] of [['GBU-31', 6], ['GBU-31', 4], ['LS-6', 6], ['AGM-158', 3], ['AGM-158', 2], ['Kh-101', 4], ['CJ-20', 3], ['Mk 82', 18], ['Mk 82', 14], ['FAB-500', 12], ['MC 1000', 7]]) AG_WEAPONS[`${k}x${n}`] = rack(k, n, 80);
 // what goes where for a strike: bombs on the fuselage and the inner wing pair, rocket pods on the next pair,
 // heat missiles stay on the tips; jets with weapon bays carry the bombs inside in place of the radar missiles
 // kind (the war's strikes, strike.js): the guided ones take the place of half of the bombs - HARMs against radars,
 // Harpoons against ships, laser JDAMs for the rest.  Without it (free play): plain bombs and rockets.
 export function agLoadout(spec, kind = null) {
+  if (spec.heavy) return spec.loadouts.default;                // (a bomber carries nothing else)
   const st = spec.stations || {}, nums = Object.keys(st).map(Number);
   if (!nums.length) return null;
   const base = { ...(spec.loadouts && spec.loadouts.default) },

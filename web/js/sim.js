@@ -275,7 +275,7 @@ export class Aircraft {
     }
     return open;
   }
-  get bayOpenAny() { return this.spec.bays ? Math.max(0, ...[...new Set(Object.values(this.spec.bays))].map((g) => this.bayOpen(g))) : 0; }
+  get bayOpenAny() { return this.spec.bomber ? this.doors || 0 : this.spec.bays ? Math.max(0, ...[...new Set(Object.values(this.spec.bays))].map((g) => this.bayOpen(g))) : 0; }
 
   dispense(world) {
     if (this.cmTimer > 0 || (this.flares <= 0 && this.chaff <= 0)) return;

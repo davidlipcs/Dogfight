@@ -32,11 +32,11 @@ export class Ordnance {
     if (gf && this.age > 0.15) {
       const u = gf.segmentHit(old, this.pos);
       if (u) { this.pos.copy(u.hitAt); this.explode(world, false, u); return; }
-      if (sp.guided === 'ship' && gf.shotDown(this, dt, world)) { this.alive = false; world.emit('explosion', { pos: copy(this.pos), size: 1, kind: 'warhead' }); world.emit('missile_end', { missile: this }); return; }
+      if ((sp.guided === 'ship' || sp.cruise) && gf.shotDown(this, dt, world)) { this.alive = false; world.emit('explosion', { pos: copy(this.pos), size: 1, kind: 'warhead' }); world.emit('missile_end', { missile: this }); return; }
     }
     const h = world.terrain.height(this.pos.x, this.pos.y);
     if (this.pos.z <= h) { this.pos.z = h; this.explode(world, true); }
-    else if (this.age > (sp.ag === 'bomb' ? 90 : sp.ag === 'missile' ? 140 : 12)) { this.alive = false; world.emit('missile_end', { missile: this }); }
+    else if (this.age > (sp.ag === 'bomb' ? 110 : sp.ag === 'missile' ? (sp.cruise ? 280 : 140) : 12)) { this.alive = false; world.emit('missile_end', { missile: this }); }
   }
   // the guided ones: turn the velocity towards where the target will be (with a G limit), glide or fly on the motor
   steer(dt, world) {
@@ -46,7 +46,10 @@ export class Ordnance {
     let want = dir, k = 2.6;
     if (this.gt) {
       const c = this.gt.pos, tp = V(c.x, c.y, c.z + (this.gt.def ? this.gt.def.h * 0.4 : 0)), flat = Math.hypot(c.x - this.pos.x, c.y - this.pos.y);
-      if (sp.skim && flat > 900) { const z = Math.max(0, ground) + sp.skim, n = 1000 / flat; want = norm(V((c.x - this.pos.x) * n, (c.y - this.pos.y) * n, clamp((z - this.pos.z) * 1.4, -420, 260))); }
+      if (sp.cruise && flat > 2200) {                                             // a cruise missile: it follows the ground a hundred metres up
+        const T = world.terrain, at = (s) => T.height(this.pos.x + dir.x * v * s, this.pos.y + dir.y * v * s), z = Math.max(0, ground, at(2), at(4.5), at(8)) + sp.cruise, n = 1000 / flat;
+        want = norm(V((c.x - this.pos.x) * n, (c.y - this.pos.y) * n, clamp((z - this.pos.z) * 1.1, -420, 420)));
+      } else if (sp.skim && flat > 900) { const z = Math.max(0, ground) + sp.skim, n = 1000 / flat; want = norm(V((c.x - this.pos.x) * n, (c.y - this.pos.y) * n, clamp((z - this.pos.z) * 1.4, -420, 260))); }
       else {
         if (!this.gt.def || !this.gt.def.ship) tp.z += clamp(flat - v * 1.3, 0, 1600) * 0.11;          // it comes down on the target from above, not along the ground
         const rel = sub(tp, this.pos);
@@ -78,7 +81,7 @@ export class Ordnance {
       world.emit('hit', { target: ac, pos: copy(ac.pos), shooter: this.shooter, missile: this });
       ac.takeDamage(dmg, this.shooter, sp.name, world);
     }
-    world.emit('explosion', { pos: copy(this.pos), size: (bomb ? 3 : 1.1) * (k > 1 ? 1.3 : 1) * (this.light || 1), ground, kind: bomb ? 'strike' : 'rocket', smoke: this.burn || 0 });
+    world.emit('explosion', { pos: copy(this.pos), size: (bomb ? 3 : 1.1) * (sp.boom || 1) * (k > 1 ? 1.3 : 1) * (this.light || 1), ground, kind: bomb ? 'strike' : 'rocket', smoke: this.burn || 0 });
     world.emit('missile_end', { missile: this });
   }
 }
@@ -106,25 +109,27 @@ export const roundOf = (spec) => spec.round || spec;
 // can a guided weapon (spec) released now reach a target `d` metres away (level distance) and `h` below?
 export function guidedReach(spec, alt, speed, drop = 0) {
   const h = Math.max(0, alt + drop);
+  if (spec.cruise) return spec.range;
   if (spec.ag === 'missile') return Math.min(spec.range, 9000 + h * (spec.skim ? 4 : 3.2));
   return h < 150 ? 0 : (5200 * Math.pow(speed / 245, 1.5) + 2.3 * h - 1e-4 * h * h) * 0.93;
 }
 // which ground target a guided weapon takes: the enemy unit nearest to where you look, inside a cone and in sight.
 // `keep` = the one it has now (it needs a clearly better one to change)
+// (a heavy bomber flies level high above them: there only the direction on the map counts, not how far down they are)
 export function pickTarget(spec, ac, dir, world, keep = null) {
   const gf = world.ground;
   if (!gf || !spec || !spec.guided) return null;
-  let best = null, bs = 0.42;
+  const level = !!ac.spec.heavy, fh = Math.hypot(dir.x, dir.y) || 1; let best = null, bs = level ? 0.85 : 0.42;
   const flying = new Map(); for (const m of world.missiles) if (m.gt && m.alive) flying.set(m.gt, (flying.get(m.gt) || 0) + 1);
   for (const u of gf.units) {
     if (u.deadAt !== null || u.team === ac.team) continue;
     if (spec.guided === 'radar' && !u.def.emits) continue;
     if (spec.guided === 'ship' && !u.def.ship) continue;
     const rel = V(u.pos.x - ac.pos.x, u.pos.y - ac.pos.y, u.pos.z + u.def.h / 2 - ac.pos.z), d = len(rel);
-    if (d > 36000 || d < 300) continue;
-    const ang = Math.acos(clamp(dot(rel, dir) / d, -1, 1));
+    if (d > Math.max(36000, spec.range || 0) || d < 300) continue;
+    const ang = level ? Math.acos(clamp((rel.x * dir.x + rel.y * dir.y) / fh / Math.max(1, Math.hypot(rel.x, rel.y)), -1, 1)) * 0.8 + Math.max(0, d - 6000) * 2e-6 : Math.acos(clamp(dot(rel, dir) / d, -1, 1));
     // the defences and the goals first, what is near first; a little stickiness
-    const s = ang - (u === keep ? 0.05 : 0) - (u.def.primary ? 0.01 : 0) + Math.max(0, d - 14000) * 4e-6 + (flying.get(u) || 0) * (u.def.hp > 500 ? 0.03 : 0.16);          // (one that a bomb is already flying to can wait)
+    const s = ang - (u === keep ? 0.05 : 0) - (level && gf.goals ? (gf.goals.has(u) ? 0.12 : 0) : u.def.primary ? 0.01 : 0) + Math.max(0, d - 14000) * 4e-6 + (flying.get(u) || 0) * (u.def.hp > 500 ? 0.03 : 0.16);          // (one that a bomb is already flying to can wait)
     if (s < bs && world.terrain.lineOfSight(ac.pos, V(u.pos.x, u.pos.y, u.pos.z + u.def.h + 3), 24)) { best = u; bs = s; }
   }
   return best;

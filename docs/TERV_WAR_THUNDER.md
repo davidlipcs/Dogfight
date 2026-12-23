@@ -108,3 +108,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.1 Hadi tábla 2.0: térkép | kész | műholdas 3D világtérkép, országszínek, frontvonal, miniatűrök, élő háborús modell, csillagos küldetéskártyák |
 | 7.2 Hadi tábla 2.0: küldetések | kész | valódi hely, csapattámogatás, bombázó-riadó visszaszámlálással, kísérés, irányított bombák, légvédelem mindkét oldalon, bombázó-modellek |
 | 7.3 Hadi tábla 2.0: élő térkép és új bombázók | kész | felhők, csatazaj, parancsnoki kiküldés, frontok időjárása, csata a légiharc alatt, kitüntetések; B–2A, B–21A, Tu–160M, H–20, Vulcan, Tornado |
+| 7.4 Vezethető bombázók | kész | 11 nehézbombázó, sorozatdobás, célonként egy bomba, robotrepülők, célzókamera hőképpel, háborús bevetés kísérettel |

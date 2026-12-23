@@ -26,10 +26,11 @@ const NEED = { army: 0.6, cas: 0.75, airbase: 0.5, naval: 0.5, sead: 0.6, factor
 export class StrikeMission extends Mission {
   constructor(g, m, onEnd) {
     super(g, { ...m, kind: 'strike' }, onEnd);
-    this.mergeAt = 17000; this.transit = { r: 13500, z: Math.max(4200, g.terrain.height(this.P.x, this.P.y) + 3400), name: 'A CÉL FELÉ' };
+    this.mergeAt = 17000; this.transit = { r: m.heavy ? 27000 : 13500, z: Math.max(m.heavy ? 8200 : 4200, g.terrain.height(this.P.x, this.P.y) + 3400), name: 'A CÉL FELÉ' };
     g.nav.zone = { x: this.site.x, y: this.site.y, r: this.type === 'cas' ? 3600 : 3000, engage: 12000, label: 'CÉLTERÜLET' };
     this.area = { x: this.P.x, y: this.P.y, r: 12000, engage: 30000 };
     this.goal = this.site.units.filter((u) => u.team === 'red' && (GOAL[this.type] || ((q) => q.def.primary))(u));
+    this.gf.goals = new Set(this.goal);                                    // (what a bomber's salvo takes first: heavy.js, ground.js pickTarget)
     this.total = this.left = this.goal.length; this.need = Math.max(1, Math.ceil(this.total * NEED[this.type]));
     this.guards = this.site.units.filter((u) => u.team === 'red' && !this.goal.includes(u) && !u.def.primary);
     this.friends = this.site.units.filter((u) => u.team === 'blue' && u.kind === 'tank');
@@ -58,7 +59,7 @@ export class StrikeMission extends Mission {
   // the guards fly a patrol over their target and leave you alone until you come near
   guardAt(k) { const a = k * 2.1 + 0.6, r = 4500 + k * 900, T = this.g.terrain; const x = this.P.x + Math.sin(a) * r, y = this.P.y + Math.cos(a) * r; return { x, y, z: Math.max(3800 + k * 500, T.height(x, y) + 2600) }; }
   pilotFor(a, kind) {
-    const p = this.p, o = { site: this.site, gf: this.gf, bombs: this.type === 'sead' || this.type === 'cas' ? 2 : 3, sead: this.type === 'sead', goal: () => this.goal, near: kind === 'wing' ? (this.type === 'naval' ? 30000 : this.type === 'sead' ? 24000 : 12000) : 0, onDrop: (ac, spec) => this.dropCall(ac, spec, kind) };
+    const p = this.p, o = { site: this.site, gf: this.gf, bombs: this.m.heavy ? 0 : this.type === 'sead' || this.type === 'cas' ? 2 : 3, sead: this.type === 'sead', goal: () => this.goal, near: kind === 'wing' ? (this.type === 'naval' ? 30000 : this.type === 'sead' ? 24000 : 12000) : 0, onDrop: (ac, spec) => this.dropCall(ac, spec, kind) };
     if (kind === 'wing') new WingStriker(a, p).arm(o);
     else new FlightStriker(a, kind === 'lead' ? 'wing' : this.m.allySkill || 'normal', { x: this.P.x, y: this.P.y, r: 6000, engage: 26000 }).arm(o);
   }
@@ -114,6 +115,7 @@ export class StrikeMission extends Mission {
     if (!B && this.met && d > 15000) { this.finish(true); return true; }
     // out of bombs and on the way home without having done it: the sortie is over
     if (!this.met && !B && this.inT !== null && d > 21000 && this.bombsLeft() === 0 && !p.onGround) { this.finish(false, 'winchester'); return true; }
+    if (this.m.heavy && !this.met && !B && !p.onGround && this.bombsLeft() === 0 && d > 6000 && !g.world.missiles.some((q) => q.alive && q.ag && q.shooter === p)) { this.finish(false, 'winchester'); return true; }          // (a bomber turns away long before the target)
     if (this.t > 17 * 60) { this.finish(this.met, this.met ? null : 'timeout'); return true; }
     void dt; void reds;
     return false;
@@ -128,7 +130,7 @@ export class StrikeMission extends Mission {
     if (this.backupSent) { say(`${cs}, Magic, negative, all assets committed. You are on your own.`); return; }
     if (reds <= blues && this.left < 4) { say(`${cs}, Magic, negative. You can handle what is left.`); return; }
     this.backupSent = true;
-    const n = Math.min(4, Math.max(2, reds - blues + 1)), spec = this.blueSpec(this.m.playerType), back = norm(V(-p.forward.x, -p.forward.y, 0), V(0, -1, 0));
+    const n = Math.min(4, Math.max(2, reds - blues + 1)), spec = this.blueSpec(this.m.heavy ? 'f15' : this.m.playerType), back = norm(V(-p.forward.x, -p.forward.y, 0), V(0, -1, 0));
     for (let i = 0; i < n; i++) {
       const s = (i - (n - 1) / 2) * 900, x = p.pos.x + back.x * (9000 + i * 400) + back.y * s, y = p.pos.y + back.y * (9000 + i * 400) - back.x * s;
       const ac = this.mk(spec, 'blue', V(x, y, Math.max(p.pos.z, g.terrain.height(x, y) + 2000)), Math.atan2(-back.x, -back.y), `Erősítés ${i + 1} (${spec.short})`);
@@ -149,7 +151,7 @@ export class StrikeMission extends Mission {
     const def = this.guards.filter((u) => u.deadAt === null).length;
     this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${name}</h3><p>${what}</p>
       <div class="tut-task ${this.over || this.met ? 'done' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : this.met ? 'TELJESÍTVE' : 'FELADAT'}</b>${task}${this.friends.length ? ` · saját harckocsi: ${this.friends.filter((u) => u.deadAt === null).length} / ${this.friends.length}` : ''}</div>
-      <div class="tut-foot">Légvédelem: ${def}${reds ? ` · vadászok: ${reds}` : ''} · <kbd>3</kbd> földi fegyver, <kbd>T</kbd> cél rögzítése, <kbd>Szóköz</kbd> oldás</div>`;
+      <div class="tut-foot">Légvédelem: ${def}${reds ? ` · vadászok: ${reds}` : ''} · ${this.m.heavy ? '<kbd>V</kbd> célzókamera, <kbd>görgő</kbd> fegyver, <kbd>T</kbd> cél rögzítése, <kbd>Szóköz</kbd> tartva: sorozat – minden bomba más célra' : '<kbd>3</kbd> földi fegyver, <kbd>T</kbd> cél rögzítése, <kbd>6</kbd> célzókamera, <kbd>Szóköz</kbd> oldás'}</div>`;
   }
 }
 void AIPilot;

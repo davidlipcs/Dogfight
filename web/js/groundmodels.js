@@ -273,6 +273,8 @@ function modelOf(u) {
   return (cacheM[key] = m);
 }
 
+// in the targeting camera's infrared picture engines and people are hot: the units glow, the burnt-out ones do not
+export function hotUnits(on) { const m = GroundView.mat && GroundView.mat.live; if (m) { m.emissive.setHex(on ? 0xffffff : 0x000000); m.emissiveIntensity = on ? 0.55 : 1; } }
 export class GroundView {
   constructor(ground, scene, terrain, view = null) {
     this.ground = ground; this.scene = scene; this.terrain = terrain; this.view = view; this.group = new THREE.Group(); this.version = -1; this.items = []; this.deco = []; this.last = null; this.smokeT = 0;
@@ -404,6 +406,15 @@ export function storeModel(key) {
     } else if (key === 'AGM-84') {
       const L = 3.85, R = 0.17, W = [0.76, 0.77, 0.76];
       c[key] = merge([part(prof([[0.001, -L / 2], [R * 0.7, -L / 2], [R, -L / 2 + 0.3], [R, L / 2 - 0.5], [R * 0.7, L / 2 - 0.12], [0.02, L / 2], [0.001, L / 2]]), W), part(new THREE.CylinderGeometry(R + 0.004, R + 0.004, 0.5, 14), [0.42, 0.44, 0.45], 0, L / 2 - 0.75, 0), ...cross(4, 0.02, 0.6, 0.3, -0.2, R, W, PI / 4), ...cross(4, 0.016, 0.3, 0.24, -L / 2 + 0.25, R * 0.9, W, PI / 4)]);
+    } else if (key === 'GBU-31' || key === 'GBU-57' || key === 'LS-6' || key === 'FAB-500' || key === 'MC 1000') {
+      // big bombs: [length, radius, body, kit]; the guided ones with strakes and a tail kit
+      const [L, R, col, kit] = { 'GBU-31': [3.88, 0.23, OLIVE, [0.5, 0.52, 0.5]], 'GBU-57': [6.25, 0.4, [0.62, 0.62, 0.58], [0.36, 0.38, 0.38]], 'LS-6': [3.3, 0.19, [0.6, 0.62, 0.6], [0.44, 0.46, 0.46]], 'FAB-500': [2.5, 0.2, [0.36, 0.42, 0.36], null], 'MC 1000': [2.2, 0.21, [0.24, 0.3, 0.2], null] }[key];
+      c[key] = merge([part(prof([[0.001, -L / 2], [R * 0.6, -L / 2], [R * 0.9, -L / 2 + L * 0.2], [R, -L / 2 + L * 0.36], [R, L / 2 - L * 0.26], [R * 0.72, L / 2 - L * 0.09], [0.04, L / 2], [0.001, L / 2]]), col), ...cross(4, 0.02, L * 0.17, R * 1.25, -L / 2 + L * 0.1, R * 0.5, kit || STEEL, PI / 4),
+        ...(kit ? [part(new THREE.CylinderGeometry(R + 0.012, R + 0.012, L * 0.2, 16), kit, 0, 0, 0), ...cross(4, 0.03, L * 0.3, R * 0.5, 0, R, kit, PI / 4), part(new THREE.CylinderGeometry(R * 0.86, R * 0.7, L * 0.2, 16), kit, 0, -L / 2 + L * 0.1, 0)] : [part(new THREE.CylinderGeometry(R + 0.006, R + 0.006, 0.07, 16), [0.75, 0.62, 0.14], 0, L / 2 - L * 0.24, 0)])]);
+    } else if (['AGM-158', 'Kh-101', 'CJ-20', 'Taurus', 'Kh-32'].includes(key)) {
+      // cruise missiles: a slim body, folded-out wings, the tail
+      const [L, R, W] = { 'AGM-158': [4.27, 0.27, 1.35], 'Kh-101': [7.45, 0.37, 2.1], 'CJ-20': [6.3, 0.33, 1.7], Taurus: [5.1, 0.31, 1.05], 'Kh-32': [11.6, 0.46, 1.5] }[key], G = key === 'Kh-32' ? [0.7, 0.71, 0.7] : [0.5, 0.53, 0.55], wg = (x) => { const g = new THREE.BoxGeometry(W, L * 0.1, 0.035); g.rotateZ(x * -0.42); g.translate(x * (W / 2 + R * 0.4), -L * 0.02, 0.02); return part(g, G); };
+      c[key] = merge([part(prof([[0.001, -L / 2], [R * 0.72, -L / 2], [R, -L / 2 + L * 0.14], [R, L / 2 - L * 0.2], [R * 0.66, L / 2 - L * 0.06], [0.03, L / 2], [0.001, L / 2]]), G), wg(1), wg(-1), ...cross(3, 0.03, L * 0.08, R * 1.7, -L / 2 + L * 0.06, R * 0.5, G, 0), part(new THREE.CylinderGeometry(R * 0.6, R * 0.6, 0.05, 14), [0.12, 0.12, 0.12], 0, -L / 2 - 0.01, 0)]);
     } else if (key === 'LAU-68') {
       const L = 1.9, R = 0.18;
       c[key] = merge([part(prof([[0.001, -L / 2], [R * 0.92, -L / 2], [R, -L / 2 + 0.06], [R, L / 2 - 0.12], [R * 0.85, L / 2], [0.001, L / 2]]), [0.56, 0.58, 0.52]),
@@ -420,5 +431,5 @@ export function storeModel(key) {
   const m = new THREE.Mesh(c[key], mat); m.castShadow = true;
   return m;
 }
-export const STORE_MODELS = new Set(['Mk 82', 'LAU-68', 'Hydra 70', 'GBU-54', 'GBU-39', 'GBU-54x2', 'Mk 82x2', 'GBU-39x4', 'AGM-88', 'AGM-84', 'LSAM', 'NSAM']);
+export const STORE_MODELS = new Set(['GBU-31', 'GBU-57', 'LS-6', 'FAB-500', 'MC 1000', 'AGM-158', 'Kh-101', 'CJ-20', 'Taurus', 'Kh-32', 'Mk 82', 'LAU-68', 'Hydra 70', 'GBU-54', 'GBU-39', 'GBU-54x2', 'Mk 82x2', 'GBU-39x4', 'AGM-88', 'AGM-84', 'LSAM', 'NSAM']);
 export { MAKE as _MAKE, PAL as _PAL, parkedFighter as _parkedFighter };

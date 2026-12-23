@@ -4,10 +4,11 @@
 import { POWERS, FRONTS, seenFleet, totalFleet, trustOf, alliedWith, atWar, budgetOf, COST } from './campaign.js';
 import { FLAGS, boardOf, unitOf, optionsFor, enemiesAt, openFront, balanceOf, landShare, sideRel, REL_HU, KIND_HU, ADJ, FRONT_IN, RAIDER_HU, strengthWord, working, distDeg, pickOrder, orderStale } from './warboard.js';
 import { WarMap, FRONT_VIEW } from './warmap.js';
-import { MISSIONS, contextOf, threatOf, isStrike, weatherOf, SKY_HU } from './warmissions.js';
+import { MISSIONS, contextOf, threatOf, isStrike, weatherOf, SKY_HU, HEAVY_US, HEAVY_RANK, heavyRec } from './warmissions.js';
 import { portraitUrl, RANKS, STATUS_HU, rating } from './roster.js';
 
-const JET = { f16: 'F–16C', f35: 'F–35A', fa18: 'F/A–18E', f15: 'F–15EX', f22: 'F–22A', typhoon: 'Typhoon', rafale: 'Rafale', gripen: 'Gripen', su35: 'Szu–35', su57: 'Szu–57', mig31: 'MiG–31', mig29: 'MiG–29', j20: 'J–20' };
+const JET = { f16: 'F–16C', f35: 'F–35A', fa18: 'F/A–18E', f15: 'F–15EX', f22: 'F–22A', typhoon: 'Typhoon', rafale: 'Rafale', gripen: 'Gripen', su35: 'Szu–35', su57: 'Szu–57', mig31: 'MiG–31', mig29: 'MiG–29', j20: 'J–20',
+  b2: 'B–2A Spirit', b21: 'B–21A Raider', b1b: 'B–1B', b52: 'B–52H' };
 export const jetName = (k) => JET[k] || String(k).toUpperCase();
 const MONTHS = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
 export const warDate = (day) => { const d = new Date(Date.UTC(2027, 2, 1 + day)); return `${d.getUTCFullYear()}. ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}.`; };
@@ -220,12 +221,13 @@ export class WarUI {
     if (o) html += this.missionHtml(o);
     else html += `<p class="wm-none">${this.noMission(u, r, f, rel)}</p>`;
     if (f) html += this.targetsHtml(f);
-    el.innerHTML = html;
+    const keepY = el.scrollTop; el.innerHTML = html; el.scrollTop = keepY;                  // (a choice on the card must not jump back to its top)
     this.$('.wm-cx').onclick = () => this.select(null);
     for (const x of el.querySelectorAll('[data-i]')) x.onclick = () => { this.opt = Number(x.dataset.i); this.card(); };
     for (const x of el.querySelectorAll('[data-u]')) x.onclick = () => this.select({ unit: Number(x.dataset.u) }, { fly: true });
     for (const x of el.querySelectorAll('[data-r]')) x.onclick = () => this.select({ raid: Number(x.dataset.r) }, { fly: true });
-    for (const x of el.querySelectorAll('[data-jet]')) x.onclick = () => { if (x.classList.contains('lock')) { this.toastBar('Őrnagyi rangtól választhatsz másik gépet.'); return; } this.pick.jet = x.dataset.jet; this.card(); };
+    for (const x of el.querySelectorAll('[data-jet]')) x.onclick = () => { if (x.classList.contains('lock')) { this.toastBar(HEAVY_US[x.dataset.jet] ? 'Bombázót főhadnagyi rangtól vezethetsz.' : 'Őrnagyi rangtól választhatsz másik gépet.'); return; } this.pick.jet = x.dataset.jet; this.card(); };
+    for (const x of el.querySelectorAll('[data-hs]')) x.onclick = () => { this.pick.hs = x.dataset.hs; this.card(); };
     for (const x of el.querySelectorAll('[data-tod]')) x.onclick = () => { this.pick.tod = x.dataset.tod; this.card(); };
     if (o && this.$('#wm-go')) this.$('#wm-go').onclick = () => this.start(o, true);
     if (o && this.$('#wm-full')) this.$('#wm-full').onclick = () => this.start(o, false);
@@ -254,7 +256,8 @@ export class WarUI {
   missionHtml(o) {
     const w = this.w, cm = this.cm, s = cm.s, M = MISSIONS[o.type], c = contextOf(w, o), rank = s.rank || 0, order = this.isOrder(o), t = threatOf(w, o), key = `${o.type}:${o.front}`, had = (this.b.stars || {})[key] || 0;
     const plan = this.plan(o), navy = s.branch === 'navy', free = rank >= 3, mine = cm.fleetJet(), jets = (navy ? ['fa18', 'f35'] : ['f16', 'f35', 'fa18', 'f15', 'f22']).filter((k) => k === mine || (w.powers.us.fleet[k] || 0) > 0);
-    const jet = free && jets.includes(this.pick.jet) ? this.pick.jet : mine;
+    const canHeavy = isStrike(o.type), heavy = canHeavy && rank >= HEAVY_RANK && HEAVY_US[this.pick.jet] ? this.pick.jet : null, jet = heavy || (free && jets.includes(this.pick.jet) ? this.pick.jet : mine);
+    const big = canHeavy ? `<h4>Vagy bombázóval <small>${rank >= HEAVY_RANK ? '(szárazföldi bázisról, vadászkísérettel)' : '(főhadnagytól)'}</small></h4><div class="wm-jets">${Object.keys(HEAVY_US).map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${rank < HEAVY_RANK ? ' lock' : ''}${heavyRec(o.type, k) ? ' rec' : ''}">${jetName(k)}</button>`).join('')}</div>${heavy ? `<p class="wm-line">${jetName(heavy)}: ${HEAVY_US[heavy]}</p><div class="wm-jets tod"><button type="button" data-hs="air" class="${this.pick.hs !== 'ground' ? 'on' : ''}">már a levegőben indulok</button><button type="button" data-hs="ground" class="${this.pick.hs === 'ground' ? 'on' : ''}">felszállással</button></div>` : ''}` : '';
     const chips = jets.map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${!free && k !== mine ? ' lock' : ''}${M.rec.includes(k) ? ' rec' : ''}">${jetName(k)}</button>`).join('');
     const tods = [['day', '☀ nappal'], ['overcast', '☁ borult'], ['sunset', '🌅 alkony'], ['night', '🌙 éjjel']];
     const crew = [plan.leadId ? [cm.pilot(plan.leadId), 'Vezér'] : null, ...(plan.wingIds || []).map((id) => [cm.pilot(id), 'Kísérő'])].filter((x) => x && x[0]);
@@ -263,7 +266,7 @@ export class WarUI {
       <h4>Küldetés céljai</h4><ul class="wm-goals">${M.goals.map((g, i) => `<li class="${i < had ? 'got' : ''}"><i>★</i>${g}</li>`).join('')}</ul>
       <div class="wm-row"><span>Veszély</span><b class="wm-dan">${'▮'.repeat(t)}<u>${'▮'.repeat(5 - t)}</u></b><span>Jutalom</span><b>${kp} KP / ★${order ? ' <em>(parancs)</em>' : ''}</b></div>
       <p class="wm-line wm-sky">${SKY_HU[weatherOf(w, o.front)][0]} ${SKY_HU[weatherOf(w, o.front)][1]} a célterület felett${{ rain: ' – rosszabb látás, csúszós pálya', storm: ' – villámok, erős szél, rossz látás', fog: ' – a radarodra lesz szükséged' }[weatherOf(w, o.front)] || ''}</p>
-      <h4>Ajánlott gépek <small>(zöld)</small></h4><div class="wm-jets">${chips}</div>
+      <h4>Ajánlott gépek <small>(zöld)</small></h4><div class="wm-jets">${chips}</div>${big}
       ${free ? `<div class="wm-jets tod">${tods.map(([k, n]) => `<button type="button" data-tod="${k}" class="${(this.pick.tod || 'day') === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
       ${crew.length ? `<div class="wm-crew">${crew.map(([p, l]) => `<div><img src="${portraitUrl(p)}" alt=""><span><b>${esc(p.callsign)}</b>${l} · ${jetName(p.type)}</span></div>`).join('')}</div>` : ''}
       <div class="wm-act"><button type="button" class="wm-go" id="wm-go">Küldetés indítása</button></div>
@@ -280,7 +283,7 @@ export class WarUI {
     if (this.busy) return;
     const free = (this.cm.s.rank || 0) >= 3;
     this.sound('squelch', 0.4);
-    this.cm.flyWar(o, { quick: quick && (!!this.cm.s.fullSorties || this.cm.s.branch === 'navy'), jet: free ? this.pick.jet : null, tod: free ? this.pick.tod : null, flight: this.plan(o), order: this.isOrder(o) });
+    this.cm.flyWar(o, { quick: quick && (!!this.cm.s.fullSorties || this.cm.s.branch === 'navy'), jet: HEAVY_US[this.pick.jet] ? (isStrike(o.type) && (this.cm.s.rank || 0) >= HEAVY_RANK ? this.pick.jet : null) : free ? this.pick.jet : null, tod: free ? this.pick.tod : null, flight: this.plan(o), order: this.isOrder(o), ground: this.pick.hs === 'ground' });
   }
 
   // a commander's order (from lieutenant colonel on): four of his pilots fly it, he sees what came of it

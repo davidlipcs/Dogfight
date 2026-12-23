@@ -41,6 +41,11 @@ export class Sortie {
       this.panel.hidden = true;
       this.setPhase('takeoff'); this.startMission();
       game.state.subBanner = 'KATAPULT: adj teljes gázt (Shift tartva, 100%), és a katapult kilő az orr felé  ·  utána húzd az orrot (S), G = futómű';
+    } else if (m.quick && m.airborne) {
+      // a bomber's sortie begins on the way: high up, its escort beside it (it took off hours ago)
+      game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false;
+      this.startFight();
+      game.hud.message(`Úton a cél felé – ${game.touchOn && game.touchOn() ? 'NÉZET' : 'V'}: célzókamera, a dobógombot tartva sorozatot oldasz`, 'good', 7, 'tow');
     } else if (m.quick) {
       // "straight to the runway" (after the first full sortie): kit, walk, checks and the tow are done off screen
       b.park(p, SPOTS.alertJet, 0, true);
@@ -160,7 +165,7 @@ export class Sortie {
   // the mission (and with it the flight standing next to you) exists from the start of the take-off
   startMission() {
     if (this.mission || this.drill) return;                  // a drill has no enemy
-    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: true, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
+    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
     this.mission.quiet = true;
   }
   startFight() {

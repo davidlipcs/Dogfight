@@ -6,7 +6,7 @@ export const ACTIONS = [
   ['a', 'Orsózás balra'], ['d', 'Orsózás jobbra'], ['q', 'Oldalkormány balra'], ['e', 'Oldalkormány jobbra'],
   ['shift', 'Gáz fel / utánégető'], ['z', 'Gáz le'], ['b', 'Fék / légfék'], ['g', 'Futómű'], ['c', 'Körülnézés'],
   ['v', 'Kabin / külső nézet'], ['i', 'Rádió (tartsd: beszéd · nyomd: lista / írás)'], ['u', 'Rakétakamera'], ['o', 'Bullet time (mod)'], ['m', 'Jelölők'], ['Tab', 'TVC (F-16, F-15 ACTIVE)'], ['Backquote', 'Eredménytábla (szobában)'],
-  ['4', 'Időgyorsítás ×2 / ×4 (ha nincs veszély)'], ['5', 'Robotpilóta: a harcig / haza'],
+  ['4', 'Időgyorsítás ×2 / ×4 (ha nincs veszély)'], ['5', 'Robotpilóta: a harcig / haza'], ['6', 'Célzókamera (irányított bombák, bombázók)'],
 ];
 const NAMES = { Backquote: '`', Space: 'Szóköz', shift: 'Shift', Tab: 'Tab', Enter: 'Enter', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
 export const keyLabel = (k) => NAMES[k] || (k.length === 1 ? k.toUpperCase() : k.replace(/^Key|^Numpad/, ''));

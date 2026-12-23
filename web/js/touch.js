@@ -37,6 +37,7 @@ const CSS = `
 #touch .t-tvc { right: calc(env(safe-area-inset-right) + 50vmin); }
 #touch .t-warp { right: calc(env(safe-area-inset-right) + 62vmin); }
 #touch .t-ap { right: calc(env(safe-area-inset-right) + 74vmin); font-size: 2vmin; }
+#touch .t-pod { right: calc(env(safe-area-inset-right) + 86vmin); font-size: 2vmin; }
 #rotate-hint { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(5,9,12,.92); color: #dfe6ea;
   font: 600 20px "Oswald", sans-serif; text-align: center; padding: 24px; }
 @media (orientation: portrait) { body.touch-play #rotate-hint { display: grid; } }
@@ -47,7 +48,7 @@ const BUTTONS = [
   ['t-flare', 'FLARE', 'hold', 'flare'], ['t-wpn', 'FEGY-<br>VER', 'tap', 'weapon'], ['t-brake', 'FÉK', 'hold', 'brake'],
   ['t-top t-pause', '❚❚', 'tap', 'pause'], ['t-top t-view', 'NÉZET', 'tap', 'v'], ['t-top t-gear', 'FUTÓMŰ', 'tap', 'g'],
   ['t-top t-ir', 'IR LOCK', 'tap', 'f'], ['t-top t-tvc', 'TVC', 'tap', 'Tab'],
-  ['t-top t-warp', '⏩ IDŐ', 'tap', '4'], ['t-top t-ap', 'ROBOT-<br>PILÓTA', 'tap', '5'],
+  ['t-top t-pod', 'CÉL-<br>KAMERA', 'tap', '6'], ['t-top t-warp', '⏩ IDŐ', 'tap', '4'], ['t-top t-ap', 'ROBOT-<br>PILÓTA', 'tap', '5'],
 ];
 
 export class TouchControls {
@@ -70,9 +71,9 @@ export class TouchControls {
       const [, , kind, act] = BUTTONS.find((b) => b[3] === el.dataset.act);
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ } el.classList.add('on');
-        if (kind === 'hold') this.hold[act] = true; else this.onTap(act);
+        if (kind === 'hold') this.hold[act] = true; else { if (act === 'Space') this.hold.fire = true; this.onTap(act); }          // (the release button held: a bomber's stick of bombs)
       });
-      const up = () => { el.classList.remove('on'); if (kind === 'hold') this.hold[act] = false; };
+      const up = () => { el.classList.remove('on'); if (kind === 'hold') this.hold[act] = false; else if (act === 'Space') this.hold.fire = false; };
       el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     }
   }
@@ -138,6 +139,13 @@ export class TouchControls {
     const thr = player ? player.controls.throttle : 0, fill = this.root.querySelector('.t-thr i');
     fill.style.height = `${(thr > 1 ? 1 : thr * 0.92) * 100}%`;
     fill.classList.toggle('ab', thr > 1);
+    // the buttons that depend on the jet: a bomber's release button, no gun, the targeting camera with guided bombs
+    const heavy = !!(player && player.spec.heavy), key = `${heavy}:${!!(player && player.selectedSpec && player.selectedSpec.ag)}:${!!(player && player.stations.some((s) => s.spec.ag && s.spec.guided))}`;
+    if (key !== this.kitKey) {
+      this.kitKey = key; const [, ag, pod] = key.split(':');
+      this.root.querySelector('.t-fire').textContent = ag === 'true' ? 'BOMBA' : 'RAKÉTA'; this.root.querySelector('.t-pod').hidden = pod !== 'true';
+      this.root.querySelector('.t-gun').hidden = heavy && !player.spec.gun.ammo; this.root.querySelector('.t-ir').hidden = heavy;
+    }
     const tvc = this.root.querySelector('.t-tvc');
     tvc.hidden = !(player && player.spec.tvc && !player.spec.tvcAlways);
     tvc.classList.toggle('on', !!(player && player.extreme && !player.spec.tvcAlways));

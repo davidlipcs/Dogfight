@@ -1,12 +1,13 @@
 // Browser entry point: asset loading, camera, input, game flow and the main loop (port of dogfight/game.py,
 // camera.py and controls.py).
 import { THREE, V, add, sub, mul, dot, cross, len, norm, clamp, DEG, qaxis, qmul, qlook, fwdOf, upOf, xform, rng, copy } from './util.js';
-import { AIRCRAFT, BANDITS, TRAINERS, PLAYER_MISSILES, BANDIT_MISSILES, IR, buildLoadout, loadoutLimits, PLANE_GROUPS, missilesFor, WEAPON_CLASS, agLoadout, BR, brFoes, fmtBR } from './specs.js';
+import { AIRCRAFT, BANDITS, TRAINERS, PLAYER_MISSILES, BANDIT_MISSILES, IR, buildLoadout, loadoutLimits, PLANE_GROUPS, missilesFor, WEAPON_CLASS, agLoadout, BR, brFoes, fmtBR, AG_WEAPONS } from './specs.js';
 import { Terrain } from './terrain.js';
 import { Aircraft, World } from './sim.js';
 import { BELTS } from './weapons.js';
 import { PlayerPilot, AIPilot, WingmanPilot, DronePilot, steerTowards } from './ai.js';
 import { GroundForces, UNITS, pickTarget, guidedReach } from './ground.js';
+import { BombRun, TargetPod, viewScale } from './heavy.js';
 import { Models, SceneView } from './render.js';
 import { parseGLB } from './glb.js';
 import { HUD, pipRect } from './hud.js';
@@ -166,7 +167,9 @@ class FlightCamera {
     if (!ac) return;
     let view = this.freeLook ? this.look : this.aim;
     const f = this.follow;
-    if (f) {
+    const pod = !f && this.pod && this.pod.place(this) ? this.pod : null;             // the targeting camera (heavy.js)
+    if (pod) view = pod.view;
+    else if (f) {
       // missile cam / kill cam: behind the followed object, looking where it goes
       view = qlook(f.dir);
       this.position = add(sub(f.pos, mul(f.dir, f.dist)), mul(upOf(view), f.height));
@@ -189,8 +192,8 @@ class FlightCamera {
       const eye = add(add(this.eye, NECK), add(xform(head, EYE_FROM_NECK), body));
       this.position = add(ac.pos, xform(ac.quat, eye));
     } else {
-      const dist = ac.alive ? CHASE_DISTANCE : 70;
-      this.position = add(sub(ac.pos, mul(fwdOf(view), dist)), mul(upOf(view), CHASE_HEIGHT));
+      const vs = viewScale(ac.spec), dist = ac.alive ? CHASE_DISTANCE * vs : 70 * Math.max(1, vs * 0.7);
+      this.position = add(sub(ac.pos, mul(fwdOf(view), dist)), mul(upOf(view), CHASE_HEIGHT * vs));
       const ground = this.terrain.height(this.position.x, this.position.y);
       if (this.position.z < ground + 3) this.position.z = ground + 3;
     }
@@ -209,9 +212,12 @@ class FlightCamera {
     // speed widens the view a little (up to 5 degrees between ~700 and ~1900 km/h): the world rushes past
     const fast = ac.alive && !f && !panel && this.zoom === 0 ? clamp((ac.speed - 200) / 330, 0, 1) : 0;
     this.speedFov = (this.speedFov || 0) + (fast * 5 - (this.speedFov || 0)) * Math.min(1, dt * 1.5);
-    const target = (panel ? this.panelFov : f ? b : [this.cockpit ? b + 5 : b, b * 0.64, b * 0.4][this.zoom]) + this.speedFov;
-    this.fov += (target - this.fov) * Math.min(1, dt * 8);
-    if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
+    const target = pod ? pod.fov : (panel ? this.panelFov : f ? b : [this.cockpit ? b + 5 : b, b * 0.64, b * 0.4][this.zoom]) + this.speedFov;
+    this.fov += (target - this.fov) * (pod || this.wasPod ? 1 : Math.min(1, dt * 8)); this.wasPod = !!pod;
+    // (kilometres away through a long lens: the near plane goes out too, or the depth buffer cannot tell a jet from its apron)
+    if (this.near0 === undefined) this.near0 = cam.near;
+    const near = pod ? Math.max(this.near0, pod.d * 0.3) : this.near0;
+    if (Math.abs(cam.fov - this.fov) > 0.01 || Math.abs(cam.near - near) > near * 0.02) { cam.fov = this.fov; cam.near = near; cam.updateProjectionMatrix(); }
     // cockpit: the picture is shifted (lens shift, no rotation) so the HUD sits above the screen centre and
     // the displays on the instrument panel fit at the bottom
     const shift = this.cockpit && ac.alive && !panel && !f ? COCKPIT_SHIFT : 0;
@@ -412,6 +418,7 @@ class Game {
     this.spotter = new Spotter();
     this.player = null; this.pilot = null; this.helpVisible = false; this.locked = false; this.inMenu = false;
     this.stick = { x: 0, y: 0, idle: 0 };
+    this.bombRun = new BombRun(this); this.pod = this.cam.pod = new TargetPod(this);          // the heavy bombers and the targeting camera (heavy.js)
     this.input.handlers.press = (k) => this.onKey(k);
     // the radio key: tap = list / type, hold = talk
     this.input.handlers.release = (k) => { if (k === 'i' && !this.inMenu && this.radioDown) { this.radioDown = false; this.radio.keyUp(); } };
@@ -423,7 +430,7 @@ class Game {
     this.input.handlers.mousedown = (e) => {
       if (this.replay || this.photo) return;          // (dragging looks round there; a click does not resume the game)
       if (this.state.paused && !this.helpVisible) this.resume();
-      else if (e.button === 1) this.cam.zoom = (this.cam.zoom + 1) % 3;     // middle button: zoom steps
+      else if (e.button === 1) { const z = this.pod.on ? this.pod : this.cam; z.zoom = (z.zoom + 1) % 3; }     // middle button: zoom steps
       else if (this.touchOn() && this.player && (!this.player.alive || this.player.ejected || (this.race && this.race.finished))) this.respawn();   // touch: a tap respawns
     };
     document.addEventListener('pointerlockchange', () => {
@@ -495,7 +502,7 @@ class Game {
     this.rec.reset();
     this.state = Game.freshState();
     this.hud.messages = []; this.hud.killfeed = [];
-    this.cam.cockpit = this.simMode; this.cam.headYaw = 0; this.cam.headPitch = 0;
+    this.cam.cockpit = this.simMode && !(AIRCRAFT[this.opts.aircraft] || {}).heavy; this.cam.headYaw = 0; this.cam.headPitch = 0;
     this.stick = { x: 0, y: 0, idle: 0 };
     this.player = null; this.wingman = null; this.killCam = null; this.followM = null; this.guide = null;
     if (this.race) { this.race.dispose(); this.race = null; }
@@ -627,14 +634,16 @@ class Game {
       pos = pos.clone(); pos.x += Math.cos(h) * lat + Math.sin(h) * fwd; pos.y += -Math.sin(h) * lat + Math.cos(h) * fwd;
     }
     // the hangar: engine-room upgrades, the paint scheme and the mods ride on the player's jet
+    if (air && !test && (AIRCRAFT[this.opts.aircraft] || {}).heavy) { pos = pos.clone ? pos.clone() : pos; pos.z += 3000; }          // (a bomber comes in high)
     const hg = this.hangar, base = AIRCRAFT[this.opts.aircraft] || TRAINERS[this.opts.aircraft] || AIRCRAFT.f16;
     const spec = this.opts.benchmark ? base : this.research.apply(hg.upgraded(base), this.opts.aircraft);   // research.js modifications
     const ac = new Aircraft(spec, `Te (${spec.callsign} 1)`, 'blue', pos, heading, speed, { isPlayer: true, livery: 'viper', lockAssist: true,
-      missiles: missilesFor(spec, false), loadout: spec.trainer ? 'default' : this.agWanted() ? agLoadout(spec, typeof this.opts.agLoad === 'string' ? this.opts.agLoad : null) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
+      missiles: missilesFor(spec, false), loadout: spec.trainer || spec.heavy ? 'default' : this.agWanted() ? agLoadout(spec, typeof this.opts.agLoad === 'string' ? this.opts.agLoad : null) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
       outfit: hg.pilotSkin, skin: paintSkin(loadPaint()) || hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
     ac.gun.belt = BELTS[this.opts.belt] || BELTS.mixed;            // the ammunition belt chosen in the menu
     if (this.agWanted()) { const ks = ac.weaponKeys(); ac.select(ks.find((k) => ac.missileSpec(k).guided && ac.missileSpec(k).ag === 'missile') || ks.find((k) => ac.missileSpec(k).guided) || ks.find((k) => ac.missileSpec(k).ag === 'bomb') || ks.find((k) => ac.missileSpec(k).ag) || ac.selected); }
-    this.cam.eye = this.models.types[spec.model].eye.clone();
+    this.cam.eye = (this.models.types[spec.model].eye || V(0, spec.length * 0.3, 1.2)).clone(); this.bombRun.reset(); if (this.pod.on) this.pod.toggle(false);
+    if (spec.heavy) { this.cam.cockpit = false; this.cam.panelLook = false; }
     this.cam.panel = this.models.types[spec.model].panel.clone();
     this.cam.panelFov = this.models.types[spec.model].panelFov;
     if (air) ac.controls.throttle = 0.95;
@@ -656,7 +665,8 @@ class Game {
     this.autoRespawn = 0; this.assistState = null;
     if (this.opts.quick && !this.firstTips) {               // the four keys once, for a friend who never played
       this.firstTips = true;
-      const t = this.touchOn() ? 'Bal kar: kormány  ·  ÁGYÚ  ·  RAKÉTA (ha zöld a jel)  ·  FLARE, ha rakéta jön'
+      const t = spec.heavy ? (this.touchOn() ? 'Bal kar: kormány  ·  NÉZET: célzókamera  ·  BOMBA (tartsd): mind más célra  ·  FLARE, ha rakéta jön' : 'Egér: arra fordul a gép  ·  V: célzókamera  ·  Szóköz (tartsd): bombák, mind más célra  ·  X: flare, ha rakéta jön')
+        : this.touchOn() ? 'Bal kar: kormány  ·  ÁGYÚ  ·  RAKÉTA (ha zöld a jel)  ·  FLARE, ha rakéta jön'
         : 'Egér: arra fordul a gép  ·  Bal klikk: ágyú  ·  Szóköz: rakéta (ha zöld a jel)  ·  X: flare, ha rakéta jön';
       this.hud.message(t, 'good', 9, 'tips');
     }
@@ -800,7 +810,7 @@ class Game {
   }
   // the wingman joins behind and to the right of the player (same type, the weaker AI airframe and missiles)
   spawnWingman() {
-    const p = this.player, spec = BANDITS[p.spec.id] || BANDITS[p.spec.model] || BANDITS.f16;
+    const p = this.player, spec = p.spec.heavy ? BANDITS.f15 : BANDITS[p.spec.id] || BANDITS[p.spec.model] || BANDITS.f16;          // (a bomber gets a fighter escort)
     const fwd = norm(V(p.forward.x, p.forward.y, 0), V(0, 1, 0)), right = V(fwd.y, -fwd.x, 0);
     const pos = add(add(p.pos, mul(fwd, -260)), mul(right, 170));
     pos.z = Math.max(p.pos.z + 20, this.terrain.height(pos.x, pos.y) + 300);
@@ -1069,14 +1079,16 @@ class Game {
       else this.hud.message(`Bullet time töltődik: ${Math.round(this.bt.charge * 100)}%`, 'info', 1.2, 'bt');
       return;
     }
-    if (this.simMode && (k === 'u' || k === 'v')) { this.hud.message('SZIMULÁTOR: csak kabinnézet', 'info', 1.5, 'sim'); return; }
+    if (this.simMode && (k === 'u' || k === 'v') && !(this.player && this.player.spec.heavy)) { this.hud.message('SZIMULÁTOR: csak kabinnézet', 'info', 1.5, 'sim'); return; }
     if (k === 'u') {
       this.missileCam = !this.missileCam; this.followM = null;
       this.hud.message(this.missileCam ? 'RAKÉTAKAMERA BE - a kilőtt rakétát követi (U = ki)' : 'RAKÉTAKAMERA KI', 'info', 2, 'mcam');
       return;
     }
-    if (k === 'v') { this.cam.cockpit = !this.cam.cockpit; this.cam.panelLook = false; return; }
+    if (k === '6' || ((k === 'v' || k === 'n') && this.player && this.player.spec.heavy)) { if (!this.state.paused && this.player && this.player.alive) this.pod.cycle(); return; }
+    if (k === 'v') { if (this.pod.on) this.pod.toggle(false); this.cam.cockpit = !this.cam.cockpit; this.cam.panelLook = false; return; }
     if (k === 'n') {
+      if (this.pod.on) this.pod.toggle(false);
       if (!this.cam.cockpit) { this.cam.cockpit = true; this.cam.panelLook = true; } else this.cam.panelLook = !this.cam.panelLook;
       return;
     }
@@ -1092,6 +1104,7 @@ class Game {
     const p = this.player, msg = (t, l = 'info', d = 1.5) => this.hud.message(t, l, d);
     switch (k) {
       case 'Space': {
+        if (this.bombRun.press()) break;                   // a bomber: the doors, then bombs while it is held
         const m = p.fireMissile(this.world);
         if (m && m.ag) msg(m.ag === 'bomb' ? (m.pending ? 'BOMBA – nyílik a fegyvertér' : 'BOMBA LEOLDVA') : 'RAKÉTÁK!', 'info', 1);
         else if (m) msg(m.pending ? `${m.spec.guidance === IR ? 'FOX 2' : 'FOX 3'} - fegyvertér nyílik` : m.spec.guidance === IR ? 'FOX 2' : 'FOX 3');
@@ -1193,6 +1206,7 @@ class Game {
     if (!pad || !pad.held(PAD.L3)) cam.setFreeLook(inp.key('c') || inp.mouse[2]);
     if (this.opts.assist && !this.simMode) this.assistStep(dt);
     this.agStep(dt);
+    this.bombRun.step(dt, inp.key('Space') || (pad && pad.held(PAD.A)) || (tc && tc.hold.fire));
     if (pad) {
       if (pad.pressed(PAD.A)) this.onKey('Space');
       if (pad.pressed(PAD.X)) this.onKey('t');
@@ -1524,6 +1538,7 @@ class Game {
     this.base.update(dt);
     const sdt = st.paused && !film ? 0 : dt;
     this.updateFollow(sdt);
+    this.pod.update(sdt);
     this.cam.update(sdt, this.player);
     this.view.cockpitView = this.cam.cockpit && this.player.alive && !this.cam.follow;
     this.updateVisor();
@@ -1542,7 +1557,7 @@ class Game {
     if (vis && vis.screens && !vis.displays) vis.displays = new CockpitDisplays(this.player.spec, vis.screens);
     if (vis && vis.displays && this.view.cockpitView) vis.displays.update(sdt, this.player, this.world, nav);
     this.hitCamStep(sdt);
-    this.view.render();
+    this.view.render(); this.pod.rendered(dt);
     st.walking = this.walking;
     st.hitCam = this.hitCam;
     st.modeLine = this.modeLine();
@@ -1560,6 +1575,7 @@ class Game {
     st.bt = this.hangar.modOn('bullettime') ? this.bt : null;
     st.raceTarget = this.race && this.race.target ? this.race.target.c : null;
     st.guide = this.guide || null;                         // a mark to fly to (the back seat's circuit, careermode.js)
+    st.pod = this.pod;
     this.hud.touchLayout = this.touchOn() && !this.inMenu;
     this.hud.update(dt, this.player, this.world, this.view.camera, this.cam, st);
     if (film) this.sounds.film(this.cinema.cam && this.cinema.cam.jet, this.world, this.cam.position, dt);
@@ -2603,12 +2619,16 @@ async function boot() {
     $('n9').textContent = arms['AIM-9M']; $('n120').textContent = arms['AIM-120A'];
     menuSaved.arms = { ...(menuSaved.arms || {}), [spec.id]: { ...arms } };
     const nums = Object.keys(spec.stations).map(Number).sort((a, b) => a - b);
-    $('stations').innerHTML = nums.map((n) => {
+    if (spec.heavy) {                                              // a bomber's load is fixed: what hangs in its bays
+      const L = spec.loadouts.default, kg = nums.reduce((m, n) => m + (AG_WEAPONS[L[n]] || {}).mass, 0);
+      $('stations').innerHTML = nums.map((n) => { const w = AG_WEAPONS[L[n]]; return `<span class="st s120" title="${w.label || L[n]}"><i>${w.rounds || 1}×</i>${w.short}</span>`; }).join('');
+      $('loadout-hint').textContent = `${(kg / 1000).toFixed(1).replace('.', ',')} t bomba · tartsd nyomva a Szóközt: sorozat`;
+    } else $('stations').innerHTML = nums.map((n) => {
       const w = layout[n], cls = w === 'AIM-9M' ? 'st s9' : w === 'AIM-120A' ? 'st s120' : 'st';
       return `<span class="${cls}" title="${n}. állomás: ${w || 'üres'}"><i>${n}</i>${w === 'AIM-9M' ? '9M' : w === 'AIM-120A' ? '120' : '–'}</span>`;
     }).join('');
     const mass = Object.values(layout).reduce((m, k) => m + (k === 'AIM-9M' ? 86 : 152), 0);
-    $('loadout-hint').textContent = `${arms['AIM-9M'] + arms['AIM-120A']} rakéta · ${mass} kg`;
+    if (!spec.heavy) $('loadout-hint').textContent = `${arms['AIM-9M'] + arms['AIM-120A']} rakéta · ${mass} kg`;
     $('brand').textContent = spec.callsign;
     $('plane-hint').textContent = lockHint(spec.id) + ({
       fa18: '2 × F414 · 196 kN · nagy állásszög, lassabb energia',
@@ -2616,7 +2636,7 @@ async function boot() {
       f15: '2 × F110 · 263 kN · 9 G, nagy tolóerő, akár 12 rakéta, APG-82',
       f15a: '2 × F100-229 · 258 kN · TVC (Tab), kacsaszárny, Cobra',
       f16: '1 × F110 · 132 kN · 9 G, jobb tolóerő/tömeg',
-    }[spec.id] || `${spec.name} · ${spec.engines} hajtómű, ${Math.round(spec.thrustAb / 1000)} kN · ${spec.gMax} G${spec.trainer ? ' · gyakorlógép, fegyver nélkül' : ''}`);
+    }[spec.id] || `${spec.name} · ${spec.engines} hajtómű, ${Math.round(spec.thrustAb / 1000)} kN · ${spec.gMax} G${spec.trainer ? ' · gyakorlógép, fegyver nélkül' : spec.heavy ? ' · bombázó: Csapásmérés vagy Tesztrepülés módban a legjobb' : ''}`);
     lockMarks();
   };
   const restoreArms = (spec) => { const a = menuSaved.arms && menuSaved.arms[spec.id]; if (a) Object.assign(arms, a); else defaults(spec); };
@@ -2923,7 +2943,7 @@ async function boot() {
   // ---- the quick start screen (friends mode): two big buttons over the air base, four keys, the jet; the full
   // menu is one click away (and can be the first screen again: "legközelebb rögtön a teljes menü")
   let homeQuick = !menuSaved.full, quickNote = '';
-  const QUICK_PLANES = ['f16', 'f22', 'f35', 'su57', 'mig29', 'gripen', 'rafale', 'typhoon'];
+  const QUICK_PLANES = ['f16', 'f22', 'f35', 'su57', 'mig29', 'gripen', 'rafale', 'typhoon', 'b2'];
   const qPlanes = () => {
     const cur = pick('plane'), list = QUICK_PLANES.filter((k) => ALL[k]);
     if (!list.includes(cur)) list.push(cur);
@@ -2966,7 +2986,7 @@ async function boot() {
   // straight into a fight: in the air, the enemies a few kilometres ahead within seconds, easy pilots, arcade reloads
   const QUICK = { scenario: 'waves', difficulty: 'easy', mode: 'arcade', enemies: 2, wingman: 0, airStart: true, carrierStart: false, quick: true,
     enemyTypes: ['su35', 'mig29', 'su57', 'j20', 'f16', 'typhoon'], brMatch: true };
-  $('q-play').addEventListener('click', () => { $('quick').hidden = true; start(true, false, false, QUICK); });
+  $('q-play').addEventListener('click', () => { $('quick').hidden = true; start(true, false, false, ALL[pick('plane')].heavy ? { ...QUICK, scenario: 'strike', wingman: 1 } : QUICK); });          // (a bomber goes to a target, with a fighter beside it)
   $('q-friends').addEventListener('click', () => { $('net-host').click(); });
   // the room window's own start buttons: everybody in the room goes up together (the first screen of a friend
   // who came by the invite link has them too)

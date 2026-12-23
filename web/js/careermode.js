@@ -5,6 +5,7 @@
 //   conversion (a dogfight) -> wings -> air policing as a wingman, then as a flight lead -> World War 3.
 // In the war: missions at real places (world map), your own flights and the other powers' air forces
 // (campaign.js), the pilots you command (roster.js), awards and promotions; at the top, the politics.
+import { AIRCRAFT } from './specs.js';
 import { CALLS, recognise } from './radio.js';
 import { V, DEG } from './util.js';
 import { School, gearUp } from './school.js';
@@ -499,7 +500,7 @@ export class CareerMode {
   // ---- launching a flight and the debriefing after it
   async fly(m, place, after) {
     const quickLog = (this.s.logbook || []).length > 0;          // after the first handwritten log: the quick one is offered
-    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, agLoad: m.kind === 'strike' ? m.strike : false, scenario: 'waves', tutorial: false, wingman: 0, weather: m.weather || null, tod: m.tod || 'day',
+    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill && !m.heavy, agLoad: m.kind === 'strike' ? m.strike : false, scenario: 'waves', tutorial: false, wingman: 0, weather: m.weather || null, tod: m.tod || 'day',
       portraits: m.portraits || {},
       activity: (g) => new Sortie(g, { ...m, quickLog, permadeath: this.s.permadeath }, (r) => {
         if (!r.quick && !r.scramble && r.log) this.s.fullSorties = (this.s.fullSorties || 0) + 1;     // the whole ritual flown once: the shortcut opens
@@ -652,7 +653,7 @@ export class CareerMode {
   // a mission of the war map: o = { type, unit, raid, front, foe }; x = { quick, jet, tod, flight, scramble, alert, drill, late, order }
   flyWar(o, x = {}) {
     const ord = this.makeOrder(o, x), m = this.missionOf(ord, o, x);
-    m.quick = !!x.quick && !x.scramble;
+    m.quick = (!!x.quick || m.heavy) && !x.scramble;
     if (x.alert) { m.alert = true; m.drill = !!x.drill; m.late = x.late || 0; m.title = x.drill || !o.raid ? 'RIADÓ' : `Riadó! Bombázók a célpontjuk felé: ${(unitOf(this.war.board, (this.war.board.raids.find((r) => r.id === o.raid) || {}).target) || { name: 'a bázis' }).name}`; }
     const place = x.alert && !o.raid ? this.homePlace() : this.placeOf(o);
     this.fly(m, place, (r) => (x.alert ? this.afterAlert(m, ord, r) : this.afterWarMission(m, ord.foe, r, ord.flight)));
@@ -661,10 +662,11 @@ export class CareerMode {
   makeOrder(o, x = {}) {
     const w = this.war, b = boardOf(w), rank = this.s.rank || 0, foe = o.foe, f = FRONTS.find((q) => q.id === o.front), R = (n) => Math.floor(Math.random() * n), strike = isStrike(o.type);
     this.ensureRoster();
+    const heavy = strike && !!(AIRCRAFT[x.jet] || {}).heavy;                    // a bomber: more fighters on both sides, a bigger target
     const jets = (n) => pickTypes(w.powers[foe].fleet, n).map((t) => ({ type: t, n: 1, power: foe })), big = Math.random() < 0.35 + rank * 0.05, nRed = big ? 4 + R(3) : 2 + R(2);
     const raid = o.raid ? b.raids.find((q) => q.id === o.raid) : null;
     // a strike's target has fighters over it (none for a beginner's first ones, more at a base), a raid its escort
-    const guard = strike ? Math.min(3, (rank < 1 ? (Math.random() < 0.4 ? 1 : 0) : rank < 3 ? 1 + R(2) : 2 + R(2)) + (o.type === 'airbase' && rank >= 1 ? 1 : 0)) : 0;
+    const guard = strike ? Math.min(3, (rank < 1 ? (Math.random() < 0.4 ? 1 : 0) : rank < 3 ? 1 + R(2) : 2 + R(2)) + (o.type === 'airbase' && rank >= 1 ? 1 : 0) + (heavy ? 1 : 0)) : 0;
     const red = o.type === 'intercept' ? jets(rank >= 3 ? 3 : rank >= 1 ? 2 : 1) : o.type === 'escort' ? jets(3 + Math.min(3, rank)) : strike ? (guard ? jets(guard) : []) : jets(nRed);
     // the Cobra comes back (a Russian front, from the second day): last in the list, so he may come with the reinforcements
     const rv = this.rival(), withRival = o.type === 'air' && foe === 'ru' && !rv.out && w.day >= 2 && Math.random() < (rv.met ? 0.3 : 0.55);
@@ -672,18 +674,18 @@ export class CareerMode {
     // the plan changes in the air now and then (mission.js twists), and the way home is not always quiet
     const twist = o.type !== 'air' || x.scramble ? null : Math.random() < 0.42 ? (Math.random() < 0.5 ? 'bombers' : 'csar') : null;
     const rtbIncident = Math.random() < 0.22 ? ['fire', 'bird', 'leak'][R(3)] : null;
-    const blue = [], nBlue = strike ? (rank >= 1 ? 1 : 0) + (guard >= 3 ? 1 : 0) : o.type === 'escort' ? 1 + (rank >= 2 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
+    const blue = [], nBlue = heavy ? 2 + (guard >= 3 ? 1 : 0) : strike ? (rank >= 1 ? 1 : 0) + (guard >= 3 ? 1 : 0) : o.type === 'escort' ? 1 + (rank >= 2 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
     for (const t of pickTypes(w.powers.us.fleet, nBlue)) blue.push({ type: t === 'f22' && Math.random() < 0.5 ? 'f15' : t, n: 1, power: 'us', label: 'USAF' });
     for (const id of Object.keys(POWERS)) if (id !== 'us' && alliedWith(w, 'us', id) && f.sides.includes(id)) for (const t of pickTypes(w.powers[id].fleet, trustOf(w, 'us', id) >= 85 ? 4 : trustOf(w, 'us', id) >= 70 ? 3 : 2)) blue.push({ type: t, n: 1, power: id, label: POWERS[id].short });
     const role = rank < 1 ? 'wing' : 'lead';
     return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: this.bearingOf(o) + (strike || o.type === 'escort' ? 0 : (Math.random() - 0.5) * 0.7), raid: raid ? { type: raid.type, n: raid.n } : null,
-      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival,
+      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival, heavy,
       scramble: !!x.scramble, flight: x.flight || this.planFlight(role) };
   }
   missionOf(ord, o, x = {}) {
     const b = this.war.board, u = o.unit ? unitOf(b, o.unit) : null, f = FRONTS.find((q) => q.id === o.front), sams = u ? b.units.filter((v) => v.kind === 'sam' && v.side === ord.foe && v !== u && v.hp > 30 && Math.hypot(v.lon - u.lon, (v.lat - u.lat) * 1.6) < 3.4).length : 0;
     const m = { kind: ord.kind, role: ord.role, playerType: ord.jet, red: ord.red, blue: ord.blue.map((q) => ({ ...q })), skill: ord.skill, minutes: ord.minutes, bearing: ord.bearing, front: o.front, foe: ord.foe,
-      war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? o.type : null, sam: ord.rank < 1 && o.type !== 'sead' ? 0 : Math.min(2, sams), raid: ord.raid, size: Math.min(2, ord.rank < 1 ? 0 : ord.rank < 3 ? 1 : 2), raider: pickRaider(ord.foe, Math.random(), (RAIDER[ord.foe] || ['tu95']).filter((k) => k !== 'strike')),
+      war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? o.type : null, sam: ord.rank < 1 && o.type !== 'sead' ? 0 : Math.min(2, sams), raid: ord.raid, heavy: !!ord.heavy, airborne: !!ord.heavy && !x.ground, size: ord.heavy ? 2 : Math.min(2, ord.rank < 1 ? 0 : ord.rank < 3 ? 1 : 2), raider: pickRaider(ord.foe, Math.random(), (RAIDER[ord.foe] || ['tu95']).filter((k) => k !== 'strike')),
       parked: pickTypes(this.war.powers[ord.foe].fleet, 5), flattop: !!(u && u.kind === 'fleet' && /kötelék/i.test(u.name)),
       target: o.type === 'escort' ? (this.placeOf(o).site || {}).kind : null, title: `${u ? u.name : f.name}: ${MISSIONS[o.type].name}`,
       callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident, weather: weatherOf(this.war, o.front) };

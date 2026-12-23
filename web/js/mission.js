@@ -92,8 +92,8 @@ export class Mission {
     if (m.war) { this.homeGuns(); if (m.war.type === 'air') this.battleBelow(); }
     this.area = { x: P.x, y: P.y, r: 20000, engage: 36000 };
     g.nav.zone = { ...this.area }; g.state.missionLine = (m.title || 'BEVETÉS').toUpperCase();   // the HUD's zone mark: the fight
-    const p = g.player, start = add(P, mul(this.dir, -16000));
-    const z = Math.max(5000, g.terrain.height(start.x, start.y) + 1800);
+    const p = g.player, far = m.airborne ? this.runIn(P, 46000) : 16000, start = add(P, mul(this.dir, -far));
+    const z = m.airborne ? Math.max(8200, g.terrain.height(P.x, P.y) + 6500) : Math.max(5000, g.terrain.height(start.x, start.y) + 1800);
     const hdg = Math.atan2(this.dir.x, this.dir.y);
     if (m.kind !== 'scramble' && !m.groundStart) {      // air start: on the way to the fight
       const fm = p.fm;
@@ -142,7 +142,7 @@ export class Mission {
       lead.isLead = true;
       g.radio.callsign = (m.callsign || 'VIPER 1-1').replace(/-\d$/, '-2');
     } else if (m.wingman !== false) {
-      const spec = blueSpec(m.wingType || m.playerType), nm = `${m.wingName || 'Kísérő'} (2-es)`;
+      const spec = blueSpec(m.wingType || (m.heavy ? 'f15' : m.playerType)), nm = `${m.wingName || 'Kísérő'} (2-es)`;
       let w;
       if (onRunway) w = onGround(spec, nm, 'wing');
       else { w = mk(spec, 'blue', add(ref, add(mul(this.dir, -260), mul(side, 170))), hdg, nm); this.pilotFor(w, 'wing'); this.blue.push(w); }
@@ -204,6 +204,8 @@ export class Mission {
     if (m.role === 'wing') this.expect('ack', 10);
     this.render();
   }
+  // how far back along the way in there is still map
+  runIn(P, d) { const lim = this.g.terrain.half - 4500; while (d > 16000 && (Math.abs(P.x - this.dir.x * d) > lim || Math.abs(P.y - this.dir.y * d) > lim)) d -= 1000; return d; }
   // where it is fought: 24 km from the base on the enemy's side (strike.js: at its target; raid.js: on the bombers' way)
   fightAt(f, dir, lim) { return V(clamp(f.x + dir.x * 24000, -lim, lim), clamp(f.y + dir.y * 24000, -lim, lim), 0); }
   // the war: your own side's air defence stands around the base (or sails with the carrier)
@@ -463,7 +465,7 @@ export class Mission {
     if (this.backupSent) { say(`${cs}, Magic, negative, all assets committed. You are on your own.`); return; }
     if (reds <= blues) { say(`${cs}, Magic, negative, you are not outnumbered. ${reds} hostiles, ${blues} friendlies.`); return; }
     this.backupSent = true;
-    const n = Math.min(4, reds - blues + 1), spec = this.blueSpec(this.m.playerType), back = norm(V(-p.forward.x, -p.forward.y, 0), V(0, -1, 0));
+    const n = Math.min(4, reds - blues + 1), spec = this.blueSpec(this.m.heavy ? 'f15' : this.m.playerType), back = norm(V(-p.forward.x, -p.forward.y, 0), V(0, -1, 0));
     for (let i = 0; i < n; i++) {
       const pos = add(p.pos, add(mul(back, 9000 + i * 400), V(back.y * (i - (n - 1) / 2) * 900, -back.x * (i - (n - 1) / 2) * 900, 0)));
       pos.z = Math.max(p.pos.z, g.terrain.height(pos.x, pos.y) + 1500);

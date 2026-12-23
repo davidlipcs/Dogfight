@@ -108,6 +108,8 @@ export class BomberPilot {
       if (this.dropT <= 0) { this.dropT = 0.2; this.release(world, o.spread); if (--this.left <= 0) this.phase = 'out'; }
     } else if (this.phase === 'out' && (d < 3500 || Math.abs(ac.pos.x) > terr.half - 5000 || Math.abs(ac.pos.y) > terr.half - 5000)) { if (o.onGone && !this.gone) { this.gone = true; o.onGone(ac); } }
     if (ac.spec.gunTail) this.tailGun(dt, world);
+    const open = this.phase === 'drop' || (this.phase === 'in' && !o.hold && d < 16000 && this.eta < 9);
+    ac.doors = clamp((ac.doors || 0) + (open ? dt / 1.4 : -dt / 2), 0, 1);
   }
   release(world, spread) {
     const ac = this.ac, R = this.rnd, g = (s) => (R.gauss ? R.gauss(0, s) : (R() - 0.5) * 2 * s), fall = Math.sqrt(2 * Math.max(500, ac.pos.z - world.terrain.height(ac.pos.x, ac.pos.y)) / 9.81);

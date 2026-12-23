@@ -636,6 +636,13 @@ export class Models {
     const m = this.instance(missileModel(key)); m.rotation.x = 0; return m;
   }
   // F-22: doors open as far as the jet says, launchers out, the missiles riding on them
+  // a heavy bomber's bay doors (bombers.js): 0 shut (nothing to see), 1 hanging open
+  setBombBays(root, k) {
+    const L = root.userData.model && root.userData.model.userData.bombBays;
+    if (!L || root.userData.bayK === k) return;
+    root.userData.bayK = k;
+    for (const b of L) { b.hole.visible = k > 0.03; for (const d of b.doors) { d.h.visible = k > 0.03; d.h.rotation.y = d.s * k * 1.45; } }
+  }
   setBays(root, ac) {
     const b = root.userData.bays, model = root.userData.model;
     if (!b || !b.doors.length) return;
@@ -1702,11 +1709,12 @@ export class SceneView {
       this.models.setCanopy(v.outside, ac, dt);
       if (!inside) v.root.position.z -= sag;                          // (in the cockpit the eye rides with the jet)
       if (v.type.spec.bays) this.models.setBays(v.outside, ac);
+      else if (ac.spec.bomber) this.models.setBombBays(v.outside, ac.bayOpenAny || 0);
       const e = ac.engineSetting;
       const dmP = ac.dm ? ac.dm.parts : null;
       v.flames.forEach((flame, k) => {
         const n = v.type.nozzles[k], eng = dmP && (dmP.engine || (n && n.x < 0 ? dmP.engineL : dmP.engineR));
-        if (ac.alive && e > 1 && !v.type.spec.noAB && (!eng || eng.hp > 0)) {
+        if (ac.alive && e > 1 && !ac.spec.noAB && (!eng || eng.hp > 0)) {
           const { body, diamonds, fp } = flame.userData, sx = fp.sx || 1, sz = fp.sz || 1;
           const ab = clamp((e - 1) / 0.1, 0, 1), fl = 1 + 0.08 * Math.sin(this.time * 61 + k * 2.1) + 0.05 * Math.sin(this.time * 23 + k);
           const r = fp.r * (0.86 + 0.14 * ab), L = fp.r * fp.len * (0.45 + 0.55 * ab) * fl;
@@ -1771,7 +1779,7 @@ export class SceneView {
       if (this.groundView) this.groundView.dispose();
       this.groundView = w.ground ? new GroundView(w.ground, this.scene, this.terrain, this) : null; this.groundSrc = w.ground;
     }
-    if (this.groundView) this.groundView.update(w.time, this.camera.position);
+    if (this.groundView) this.groundView.update(w.time, this.lodPoint || this.camera.position);          // (lodPoint: what the targeting camera looks at)
 
     for (const f of w.flares) {
       const k = f.intensity / f.peak;

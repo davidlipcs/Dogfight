@@ -6,7 +6,7 @@ import { THREE } from './util.js';
 
 const PI = Math.PI;
 export const DESIGNS2 = {
-  b2: { name: 'B–2A Spirit', nation: 'us', mark: 'uslow', bomber: true, paint: 0x4a5157, accent: 0x3b4146,
+  b2: { name: 'B–2A Spirit', nation: 'us', mark: 'uslow', bomber: true, paint: 0x40474d, accent: 0x343a3f,
     fus: [[11.2, 0.05, 0.05, 0], [5, 1.9, 1.6, 0.4], [0, 2.0, 1.4, 0.2], [-9.8, 0.1, 0.05, 0]], canopy: [[7.6, 5.6], 1.6, 0.7], seats: [0.4],
     wing: { root: [7.5, -5], tip: [-6.9, -8.6], x0: 4, x1: 26.2, z0: 0, z1: 0.1, thick: 0.1 }, vtails: [], nozzles: [[-4.85, -5.4, 0.75, 0.5], [4.85, -5.4, 0.75, 0.5]], gun: [0, 9, 0],
     gear: [[0, 6.9, -0.9, 1.75, 0.45, 95, 2], [-6.1, -2.8, -0.7, 1.85, 0.56, 95, 4], [6.1, -2.8, -0.7, 1.85, 0.56, 95, 4]] },
@@ -118,13 +118,15 @@ export function shapes2({ loft, patch, wing, fin, tube, disc, boxAt, missile, DA
   function flying(d, o) {
     const K = new Skin(o), P = [], both = (g, m, c) => P.push([g, m, c], [mir(g), m, c]), H = K.half;
     for (const g of K.hull()) P.push([g, 'paint', d.paint]);
-    for (const top of [true, false]) both(K.patch((s, t) => { const x = lerp(0.02, H - 1.2, s), le = K.LE(x); return [x, le + lerp(0.02, Math.min(o.band || 0.62, (K.TE(x) - le) * 0.3), t)]; }, 60, 3, 0.012, top), 'paint', d.accent);
+    for (const top of [true, false]) both(K.patch((s, t) => { const x = lerp(0.02, H - 1.2, s), le = K.LE(x); return [x, le + lerp(0.12, Math.min(o.band || 0.62, (K.TE(x) - le) * 0.3), t)]; }, 60, 3, 0.012, top), 'paint', d.accent);
     for (const p of o.pods) for (const m of [false, true]) { const [g, mouth] = K.pod(p, m); P.push([g, 'paint', d.paint], [mouth, 'dark', DARK]); }
     for (const p of o.pods) both(K.patch((s, t) => { const q = s * 2 - 1; return [p.x + q * lerp(p.ex[2], p.ex[3], t), lerp(p.ex[0], p.ex[1] - (1 - Math.abs(q)) * (p.ex[4] || 0), t)]; }, 14, 5, 0.03), 'dark', 0x25221f);
     for (const w of o.panes) both(K.patch((s, t) => [lerp(w.x[0], w.x[1], s) + (w.lean || 0) * t, lerp(w.f(s), w.r(s), t)], 10, 8, 0.03), 'glass', GLASS);
-    for (const l of o.seams || []) both(K.seam(l, 0.06), 'dark', 0x24282b);
-    for (const l of o.below || []) both(K.seam(l, 0.07, false), 'dark', 0x24282b);
-    for (const l of o.middle || []) P.push([K.seam(l, 0.07, false), 'dark', 0x24282b]);
+    // the gaps between the panels: a shade darker than the paint (black hairlines would only flicker from the outside camera)
+    const gap = new THREE.Color(d.accent).multiplyScalar(0.66).getHex();
+    for (const l of o.seams || []) both(K.seam(l, 0.07), 'paint', gap);
+    for (const l of o.below || []) both(K.seam(l, 0.08, false), 'paint', gap);
+    for (const l of o.middle || []) P.push([K.seam(l, 0.08, false), 'paint', gap]);
     const mk = (x, a, s, top) => { const n = K.n(x, a, top); return { p: [x, K.y(a), K.z(x, a, top) + n[2] * 0.05], s, up: top }; };
     return { parts: P, body: d.fus, props: [], marks: [mk(-o.star[0], o.star[1], o.star[2], true), mk(o.star[0], o.star[1], o.star[2], false)].concat(d.nation === 'us' ? [] : [mk(o.star[0], o.star[1], o.star[2], true), mk(-o.star[0], o.star[1], o.star[2], false)]) };
   }

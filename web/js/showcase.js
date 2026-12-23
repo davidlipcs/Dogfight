@@ -9,10 +9,12 @@ const COUNTRY = {
   f16: 'USA', fa18: 'USA', f15: 'USA', f15a: 'USA (NASA)', f22: 'USA', f35: 'USA', t6: 'USA', t38: 'USA', t45: 'USA',
   su35: 'Oroszország', su57: 'Oroszország', mig29: 'Szovjetunió / Oroszország', mig31: 'Szovjetunió / Oroszország',
   gripen: 'Svédország', typhoon: 'Európa (UK, DE, IT, ES)', rafale: 'Franciaország', j20: 'Kína',
+  b2: 'USA', b21: 'USA', b1b: 'USA', b52: 'USA', tu160: 'Oroszország', tu95: 'Oroszország', tu22m: 'Oroszország', h6: 'Kína', h20: 'Kína (feltételezett alak)', vulcan: 'Egyesült Királyság', tornado: 'Németország, Olaszország, UK',
 };
 const GEN = { f22: '5. generáció', f35: '5. generáció', su57: '5. generáció', j20: '5. generáció',
   f15: '4.5. generáció', su35: '4.5. generáció', gripen: '4.5. generáció', typhoon: '4.5. generáció', rafale: '4.5. generáció', fa18: '4.5. generáció' };
-const ROLE = { f22: 'légifölény-vadász', f35: 'lopakodó többcélú', su57: 'lopakodó többcélú', j20: 'lopakodó nehézvadász', mig31: 'elfogóvadász',
+const ROLE = { b2: 'lopakodó nehézbombázó', b21: 'lopakodó bombázó', b1b: 'szuperszonikus bombázó', b52: 'nehézbombázó', tu160: 'szuperszonikus nehézbombázó', tu95: 'légcsavaros nehézbombázó', tu22m: 'szuperszonikus bombázó', h6: 'bombázó', h20: 'lopakodó bombázó', vulcan: 'deltaszárnyú bombázó (1956–1984)', tornado: 'csapásmérő',
+  f22: 'légifölény-vadász', f35: 'lopakodó többcélú', su57: 'lopakodó többcélú', j20: 'lopakodó nehézvadász', mig31: 'elfogóvadász',
   f15: 'nehéz többcélú', su35: 'manőverező nehézvadász', f15a: 'kísérleti gép (tolóerő-vektorálás)', t6: 'légcsavaros gyakorlógép', t38: 'sugárhajtású gyakorlógép', t45: 'hordozós gyakorlógép' };
 
 // ranks by air kills over every match
@@ -69,12 +71,12 @@ export function jetCard(key, s, status) {
   const rcs = s.rcsFront || 5, stealth = 1 - Math.log10(rcs / 0.0005) / Math.log10(20 / 0.0005);
   const load = Object.values((s.loadouts && s.loadouts.default) || {});
   const count = {};
-  for (const m of load) count[m] = (count[m] || 0) + 1;
+  for (const m of load) { const r = /^(.*)x(\d+)$/.exec(m), k = r ? r[1] : m; count[k] = (count[k] || 0) + (r ? Number(r[2]) : 1); }          // (a rack counts its bombs)
   const arms = [s.gun && s.gun.name !== '-' && s.gun.ammo ? `${s.gun.name} gépágyú` : null, ...Object.entries(count).map(([m, n]) => `${n}× ${m}`)].filter(Boolean);
   const br = BR[key] !== undefined ? `<span class="sc-br" title="harcérték">BR ${fmtBR(key)}</span>` : '';
   const lock = status === 'locked' ? '<span class="sc-lock">🔒 kifejlesztendő</span>' : status === 'free' ? '<span class="sc-free">ingyen a tiéd</span>' : '';
   return `<div class="sc-jet">
-    <div class="sc-eyebrow">${COUNTRY[key] || ''}${GEN[key] ? ` · ${GEN[key]}` : s.trainer ? '' : ' · 4. generáció'}</div>
+    <div class="sc-eyebrow">${COUNTRY[key] || ''}${GEN[key] ? ` · ${GEN[key]}` : s.trainer || s.heavy ? '' : ' · 4. generáció'}</div>
     <div class="sc-name">${s.name}${br}</div>
     <div class="sc-role">${ROLE[key] || (s.trainer ? 'gyakorlógép' : 'többcélú vadászgép')} · „${s.callsign}”${lock}</div>
     ${bar('Tolóerő/tömeg', lerp01(tw, 0.35, 1.35), tw.toFixed(2))}

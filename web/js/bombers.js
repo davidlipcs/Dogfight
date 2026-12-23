@@ -267,6 +267,10 @@ function blades(R) {
   for (let k = 0; k < 4; k++) { const b = wing([[0.45, 0.16, -0.16, 0, 0.16], [R * 0.6, 0.2, -0.2, 0, 0.08], [R, 0.1, -0.1, 0, 0.05]], false, 0); b.rotateX(0.75); b.rotateY(k * PI / 2); L.push([b, 'dark', 0x24282b]); }
   return fuse(L);
 }
+const BAYS = {
+  tu95: [[0, 0.85, 2.4, -5.6, -1.42]], tu22m: [[0, 0.8, 2.6, -4.6, -1.4]], h6: [[0, 0.75, 2.6, -4.2, -1.22]], b52: [[0, 0.95, 4.2, -4.4, -1.62]], b1b: [[0, 0.95, 7.6, 1.4, -1.42], [0, 0.95, -1.2, -7.0, -1.3]],
+  b2: [[-1.55, 0.85, 3.4, -3.0, -1.26], [1.55, 0.85, 3.4, -3.0, -1.26]], b21: [[0, 1.2, 3.8, -2.0, -1.4]], h20: [[0, 1.4, 3.8, -2.6, -1.38]], tu160: [[0, 0.95, 9.2, -2.0, -1.42], [0, 0.95, -4.4, -13.6, -1.3]], vulcan: [[0, 0.75, 6.6, -2.0, -1.38]], tornado: [],
+};
 const cache = {};
 function kit(key) {
   if (cache[key]) return cache[key];
@@ -286,7 +290,7 @@ function camoOf(d, env) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = rgb[blotch((i / N - 0.5) * L, (0.5 - j / N) * L) > 0.05 ? 0 : 1], o = (j * N + i) * 4, n = (Math.random() - 0.5) * 7; for (let e = 0; e < 3; e++) im.data[o + e] = q[e] + n; im.data[o + 3] = 255; }
     g.putImageData(im, 0, 0); g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 1; for (let y = 12; y < N; y += 34 + (y % 7) * 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(N, y); g.stroke(); } for (let x = 9; x < N; x += 58 + (x % 5) * 11) { g.beginPath(); g.moveTo(x, (x * 37) % N); g.lineTo(x, (x * 37) % N + N * 0.45); g.stroke(); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12 / L, 12 / L); t.offset.set(0.5, 0.5); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
-    camos[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0.15, side: THREE.DoubleSide, envMapIntensity: 0.5 });
+    camos[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.72, metalness: 0.08, side: THREE.DoubleSide, envMapIntensity: 0.25 });
   }
   if (env && camos[k].envMap !== env) { camos[k].envMap = env; camos[k].needsUpdate = true; }
   return camos[k];
@@ -294,16 +298,19 @@ function camoOf(d, env) {
 let mats = null;
 function materials(env) {
   if (!mats) mats = {
-    paint: new THREE.MeshStandardMaterial({ vertexColors: true, map: skinTexture(), roughness: 0.52, metalness: 0.28, side: THREE.DoubleSide, envMapIntensity: 0.5 }),
+    paint: new THREE.MeshStandardMaterial({ vertexColors: true, map: skinTexture(), roughness: 0.66, metalness: 0.12, side: THREE.DoubleSide, envMapIntensity: 0.3 }),
     dark: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.15, side: THREE.DoubleSide }),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.9, envMapIntensity: 1.5, side: THREE.DoubleSide }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.75, side: THREE.DoubleSide, envMapIntensity: 0.8 }),
     tyre: new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 }), leg: new THREE.MeshStandardMaterial({ color: 0xc9cdd0, roughness: 0.4, metalness: 0.5 }),
+    bay: new THREE.MeshStandardMaterial({ color: 0xb9bfb4, roughness: 0.85, side: THREE.BackSide }), bayDark: new THREE.MeshBasicMaterial({ color: 0x0b0d0e }), door: new THREE.MeshStandardMaterial({ color: 0xc2c8c2, roughness: 0.7, side: THREE.DoubleSide }),
     blur: new THREE.MeshBasicMaterial({ color: 0x20242a, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
   };
   if (env) for (const m of Object.values(mats)) if (m.isMeshStandardMaterial && m.envMap !== env) { m.envMap = env; m.needsUpdate = true; }
   return mats;
 }
+// (parked ones in the targeting camera's infrared picture: warm)
+export function hotBombers(on) { const m = materials(null).paint; m.emissive.setHex(on ? 0xffffff : 0x000000); m.emissiveIntensity = on ? 0.28 : 1; }
 // flying: { model, parts, gear } like proc.js buildProc.  Its propellers: model.userData.props [{ o, dir }]
 export function buildBomber(key, env, decalMat = null) {
   const K = kit(key), m = materials(env), model = new THREE.Group(), gear = [], props = [], d = K.d;
@@ -317,8 +324,17 @@ export function buildBomber(key, env, decalMat = null) {
     const pivot = new THREE.Group(); pivot.position.set(x, y, z);
     pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, l, 10).rotateX(PI / 2).translate(0, 0, -l / 2), m.leg));
     for (const [wx, wy] of wheels(n)) pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 0.55, 18).rotateZ(PI / 2).translate(wx, wy, -l), m.tyre));
-    model.add(pivot); gear.push({ o: pivot, rest: pivot.quaternion.clone(), angle: fold * DEG, door: false });
+    model.add(pivot); gear.push({ o: pivot, rest: pivot.quaternion.clone(), angle: fold * DEG, door: false, hide: true });
   }
+  // the bomb bays: [x of the middle, half width, front y, back y, z of the belly] - an opening (dark) and two doors
+  const bays = [];
+  for (const [x, w, y0, y1, z] of BAYS[key] || []) {
+    const L = y0 - y1, hole = new THREE.Group(), box = new THREE.BoxGeometry(w * 2, L, 1.1); box.translate(x, (y0 + y1) / 2, z + 0.5);
+    const inn = new THREE.Mesh(box, m.bay); hole.add(inn); const lip = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, L).rotateX(PI).translate(x, (y0 + y1) / 2, z - 0.04), m.bayDark); hole.add(lip); hole.visible = false; model.add(hole);
+    const doors = [-1, 1].map((s) => { const h = new THREE.Group(), g = new THREE.BoxGeometry(w, L, 0.06); g.translate(-s * w / 2, 0, -0.03); h.add(new THREE.Mesh(g, m.door)); h.position.set(x + s * w, (y0 + y1) / 2, z - 0.05); h.visible = false; model.add(h); return { h, s }; });
+    bays.push({ hole, doors });
+  }
+  model.userData.bombBays = bays;
   if (decalMat) for (const g of marks(K)) { const q = new THREE.Mesh(g, decalMat); q.renderOrder = 1; model.add(q); }
   model.userData.props = props;
   return { model, parts: {}, gear };

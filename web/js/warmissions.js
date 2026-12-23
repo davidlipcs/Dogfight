@@ -37,6 +37,13 @@ export function weatherOf(w, front) {
   return (w.day || 0) < 2 || r < s[0] ? 'clear' : r < s[1] ? 'rain' : r < s[2] ? 'storm' : 'fog';
 }
 
+// the bombers a pilot may take on a strike (from first lieutenant on; they take off from a land base with fighters around them)
+export const HEAVY_US = { b2: 'lopakodó: a radarok csak közelről látják · 12 JDAM (tartsd nyomva a Szóközt: 12 külön célra) + 1 bunkerromboló', b21: 'a legújabb lopakodó · 8 JDAM + 2 robotrepülő',
+  b1b: 'gyors, utánégetős · 8 JDAM + 2 robotrepülő + 28 bomba sorozatban', b52: 'lassú óriás · 6 robotrepülő messziről + 4 JDAM + 36 bombás szőnyeg' };
+export const HEAVY_RANK = 1;
+const HEAVY_REC = { airbase: ['b2', 'b21', 'b52', 'b1b'], factory: ['b2', 'b21', 'b52', 'b1b'], army: ['b52', 'b1b'], sead: ['b2', 'b21'], naval: ['b52', 'b1b'], cas: ['b1b'] };
+export const heavyRec = (type, k) => (HEAVY_REC[type] || []).includes(k);
+
 // what the card needs to know about an option { type, unit, raid, front, foe }
 export function contextOf(w, o) {
   const b = w.board, unit = o.unit ? unitOf(b, o.unit) : null, raid = o.raid ? b.raids.find((r) => r.id === o.raid) : null;

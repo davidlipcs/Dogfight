@@ -836,6 +836,24 @@ Minden módban egyformán (az Arcade-ban is).
   egyetlen sima felületből állnak (`Skin`: magasság a körvonal felett, `pod`: hajtóműpúp fogazott beömlővel). Harckocsik,
   rakétaütegek, hajók, gyár, bázis (`groundmodels.js`). A küldetéskártyák képei a játékból készültek (`assets/war/m_*.jpg`).
 
+### 6.30 Vezethető bombázók és a célzókamera (`heavy.js`, `specs.js` `BOMBERS`, `bombers.js`, `bombers2.js`)
+
+* **11 bombázó** választható a gépválasztó „Bombázók” csoportjában: B–2A, B–21A, B–1B, B–52H, Tu–160M, Tu–95MS, Tu–22M3, H–6K,
+  H–20, Vulcan B.2, Tornado IDS. A `flyable()` az ellenséges változatból (`HEAVIES`) csinál játékos-gépet: bombaterhelés
+  állomásonként (`x12` = tizenkét bomba egy tartón), radar, több flare, saját utánégető, ahol van. Legjobb a Csapásmérés és a
+  Tesztrepülés módban; az „Azonnal harc” bombázóval rögtön célterületre visz, vadászkísérettel.
+* **Sorozatdobás** (`BombRun`): a dobógombot (<kbd>Szóköz</kbd>, telefonon BOMBA) tartva a bombatér ajtói kinyílnak, és a bombák egymás
+  után hullanak. Az irányított bombák mindegyike **más célra** megy (`next()`: a küldetés céljai előbb, erős célra több bomba), a sima
+  bombák szőnyeget húznak. Új fegyverek: GBU–31 JDAM, GBU–57 bunkerromboló, AGM–158 / H–101 / CJ–20 / Taurus robotrepülő (száz méteren
+  követi a terepet: `cruise`), H–32, LS–6, FAB–500, MC 1000.
+* **Célzókamera** (`TargetPod`, <kbd>6</kbd>, bombázón a <kbd>V</kbd> is; három nagyítás): fekete-fehér hőkép a célról, a bombák mellett a
+  becsapódásig hátralévő idővel; a célon marad, amíg a bomba oda nem ér. A böngésző szűrője színteleníti a képet, a fényerőt fél
+  másodpercenként magától állítja (`rendered`), a járművek és a parkoló gépek melegek (`hotUnits`, `hotBombers`), a közeli vágósík
+  kijjebb megy, a `view.lodPoint` miatt a távoli cél is ki van rajzolva. Vadászgépen is működik irányított bombákkal.
+* **A háborúban** (`warui.js`, `warmissions.js` `HEAVY_US`): csapás-küldetésre főhadnagytól vihető B–2A, B–21A, B–1B vagy B–52H, szárazföldi
+  bázisról, két-három vadász kíséretében, a levegőben kezdve (`airborne`) vagy felszállással. Több célpont és több védő vár.
+* A Tu–95 és a Tu–22M3 farok-lövésze magától lő. A külső kamera a gép méretéhez igazodik (`viewScale`).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -951,6 +969,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/sites.js` | a célterületek helye (`pickSite`) és felépítése (`buildTarget`), saját légvédelem (`homeDefence`, `carrierGroup`) |
 | `js/strikeai.js` | bombázni tudó robotpilóták (`WingStriker`, `FlightStriker`) és a nehézbombázó pilótája (`BomberPilot`) |
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
+| `js/heavy.js` | a játékos bombázója: sorozatdobás (`BombRun`), célzókamera (`TargetPod`), farok-lövész |
 | `js/bombers2.js` | újabb bombázók alakja: B–2A, B–21A, H–20 (csupaszárny-felület), Tu–160M, Vulcan B.2, Tornado IDS |
 | `js/groundmodels.js` | földi egységek, hajók, épületek, bombák modelljei és kirajzolása (`GroundView`, `storeModel`) |
 | `js/warmap.js` | a háború 3D térképe (`WarMap`): dombormű, országszínek, frontvonalak, figurák, kamera, napok animációja |
@@ -1101,6 +1120,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 70 | Hadi tábla 2.0 (1/3) | a háború fő képernyője az élő világtérkép: műholdas dombormű, országszínek, izzó frontvonal, miniatűrök, valódi nevű bázisok és seregek, területfoglalás, offenzívák, harci kedv; új felület csillagos küldetéskártyával; a hatszöges tábla (`hexwar.js`) megszűnt (6.28) | – |
 | 71 | Hadi tábla 2.0 (2/3): küldetések | minden küldetés a valódi helyen, valódi terepen: harckocsicsata támogatása, hadoszlop, légibázis, gyár, hajókötelék, légvédelem, bombázók elfogása és kísérése; irányított fegyverek; légvédelem mindkét oldalon; 5 nehézbombázó-modell; küldetéskártya-képek (6.29) | – |
 | 72 | Hadi tábla 2.0 (3/3) és új bombázók | sodródó felhők és csatazaj a térképen; a parancsnok elküldheti a pilótáit maga helyett; időjárás a frontokon; füstös csatatér a légiharc alatt; összesítés, tíz kitüntetés, új háborúvége-képernyő; hat új bombázó: B–2A Spirit, B–21A Raider, Tu–160M, H–20, Avro Vulcan, Tornado IDS |
+| 73 | Vezethető bombázók | 11 bombázó repülhető (B–2A, B–21A, B–1B, B–52H, Tu–160M, Tu–95MS, Tu–22M3, H–6K, H–20, Vulcan, Tornado): sorozatdobás, minden irányított bomba más célra, robotrepülők, bunkerromboló, nyíló bombatér; célzókamera hőképpel; a háború csapásain bombázóval is, vadászkísérettel |
 
 ---
 

@@ -19,6 +19,7 @@ export const SPOTS = {
   jetHeading: 270,
   alertHut: [52, -1345],      // the quick reaction shed next to the runway
   alertJet: [0, -1380],       // the jet on alert: on the runway, ready
+  big: [0, -250],             // a heavy bomber in the lobby: on the runway (it needs the room of four fighters)
   lineup: { x: [262, 340], y0: -330, dy: 52, rows: 9 },   // the display line of all types (lobby)
   gate: [330, 108],           // where you stand when you walk in
 };
@@ -270,8 +271,8 @@ export class Walker {
     // the camera swings slowly between the jet's nose and its side (the jets stand nose west, so round the angle pi): the front
     // quarters are the views the photographers take
     this.orbit += dt * 0.11;
-    const sw = Math.sin(this.orbit), a = Math.PI + 0.05 + 0.42 * sw, r = c.len * (0.72 + 0.22 * Math.abs(sw)) + 3;
-    const ex = c.x + Math.cos(a) * r, ey = c.y + Math.sin(a) * r, ez = this.ground(ex, ey) + 1.5 + 0.6 * Math.sin(a * 0.7);
+    const sw = Math.sin(this.orbit), big = fc.big, a = (big ? Math.PI / 2 : Math.PI) + 0.05 + (big ? 0.62 : 0.42) * sw, r = c.len * ((big ? 1.12 : 0.72) + 0.22 * Math.abs(sw)) + 3;          // (a bomber stands nose north)
+    const ex = c.x + Math.cos(a) * r, ey = c.y + Math.sin(a) * r, ez = this.ground(ex, ey) + (big ? 4.2 : 1.5) + 0.6 * Math.sin(a * 0.7);
     this.pos.set(ex, ey, ez - EYE);
     const dx = c.x - ex, dy = c.y - ey, wide = innerWidth > 980 && innerWidth > innerHeight * 1.2;
     this.yaw = Math.atan2(-dx, dy) + (wide ? 0.22 : 0);
@@ -319,7 +320,7 @@ export class Lobby {
     this.g = game;
     const b = game.base, ALL = { ...AIRCRAFT, ...TRAINERS };
     b.build();
-    this.types = PLANE_GROUPS.flatMap(([, keys]) => keys);
+    this.types = PLANE_GROUPS.flatMap(([, keys]) => keys).filter((k) => !ALL[k].heavy);          // (a bomber needs the room of four fighters: it stands on the runway)
     this.setup(game.opts.aircraft in ALL ? game.opts.aircraft : 'f16');
     b.walker.enter(SPOTS.gate, 270);
     b.walker.info = () => `Gép: <b>${ALL[this.mine].name}</b> · WASD = séta · Shift = futás · E = választás / indulás · Esc = menü`;
@@ -332,17 +333,18 @@ export class Lobby {
     if (g.opts.aircraft !== mine || !g.player) { g.opts.aircraft = mine; g.spawnPlayer(); }
     const line = b.buildLineup(this.types, mine);
     const slot = line.find((l) => l.key === mine);
-    b.park(g.player, slot ? [slot.x, slot.y] : SPOTS.jet, SPOTS.jetHeading);
+    const heavy = !!ALL[mine].heavy, spot = slot ? [slot.x, slot.y] : heavy ? SPOTS.big : SPOTS.jet;
+    b.park(g.player, spot, heavy ? 0 : SPOTS.jetHeading);
     // the main menu's camera goes round this jet (Walker.idle)
-    const at = slot ? [slot.x, slot.y] : SPOTS.jet, type = g.models.types[g.player.spec.model];
-    b.walker.focus = { x: b.field.x + at[0], y: b.field.y + at[1], z: g.terrain.height(b.field.x + at[0], b.field.y + at[1]) + (type.gearHeight || 2) + 0.4, len: g.player.spec.length || 16 };
+    const at = spot, type = g.models.types[g.player.spec.model];
+    b.walker.focus = { x: b.field.x + at[0], y: b.field.y + at[1], z: g.terrain.height(b.field.x + at[0], b.field.y + at[1]) + (type.gearHeight || 2) + 0.4, len: heavy ? Math.max(g.player.spec.length, g.player.spec.wingSpan * 0.75)   : g.player.spec.length || 16, big: heavy };
     g.state.subBanner = ''; g.state.banner = '';
-    g.cam.eye = g.models.types[g.player.spec.model].eye.clone();
+    if (type.eye) g.cam.eye = type.eye.clone();
     b.jetsOnGround = line.map((l) => [b.field.x + l.x, b.field.y + l.y, SPOTS.jetHeading]);
-    if (!slot) b.jetsOnGround.push([b.field.x + SPOTS.jet[0], b.field.y + SPOTS.jet[1], SPOTS.jetHeading]);
-    b.setPoints(line.map((l) => l.key === mine
+    if (!slot) b.jetsOnGround.push([b.field.x + spot[0], b.field.y + spot[1], heavy ? 0 : SPOTS.jetHeading]);
+    b.setPoints([...(heavy ? [{ id: mine, x: spot[0], y: spot[1], r: 30, name: 'A TE GÉPED', beacon: true, color: 0x6bff85, label: () => `Felszállás: <b>${ALL[mine].name}</b>`, action: () => g.onLobbyStart && g.onLobbyStart() }] : []), ...line.map((l) => l.key === mine
       ? { id: l.key, x: l.x, y: l.y, r: 17, name: 'A TE GÉPED', beacon: true, color: 0x6bff85, label: () => `Felszállás: <b>${ALL[l.key].name}</b> (kifutó)`, action: () => g.onLobbyStart && g.onLobbyStart() }
-      : { id: l.key, x: l.x, y: l.y, r: 17, label: () => `Ez legyen a gépem: <b>${ALL[l.key].name}</b>`, action: () => this.choose(l.key) }));
+      : { id: l.key, x: l.x, y: l.y, r: 17, label: () => `Ez legyen a gépem: <b>${ALL[l.key].name}</b>`, action: () => this.choose(l.key) })]);
   }
   choose(key) {
     this.setup(key);

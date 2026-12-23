@@ -105,6 +105,7 @@ export class HUD {
     this.gEffects(player, dt);
     this.damageFlash(dt);
     this.blastFlash(dt);
+    this.podOn = !!(game.pod && game.pod.on && player && player.alive && !camCtl.follow);
     if (game.walking) {                                   // on foot: no flight symbols, just the messages
       let my = this.h / 2 - 130 * this.u;
       for (const m of this.messages) { this.text(m.text, this.w / 2, my, m.color, 16 * this.u + 3, 'center'); my += 22 * this.u + 4; }
@@ -115,6 +116,10 @@ export class HUD {
       // looking down at the displays: only the warnings and messages stay over them
       this.cockpit = true;
       this.warnings(player, world);
+    } else if (this.podOn) {
+      // the targeting camera: its own cross and marks, the scopes and the warnings stay
+      this.cockpit = false; this.groundMarks(player, world, cam); game.pod.draw(this, cam);
+      this.radarScope(player); this.rwrScope(player); this.warnings(player, world); this.missileList(player, world); this.damageDiagram(player, dt);
     } else if (player && player.alive) {
       this.incomingMissiles(player, cam);
       if (!camCtl.follow) this.flightSymbols(player, cam, camCtl);
@@ -210,11 +215,11 @@ export class HUD {
     if (game.modeLine) this.text(game.modeLine, 20 * u, 102 * u, WHITE, 11 * u + 2);
     if (game.warp) this.warpLine(game.warp);
     if (game.chal && !this.tutorial) this.challengeBox(game.chal, 20 * u, (game.bt ? 138 : 120) * u);
-    let y = this.h / 2 + 70 * u;
+    let y = this.h / 2 + 70 * u; const px = this.podOn ? this.w / 2 + 400 * u : this.w / 2;
     for (const p of this.popups) {
       const k = Math.min(1, p.t / 0.5), rise = (1.8 - p.t) * 26 * u;
       this.g.globalAlpha = k;
-      this.text(p.text, this.w / 2, y - rise, p.color, 22 * u + 4, 'center', 'Oswald, Impact, sans-serif');
+      this.text(p.text, px, y - rise, p.color, (this.podOn ? 15 : 22) * u + 4, 'center', 'Oswald, Impact, sans-serif');
       this.g.globalAlpha = 1;
       y += 30 * u;
     }
@@ -691,7 +696,7 @@ export class HUD {
       return k === ac.selected ? `[${t}]` : ` ${t} `;
     });
     this.text(parts.join('   '), this.w / 2, yb, GREEN, fs, 'center');
-    this.text(`GUN ${ac.gun.ammo}    FLR ${ac.flares}   CHF ${ac.chaff}`, this.w / 2, yb + lh, GREEN, fs, 'center');
+    this.text(`${ac.spec.heavy && !ac.spec.gun.ammo ? (ac.spec.gunTail ? 'FAROK-LÖVÉSZ: AUTO    ' : '') : `GUN ${ac.gun.ammo}    `}FLR ${ac.flares}   CHF ${ac.chaff}`, this.w / 2, yb + lh, GREEN, fs, 'center');
     const sp = ac.selectedSpec;
     let status = '', col = GREEN;
     if (sp && sp.guided) status = `${sp.short}: nézz a célra (T = rögzít) – ha OLDJ! villog, Space`;
@@ -858,6 +863,7 @@ export class HUD {
     if (ac.fm.gearPos > 0.02 && ac.fm.ias > 155 && blink) big('GEAR SPEED', AMBER, 22);
     if (ac.fm.fuel > 0 && ac.fm.fuel < ac.spec.internalFuel * 0.12) big('BINGO FUEL', AMBER, 22);
     let my = this.h / 2 - 130 * u;
+    if (this.podOn) my = this.h / 2 + 262 * u;                                    // (the targeting camera's picture stays free)
     for (const m of this.messages) { this.text(m.text, this.w / 2, my, m.color, 16 * u + 3, 'center'); my += 22 * u + 4; }
   }
   missileList(ac, world) {
@@ -942,7 +948,7 @@ export class HUD {
   overlay(game) {
     const u = this.u, fs = 12 * u + 3;
     this.text(`${game.missionLine || `HULLÁM ${game.wave}`}   LELŐVE ${game.kills}   HALÁL ${game.deaths}`, 20 * u, 22 * u, WHITE, fs);
-    const hint = this.cockpit ? 'H = súgó   Esc = menü   N = kijelzők nézése   J / K / L = lapozás' : 'H = súgó   Esc = menü   V = kabin   N = kijelzők';
+    const hint = this.cockpit ? 'H = súgó   Esc = menü   N = kijelzők nézése   J / K / L = lapozás' : (this.player && this.player.spec.heavy ? 'H = súgó   Esc = menü   V = célzókamera   Szóköz (tartsd) = bombasorozat' : 'H = súgó   Esc = menü   V = kabin   N = kijelzők');
     this.text(hint, 20 * u, 42 * u, DIM, 11 * u + 2);
     // F-16: where the extreme mode is (it has no menu entry, only the key)
     const p = this.player;
