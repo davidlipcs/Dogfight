@@ -5,6 +5,7 @@
 // frame: +Y forward, +Z up, +X right, the origin at the centre of gravity.
 import { THREE, V } from './util.js';
 import { drawPattern, paintSeed } from './skinart.js';
+import { BOMBER_DESIGNS, buildBomber } from './bombers.js';
 
 const DEG = Math.PI / 180;
 
@@ -59,7 +60,7 @@ function fin(x, root, tip, z0, z1, cant, thick = 0.05) {
 }
 
 // ------------------------------------------------------------------ painting
-function decal(kind) {
+export function decal(kind) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
@@ -252,6 +253,8 @@ export const DESIGNS = {
   },
 };
 
+Object.assign(DESIGNS, BOMBER_DESIGNS);                    // the heavy bombers have their own builder (bombers.js)
+
 // where the canopy sits and where the pilot's eye is: the canopy's base is the fuselage top at the cockpit
 // (the sill), its height and width come from the design (canopy: [[front, back], width share, height]); the
 // front seat's eye is 62 % up inside it, the instrument panel in front of the knees
@@ -284,7 +287,7 @@ export function procInfo(spec) {
     gearHeight: spec.gearHeight, flameScale: d.nozzles.length > 1 ? (d.nozzles[0][3] > 0.4 ? 1.15 : 0.55) : 0.7,
     tail, wingtips: [tip(-1), tip(1)],
     vapor: [V(-w.x0, w.root[0] - 0.5, w.z0 + 0.1), V(w.x0, w.root[0] - 0.5, w.z0 + 0.1), V(-w.x0 * 2, w.root[0] - 1.2, w.z0), V(w.x0 * 2, w.root[0] - 1.2, w.z0)],
-    strobes: [], gun: V(...d.gun), cockpit: 'self', eye,
+    strobes: d.bomber ? [V(0, 0, d.fus[1][2] + 0.4), V(0, 0, -d.fus[1][2] - 0.4)] : [], gun: V(...d.gun), cockpit: 'self', eye: d.bomber ? null : eye,
     panel: V(0, ck.panelY, ck.panelZ), panelFov: 46,
   };
 }
@@ -330,8 +333,13 @@ function skinTex(skin) {
   return t;
 }
 // build one jet.  skin: a hangar paint scheme (tint) for the player, or null
+const bomberMarks = {};
 export function buildProc(key, env, skin = null) {
   const d = DESIGNS[key];
+  if (d.bomber) {
+    const m = bomberMarks[d.nation] || (bomberMarks[d.nation] = new THREE.MeshLambertMaterial({ map: decal(d.nation), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    return buildBomber(key, env, m);
+  }
   const ck = `${key}:${skin ? skin.id : '-'}`;
   const m = cache[ck] || (cache[ck] = (() => {
     // the design colours are sRGB values: convert them, or the light greys come out white

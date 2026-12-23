@@ -142,7 +142,8 @@ export class AIPilot {
     const ac = this.ac;
     this.missileTimer -= AI_DT; ac.trigger = false;
     const enemies = world.enemiesOf(ac).filter((e) => this.fair(e));
-    this.target = enemies.reduce((b, e) => (!b || len(sub(e.pos, ac.pos)) < len(sub(b.pos, ac.pos)) ? e : b), null);
+    const far = this.prefer ? (e) => len(sub(e.pos, ac.pos)) * this.prefer(e) : (e) => len(sub(e.pos, ac.pos));          // (strikeai.js: interceptors go for the bombers)
+    this.target = enemies.reduce((b, e) => (!b || far(e) < far(b) ? e : b), null);
     const threat = this.findThreat(world);
     if (threat) { this.threat = threat; this.state = 'defend'; this.defendTimer = 2.5; }
     else if (this.defendTimer > 0) { this.defendTimer -= AI_DT; if (this.threat && !this.threat.alive) this.defendTimer = Math.min(this.defendTimer, 0.5); }

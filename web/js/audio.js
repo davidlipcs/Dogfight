@@ -169,6 +169,9 @@ export class Sounds {
     else if (kind === 'explosion') {
       const dist = len(sub(d.pos, player.pos));
       if (dist < 12000) this.play('explosion', Math.max(0.15, 1 - dist / 12000), 0.8 + 0.3 * Math.random());
+    } else if (kind === 'tankfire') {                    // the guns of a tank battle, a dull thump from far away
+      const dist = len(sub(d.pos, player.pos)), now = performance.now();
+      if (dist < 6000 && now - (this.thumpT || 0) > 110) { this.thumpT = now; this.play('explosion', 0.32 * (1 - dist / 6000) ** 1.5 * (d.small ? 0.5 : 1), 1.35 + 0.3 * Math.random()); }
     } else if (kind === 'kill' && d.weapon !== 'crash' && d.victim && !d.victim.crashed) {    // a jet blown apart
       const dist = len(sub(d.victim.pos, player.pos));
       if (dist < 12000) this.play('explosion', Math.max(0.2, 1 - dist / 12000), 0.7 + 0.2 * Math.random());

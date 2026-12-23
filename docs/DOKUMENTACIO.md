@@ -805,6 +805,27 @@ Minden módban egyformán (az Arcade-ban is).
   jutalmat ad. Bevetés után a térkép visszajátssza a csapásod hatását és az eltelt napokat (`playDay`).
 * Amíg a térkép látszik, a hangár nem rajzolódik (`game.asleep`), repüléskor a térkép felszabadítja a memóriáját (`dispose`).
 
+### 6.29 A háború küldetései (`strike.js`, `raid.js`, `sites.js`, `ground.js`, `groundmodels.js`, `strikeai.js`, `bombers.js`)
+
+* **Valódi hely:** a küldetés a térképen kattintott cél szélességi / hosszúsági fokán épül fel. A `pickSite` (`sites.js`)
+  a valódi irányból (`bearingOf`: a legközelebbi saját egységtől a cél felé) keres jó helyet 20–38 km-re a bázistól: hajóknak
+  mély vizet, bázisnak és gyárnak sík terepet (ezt a `world.js` ki is egyengeti, ha csak tenger van, szigetet emel).
+  Ahol a domborzat-csempéken a tenger pontosan 0 m, a `deepen` ad neki mélységet (így a hordozó is mindenhol a vízre kerül).
+* **Csapás** (`StrikeMission`, a `Mission` leszármazottja: kötelék, rádió, járőröző vadászok, REQUEST BACKUP bombákkal):
+  `army`, `cas`, `airbase`, `naval`, `sead`, `factory` (`buildTarget`). Győzelem a célok bizonyos hányadától (`NEED`), utána
+  haza lehet menni, vagy lehet folytatni: a térképen a megsemmisített hányad számít.
+* **Csapattámogatás (`cas`):** igazi harckocsicsata: 8 saját harckocsi áll fedezékben, egy zászlóalj támad (`battleStep`:
+  menet, megállás lőtávon, lövés, találat, visszavonulás). A kék jelek a mieink; a saját bomba őket is érheti.
+* **Légvédelem mindkét oldalon** (`GroundForces`, minden egységnek `team`-je van): rövid hatótávú hőkövető rakéta, nagy hatótávú
+  üteg (`lsam` + `fcr`: a tűzvezető radar nélkül vak; alacsonyan és keresztbe fordulva elkerülhető), gépágyúk, hajók
+  rakétája és közelvédelmi ágyúja. A saját bázist Patriot és C-RAM (`homeDefence`), a hordozót rombolók (`carrierGroup`) védik.
+* **Irányított fegyverek** (`Ordnance.steer`, `pickTarget`, `guidedReach`): GBU–54 (kettesével egy tartón), GBU–39 (belső fegyvertér,
+  négyesével), AGM–88 HARM (radarra), AGM–84 Harpoon (hajóra, a víz felett). A cél az, amire nézel, a <kbd>T</kbd> rögzíti.
+* **Bombázók** (`RaidMission`): `raid` = visszaszámlálás a riadótól, aki átjut, tényleg ledobja a bombáit a bázisra; a megsérült
+  bombázó visszafordul, a Tu–95 és a Tu–22M3 farok-lövésze visszalő; `escort` = a saját B–52 / B–1B kötelék kísérése valódi célig.
+* **Modellek kódból:** Tu–95MS, Tu–22M3, H–6K, B–52H, B–1B valódi méretekkel (`bombers.js`: repülve és a földön), harckocsik,
+  rakétaütegek, hajók, gyár, bázis (`groundmodels.js`). A küldetéskártyák képei a játékból készültek (`assets/war/m_*.jpg`).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -915,7 +936,12 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/damage.js` | sérülésmodell: részek (`partAt`, `partCentre`), `DamageModel` (találat, tűz, szivárgás, terhelés, hatás a repülésre, hálózati csomag), sebességhatár (`vneOf`) |
 | `js/damagefx.js` | látható sérülés: lyukak (instanced matricák), a leszakadt rész levágása shaderrel, a leszakadó darab |
 | `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja), fájlba mentés / megnyitás (`packReplay`, `unpackReplay`) |
-| `js/strike.js` | csapás-bevetés a Hadi tábláról (`StrikeMission`): csapatok, légibázis, tengeri kötelék, SEAD; a Mission felületét adja, a célok `GroundForces` egységek |
+| `js/strike.js` | csapás-bevetések a háború térképéről (`StrikeMission`: csapatok, csapattámogatás, légibázis, gyár, tengeri kötelék, SEAD) |
+| `js/raid.js` | bombázók elfogása és saját bombázók kísérése (`RaidMission`) |
+| `js/sites.js` | a célterületek helye (`pickSite`) és felépítése (`buildTarget`), saját légvédelem (`homeDefence`, `carrierGroup`) |
+| `js/strikeai.js` | bombázni tudó robotpilóták (`WingStriker`, `FlightStriker`) és a nehézbombázó pilótája (`BomberPilot`) |
+| `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
+| `js/groundmodels.js` | földi egységek, hajók, épületek, bombák modelljei és kirajzolása (`GroundView`, `storeModel`) |
 | `js/warmap.js` | a háború 3D térképe (`WarMap`): dombormű, országszínek, frontvonalak, figurák, kamera, napok animációja |
 | `js/warboard.js` | a háború tábla-modellje: bázisok, seregek, flották, terület, bombázó-rajok, harci kedv (`stepBoard`, `applySortie`, `pickOrder`) |
 | `js/warui.js` | a hadműveleti központ felülete a térképen (`WarUI`): küldetéskártya, fülek, riadó |
@@ -1062,6 +1088,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 68 | Hadi tábla 3/3 | bombázó-rajok a táblán (`raidStep`): a hatalmak légibázisai 2 napos úton bombázókat küldenek az ellenség bázisaira, csapataira, hajóira; ha a te oldaladat célozzák, megszólal a riadó – ha lassú vagy (150 s fölött) vagy elbukod, a bombák lehullanak (`resolveRaid`). Térképről is elfoghatók („bombázók elfogása”). A csapásoknál a környező légvédelmi ütegek (`samNear`) is védik a célt, tengeren rombolók. Új rádióhívás: REQUEST BACKUP – ha túlerőben van az ellenség, az AWACS 2–4 gépnyi erősítést küld (egyszer bevetésenként). Bombázó: `BANDITS.bomber` (egyelőre utasszállító-modellel) | – |
 | 69 | Izgalmasabb karrier és harc | időgyorsítás és robotpilóta, pontozott vizsgák váratlan helyzetekkel, fordulatok a bevetéseken, rivális, ászok, pilótaszint (README „Plus 6”) | – |
 | 70 | Hadi tábla 2.0 (1/3) | a háború fő képernyője az élő világtérkép: műholdas dombormű, országszínek, izzó frontvonal, miniatűrök, valódi nevű bázisok és seregek, területfoglalás, offenzívák, harci kedv; új felület csillagos küldetéskártyával; a hatszöges tábla (`hexwar.js`) megszűnt (6.28) | – |
+| 71 | Hadi tábla 2.0 (2/3): küldetések | minden küldetés a valódi helyen, valódi terepen: harckocsicsata támogatása, hadoszlop, légibázis, gyár, hajókötelék, légvédelem, bombázók elfogása és kísérése; irányított fegyverek; légvédelem mindkét oldalon; 5 nehézbombázó-modell; küldetéskártya-képek (6.29) | – |
 
 ---
 

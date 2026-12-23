@@ -11,7 +11,7 @@ const KEY = 'dogfight-research';
 export const FREE_PICKS = 2;
 export const KP_KILL = 100;
 // ground targets (ground.js UNITS kinds)
-export const KP_GROUND = { tank: 30, truck: 15, sam: 40, aaa: 30, radar: 30, hangar: 50 };
+export const KP_GROUND = { tank: 30, ifv: 25, truck: 15, sam: 40, lsam: 45, fcr: 45, aaa: 30, radar: 30, hangar: 50, plant: 70, fuel: 30, ship: 60, destroyer: 90, flattop: 200, bomber: 60, fighter: 45 };
 export const jetPrice = (k) => (TRAINERS[k] ? 0 : 1000);
 // what a player who already flew before this update gets for it: his old points, two thirds (about what the
 // same kills would give now)

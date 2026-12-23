@@ -106,3 +106,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 6.3 Telefon | kész | gombméret, balkezes, giroszkópos kormányzás, rezgés, energiatakarékos mód, automatikus felbontás |
 | 6.4 Barátos extrák | kész | eredménytábla a szobában (lelövés / halál, dobogó), visszajátszás mentése és megnyitása `.dfreplay` fájlból |
 | 7.1 Hadi tábla 2.0: térkép | kész | műholdas 3D világtérkép, országszínek, frontvonal, miniatűrök, élő háborús modell, csillagos küldetéskártyák |
+| 7.2 Hadi tábla 2.0: küldetések | kész | valódi hely, csapattámogatás, bombázó-riadó visszaszámlálással, kísérés, irányított bombák, légvédelem mindkét oldalon, bombázó-modellek |

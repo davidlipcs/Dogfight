@@ -450,7 +450,9 @@ export class Effects {
     const r = Math.sqrt(s);                       // the flash and the ring grow slower than the fireball
     this.fire.spawn(pos, null, 0.12, [14 * r, 40 * r], [[1, 0.72, 0.4, 0.55], [1, 0.45, 0.15, 0]], 0, 0, { frame: FRAME.STAR, rot: R() * 6.28 });
     this.fire.spawn(pos, null, 0.3, [24 * r, 50 * r], [[1, 0.58, 0.25, 0.25], [1, 0.4, 0.12, 0]], 0, 0, { frame: FRAME.GLOW, grow: 2 });
-    this.lights.flash(pos, 2.5 + 1.2 * s, 200 + 220 * s, 0.6 + 0.2 * s);
+    // (over the sea the glossy water throws the light back as a white glare: much weaker there)
+    const sea = !!this.terrain && pos.z < 120 && this.terrain.rawHeight(pos.x, pos.y) < 0;
+    this.lights.flash(pos, (2.5 + 1.2 * s) * (sea ? 0.22 : 1), 200 + 220 * s, 0.6 + 0.2 * s);
     // (no shock-wave ring: asked for without one)
     // the glow of the fire inside the smoke, for a second or so
     for (let i = 0; i < 3; i++) this.fire.spawn(jit(pos, 2 * s), iv ? iv.clone() : null, 1 + 0.6 * R(), [14 * s, 30 * s], [[1, 0.55, 0.2, 0.22], [1, 0.38, 0.1, 0.14, 0.5], [0.8, 0.2, 0.04, 0]], 2, 0, { frame: FRAME.GLOW, delay: 0.05 });
@@ -500,7 +502,10 @@ export class Effects {
         const a = R() * 6.283, sp = 15 + 30 * R();
         this.debris.add(V(pos.x, pos.y, pos.z + 1), V(Math.cos(a) * sp, Math.sin(a) * sp, 30 + 55 * R()), { scale: 0.3 + 0.5 * R(), life: 5, color: [0.24, 0.2, 0.16], smoke: 'dust', smokeEnd: 2.5 });
       }
-      if (o.linger) this.fires.push({ pos: copy(pos), age: 0, life: o.linger, s, fire: 0, smoke: 0 });
+      if (o.linger) {
+        this.fires.push({ pos: copy(pos), age: 0, life: o.linger, s, fire: 0, smoke: 0 });
+        if (this.fires.length > 18) { let k = 0; for (let i = 1; i < this.fires.length - 1; i++) if (this.fires[i].life - this.fires[i].age < this.fires[k].life - this.fires[k].age) k = i; this.fires.splice(k, 1); }          // (a battlefield: the ones nearly out go first)
+      }
     }
     if (water) this.splash(pos, s * 1.4);
   }
@@ -563,18 +568,19 @@ export class Effects {
       this.jobs = this.jobs.filter((j) => ((j[0] -= dt) > 0 ? true : (due.push(j[1]), false)));
       for (const fn of due) fn();
     }
+    const load = Math.max(1, this.fires.length / 6);          // many fires (a battlefield): each smokes a little less
     for (const f of this.fires) {                          // crash sites keep burning for a while
       f.age += dt;
       const k = Math.min(1, (f.life - f.age) / (f.life * 0.35)), s = f.s;
       if (k <= 0) continue;
       f.fire -= dt; f.smoke -= dt;
       if (f.fire <= 0) {
-        f.fire = 0.05 / this.detail;
+        f.fire = 0.05 / this.detail * load;
         this.fire.spawn(jit(V(f.pos.x, f.pos.y, f.pos.z + 1), 4 * s), V(0, 0, 6 + 6 * Math.random()), 0.7 + 0.6 * Math.random(), [(4 + 3 * Math.random()) * s * k, 2 * s * k],
           [[1, 0.8, 0.42, 0.95], [1, 0.42, 0.1, 0.7, 0.45], [0.5, 0.1, 0.02, 0]], 0.4, 3, { frame: FRAME.FIRE, spin: (Math.random() - 0.5) * 2 });
       }
       if (f.smoke <= 0) {
-        f.smoke = 0.14 / this.detail;
+        f.smoke = 0.14 / this.detail * load;
         this.smoke.spawn(jit(V(f.pos.x, f.pos.y, f.pos.z + 4 * s), 3 * s), V(0, 0, 7 + 5 * Math.random()), 11 + 5 * Math.random(), [7 * s, (40 + 25 * Math.random()) * s],
           [[0.08, 0.07, 0.07, 0.85 * k], [0.2, 0.19, 0.19, 0.5 * k, 0.5], [0.32, 0.32, 0.32, 0]], 0.25, 1.5, { grow: 1.3 });
       }

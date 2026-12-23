@@ -10,7 +10,7 @@ import { V, DEG } from './util.js';
 import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
-import { boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
+import { FLAGS, RAIDER, boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
 import { WarUI } from './warui.js';
 import { MISSIONS, isStrike, starsOf } from './warmissions.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustOf, alliedWith, atWar,
@@ -499,7 +499,7 @@ export class CareerMode {
   // ---- launching a flight and the debriefing after it
   async fly(m, place, after) {
     const quickLog = (this.s.logbook || []).length > 0;          // after the first handwritten log: the quick one is offered
-    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, agLoad: m.kind === 'strike', scenario: 'waves', tutorial: false, wingman: 0, tod: m.tod || 'day',
+    await this.go({ callsign: m.callsign || `${this.s.callsign} 1-1`, aircraft: m.playerType, airStart: false, carrierStart: this.s.branch === 'navy' && !m.drill, agLoad: m.kind === 'strike' ? m.strike : false, scenario: 'waves', tutorial: false, wingman: 0, tod: m.tod || 'day',
       portraits: m.portraits || {},
       activity: (g) => new Sortie(g, { ...m, quickLog, permadeath: this.s.permadeath }, (r) => {
         if (!r.quick && !r.scramble && r.log) this.s.fullSorties = (this.s.fullSorties || 0) + 1;     // the whole ritual flown once: the shortcut opens
@@ -624,7 +624,21 @@ export class CareerMode {
     const b = this.war.board, f = FRONTS.find((x) => x.id === o.front), r = o.raid ? b.raids.find((x) => x.id === o.raid) : null, u = o.unit ? unitOf(b, o.unit) : r ? unitOf(b, r.target) : null;
     let p = u ? { lon: u.lon, lat: u.lat } : { lon: f.lon, lat: f.lat };
     if (u && u.kind === 'fleet' && this.s.branch !== 'navy') p = coastNear(p.lon, p.lat) || p;
-    return { lat: Math.round(p.lat * 1000) / 1000, lon: Math.round(p.lon * 1000) / 1000, name: u ? u.name : f.name };
+    // what stands there: the map is built with a fitting place for it, on the enemy's side (world.js, sites.js)
+    const kind = isStrike(o.type) ? o.type : o.type === 'escort' && u ? { airbase: 'airbase', factory: 'factory', fleet: 'naval', army: 'army', sam: 'sead' }[u.kind] || 'army' : null;
+    return { lat: Math.round(p.lat * 1000) / 1000, lon: Math.round(p.lon * 1000) / 1000, name: u ? u.name : f.name, site: kind ? { kind, bearing: this.bearingOf(o), navy: this.s.branch === 'navy' } : null };
+  }
+  // where the enemy is, seen from your side (radians from north): from the nearest troops or base of yours to the target;
+  // for the air battles from your side's middle of the front to the enemy's
+  bearingOf(o) {
+    const b = this.war.board, w = this.war, me = w.player, us = (v) => v.side === me || alliedWith(w, me, v.side), r = o.raid ? b.raids.find((x) => x.id === o.raid) : null;
+    const to = (a, c) => Math.atan2((((c.lon - a.lon) % 360 + 540) % 360 - 180) * Math.cos(a.lat * DEG), c.lat - a.lat);
+    if (r) { const t = unitOf(b, r.target); if (t) return o.type === 'escort' ? to(r.from, t) : to(t, r.from); }
+    const u = o.unit ? unitOf(b, o.unit) : null, d = (x, y) => Math.hypot((((x.lon - y.lon) % 360 + 540) % 360 - 180) * Math.cos(x.lat * DEG), x.lat - y.lat);
+    if (u) { const own = b.units.filter((v) => us(v) && d(v, u) > 0.15).sort((x, y) => d(x, u) - d(y, u))[0]; if (own && d(own, u) < 25) return to(own, u); }
+    const mid = (L) => (L.length ? { lon: L.reduce((s, v) => s + v.lon, 0) / L.length, lat: L.reduce((s, v) => s + v.lat, 0) / L.length } : null), F = b.units.filter((v) => v.front === o.front);
+    const A = mid(F.filter(us)), B = mid(F.filter((v) => v.side === o.foe));
+    return A && B ? to(A, B) : Math.random() * Math.PI * 2;
   }
   // the pilots with you: from captain on the ones you picked in the crew tab, else the squadron decides
   planFlight(role) {
@@ -649,25 +663,29 @@ export class CareerMode {
     this.ensureRoster();
     const jets = (n) => pickTypes(w.powers[foe].fleet, n).map((t) => ({ type: t, n: 1, power: foe })), big = Math.random() < 0.35 + rank * 0.05, nRed = big ? 4 + R(3) : 2 + R(2);
     const raid = o.raid ? b.raids.find((q) => q.id === o.raid) : null;
-    const red = o.type === 'intercept' ? [{ type: 'bomber', n: raid ? raid.n : 3, power: foe }, ...jets(rank >= 2 ? 2 : 1)] : o.type === 'escort' ? jets(3 + (rank >= 2 ? 1 : 0)) : strike ? [] : jets(nRed);
+    // a strike's target has fighters over it (none for a beginner's first ones, more at a base), a raid its escort
+    const guard = strike ? Math.min(3, (rank < 1 ? (Math.random() < 0.4 ? 1 : 0) : rank < 3 ? 1 + R(2) : 2 + R(2)) + (o.type === 'airbase' && rank >= 1 ? 1 : 0)) : 0;
+    const red = o.type === 'intercept' ? jets(rank >= 3 ? 3 : rank >= 1 ? 2 : 1) : o.type === 'escort' ? jets(3 + Math.min(3, rank)) : strike ? (guard ? jets(guard) : []) : jets(nRed);
     // the Cobra comes back (a Russian front, from the second day): last in the list, so he may come with the reinforcements
     const rv = this.rival(), withRival = o.type === 'air' && foe === 'ru' && !rv.out && w.day >= 2 && Math.random() < (rv.met ? 0.3 : 0.55);
     if (withRival) red.push(this.rivalGroup());
     // the plan changes in the air now and then (mission.js twists), and the way home is not always quiet
     const twist = o.type !== 'air' || x.scramble ? null : Math.random() < 0.42 ? (Math.random() < 0.5 ? 'bombers' : 'csar') : null;
     const rtbIncident = Math.random() < 0.22 ? ['fire', 'bird', 'leak'][R(3)] : null;
-    const blue = [], nBlue = strike ? (rank >= 1 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
+    const blue = [], nBlue = strike ? (rank >= 1 ? 1 : 0) + (guard >= 3 ? 1 : 0) : o.type === 'escort' ? 1 + (rank >= 2 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
     for (const t of pickTypes(w.powers.us.fleet, nBlue)) blue.push({ type: t === 'f22' && Math.random() < 0.5 ? 'f15' : t, n: 1, power: 'us', label: 'USAF' });
     for (const id of Object.keys(POWERS)) if (id !== 'us' && alliedWith(w, 'us', id) && f.sides.includes(id)) for (const t of pickTypes(w.powers[id].fleet, trustOf(w, 'us', id) >= 85 ? 4 : trustOf(w, 'us', id) >= 70 ? 3 : 2)) blue.push({ type: t, n: 1, power: id, label: POWERS[id].short });
     const role = rank < 1 ? 'wing' : 'lead';
-    return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: Math.random() * Math.PI * 2,
-      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'sweep' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival,
+    return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: this.bearingOf(o) + (strike || o.type === 'escort' ? 0 : (Math.random() - 0.5) * 0.7), raid: raid ? { type: raid.type, n: raid.n } : null,
+      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival,
       scramble: !!x.scramble, flight: x.flight || this.planFlight(role) };
   }
   missionOf(ord, o, x = {}) {
     const b = this.war.board, u = o.unit ? unitOf(b, o.unit) : null, f = FRONTS.find((q) => q.id === o.front), sams = u ? b.units.filter((v) => v.kind === 'sam' && v.side === ord.foe && v !== u && v.hp > 30 && Math.hypot(v.lon - u.lon, (v.lat - u.lat) * 1.6) < 3.4).length : 0;
     const m = { kind: ord.kind, role: ord.role, playerType: ord.jet, red: ord.red, blue: ord.blue.map((q) => ({ ...q })), skill: ord.skill, minutes: ord.minutes, bearing: ord.bearing, front: o.front, foe: ord.foe,
-      war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? { cas: 'army', factory: 'airbase' }[o.type] || o.type : null, sam: sams, title: `${u ? u.name : f.name}: ${MISSIONS[o.type].name}`,
+      war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? o.type : null, sam: ord.rank < 1 && o.type !== 'sead' ? 0 : Math.min(2, sams), raid: ord.raid, size: Math.min(2, ord.rank < 1 ? 0 : ord.rank < 3 ? 1 : 2), raider: (RAIDER[ord.foe] || [])[0] || null,
+      parked: pickTypes(this.war.powers[ord.foe].fleet, 5), flattop: !!(u && u.kind === 'fleet' && /kötelék/i.test(u.name)),
+      target: o.type === 'escort' ? (this.placeOf(o).site || {}).kind : null, title: `${u ? u.name : f.name}: ${MISSIONS[o.type].name}`,
       callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident };
     this.applyFlight(m, ord.flight);
     if (ord.rival) m.portraits.ace = portraitUrl(RIVAL.portrait);
@@ -828,6 +846,7 @@ export class CareerMode {
   }
 }
 const DAYS = 2;
+FLAGS.escort = true;                       // the escort of our own bombers can be flown (raid.js)
 
 // ------------------------------------------------------------------ the back seat flight
 // The instructor flies the T-6 round the circuit, you talk to the tower - and it is an exam: every answer is

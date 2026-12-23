@@ -67,7 +67,7 @@ export class Aircraft {
   }
   updateStores() {
     // a rocket pod stays on its pylon when empty (its weight and drag with it); a bomb is bigger than a missile
-    const hung = this.stations.filter((s) => s.loaded || s.spec.ag === 'rocket');
+    const hung = this.stations.filter((s) => s.loaded || s.spec.ag === 'rocket' || (s.spec.rounds && s.spec.podMass));
     this.fm.storeMass = hung.reduce((m, s) => m + (s.spec.rounds ? s.spec.podMass + (s.spec.mass - s.spec.podMass) * s.rounds / s.spec.rounds : s.spec.mass), 0);
     this.fm.storeCd = this.spec.bays ? 0 : STORE_DRAG_AREA * hung.reduce((n, s) => n + (s.spec.ag ? 1.8 : 1), 0) / this.spec.wingArea;     // F-22: all inside
   }
@@ -189,6 +189,7 @@ export class Aircraft {
       this.afterLaunch();
       return { spec: sp, ag: 'rocket', n: pods.length };
     }
+    if (sp.guided && this.isPlayer && !(this.agTarget && this.agTarget.deadAt === null)) { world.emit('message', { to: this, text: sp.guided === 'radar' ? 'NINCS RADAR A NÉZÉSI IRÁNYBAN' : sp.guided === 'ship' ? 'NINCS HAJÓ A NÉZÉSI IRÁNYBAN' : 'NINCS FÖLDI CÉL A NÉZÉSI IRÁNYBAN', level: 'warn', key: 'agt' }); return null; }
     const order = [...this.spec.firingOrder, ...this.stations.map((s) => s.number).filter((n) => !this.spec.firingOrder.includes(n))];
     const byNum = new Map(this.stations.map((s) => [s.number, s]));
     const st = order.map((n) => byNum.get(n)).find((s) => s && s.loaded && !s.launch && s.key === key);
@@ -212,8 +213,9 @@ export class Aircraft {
       o = new Ordnance(round, this, add(pos, mul(dir, 1.2)), add(this.vel, mul(dir, 45)), dir);
       st.rounds--; st.loaded = st.rounds > 0;
     } else {
-      o = new Ordnance(round, this, pos, sub(this.vel, mul(this.fm.up, sp.eject || 3)), this.forward);
-      st.loaded = false;
+      o = new Ordnance(round, this, pos, sub(this.vel, mul(this.fm.up, sp.eject || 3)), this.forward, sp.guided ? this.agTarget : null);
+      if (sp.rounds) { st.rounds--; st.loaded = st.rounds > 0; } else st.loaded = false;                // (a rack lets go of one at a time)
+      this.agLock = false;
     }
     this.updateStores();
     world.addOrdnance(o);
@@ -398,7 +400,7 @@ export class World {
   addAircraft(a) { this.aircraft.push(a); return a; }
   addMissile(m) { this.missiles.push(m); this.emit('launch', { missile: m, shooter: m.shooter }); }
   // bombs and rockets fly with the missiles; a bomb makes no launch (no motor, no smoke, no "fox")
-  addOrdnance(o) { this.missiles.push(o); this.emit(o.ag === 'rocket' ? 'launch' : 'release', { missile: o, shooter: o.shooter }); }
+  addOrdnance(o) { this.missiles.push(o); this.emit(o.ag !== 'bomb' ? 'launch' : 'release', { missile: o, shooter: o.shooter }); }
   addFlare(f) { this.flares.push(f); this.emit('flare', { flare: f }); }
   addChaff(c) { this.chaff.push(c); this.emit('chaff', { chaff: c }); }
   heatSources() { return this.aircraft.filter((a) => a.alive || (a.burning && !a.crashed)).concat(this.flares); }

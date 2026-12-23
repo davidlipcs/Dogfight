@@ -6,7 +6,7 @@ import { Terrain } from './terrain.js';
 import { Aircraft, World } from './sim.js';
 import { BELTS } from './weapons.js';
 import { PlayerPilot, AIPilot, WingmanPilot, DronePilot, steerTowards } from './ai.js';
-import { GroundForces, UNITS } from './ground.js';
+import { GroundForces, UNITS, pickTarget, guidedReach } from './ground.js';
 import { Models, SceneView } from './render.js';
 import { parseGLB } from './glb.js';
 import { HUD, pipRect } from './hud.js';
@@ -456,7 +456,7 @@ class Game {
       const q = this.settings ? this.settings.quality : 'high', maxTex = this.renderer.capabilities.maxTextureSize;
       const texSize = Math.min(maxTex, { low: 2048, medium: 4096, high: 4096, ultra: 8192 }[q] || 4096);
       const res = q === 'ultra' ? 2048 : 1024;
-      const w = await buildWorld({ lat: place.lat, lon: place.lon, name: place.name, res, texSize, onProgress });
+      const w = await buildWorld({ lat: place.lat, lon: place.lon, name: place.name, site: place.site || null, res, texSize, onProgress });
       this.terrain.load(w.data);
       this.carrier.moveTo(w.info.carrier);
       this.view.rebuildWorld(w.canvas, w.far);
@@ -630,10 +630,10 @@ class Game {
     const hg = this.hangar, base = AIRCRAFT[this.opts.aircraft] || TRAINERS[this.opts.aircraft] || AIRCRAFT.f16;
     const spec = this.opts.benchmark ? base : this.research.apply(hg.upgraded(base), this.opts.aircraft);   // research.js modifications
     const ac = new Aircraft(spec, `Te (${spec.callsign} 1)`, 'blue', pos, heading, speed, { isPlayer: true, livery: 'viper', lockAssist: true,
-      missiles: missilesFor(spec, false), loadout: spec.trainer ? 'default' : this.agWanted() ? agLoadout(spec) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
+      missiles: missilesFor(spec, false), loadout: spec.trainer ? 'default' : this.agWanted() ? agLoadout(spec, typeof this.opts.agLoad === 'string' ? this.opts.agLoad : null) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
       outfit: hg.pilotSkin, skin: paintSkin(loadPaint()) || hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
     ac.gun.belt = BELTS[this.opts.belt] || BELTS.mixed;            // the ammunition belt chosen in the menu
-    if (this.agWanted()) { const ks = ac.weaponKeys(); ac.select(ks.find((k) => ac.missileSpec(k).ag === 'bomb') || ks.find((k) => ac.missileSpec(k).ag) || ac.selected); }
+    if (this.agWanted()) { const ks = ac.weaponKeys(); ac.select(ks.find((k) => ac.missileSpec(k).guided && ac.missileSpec(k).ag === 'missile') || ks.find((k) => ac.missileSpec(k).guided) || ks.find((k) => ac.missileSpec(k).ag === 'bomb') || ks.find((k) => ac.missileSpec(k).ag) || ac.selected); }
     this.cam.eye = this.models.types[spec.model].eye.clone();
     this.cam.panel = this.models.types[spec.model].panel.clone();
     this.cam.panelFov = this.models.types[spec.model].panelFov;
@@ -714,9 +714,24 @@ class Game {
       if (st.reload <= 0) { st.loaded = true; st.rounds = st.spec.rounds || 0; st.reload = undefined; p.updateStores(); }
     }
   }
+  // the target of a guided ground weapon: the one you look at, until you fix it (T) or let the weapon go
+  agStep(dt) {
+    const p = this.player, sp = p.selectedSpec;
+    if (!sp || !sp.guided || !p.alive || p.onGround) { p.agTarget = null; p.agLock = false; return; }
+    if (p.agTarget && p.agTarget.deadAt !== null) { p.agTarget = null; p.agLock = false; }
+    this.agT = (this.agT || 0) - dt;
+    if (p.agLock || this.agT > 0) return;
+    this.agT = 0.12;
+    const view = this.cam.cockpit || this.cam.freeLook ? V(0, 0, -1).applyQuaternion(this.cam.camera.quaternion) : p.forward;
+    p.agTarget = pickTarget(sp, p, view, this.world, p.agTarget);
+  }
   // a ground target destroyed: points for the player (and the wingman)
   groundKill(d) {
     const p = this.player, u = d.unit;
+    if (u.team === 'blue') {                          // one of ours: lost in the battle, or by your own bomb
+      if (d.killer === p) { this.addScore(-Math.round(u.def.score)); this.hud.popup(`−${Math.round(u.def.score)} SAJÁT EGYSÉG!`, 'rgba(255,90,70,0.95)'); this.hud.message('SAJÁT EGYSÉGET TALÁLTÁL EL! Vigyázz a kék jelekre!', 'bad', 5, 'ff'); }
+      return;
+    }
     if (d.killer === p) {
       const st = this.state, mult = { easy: 0.6, normal: 1, hard: 1.5, ace: 2 }[this.opts.difficulty] || 1, pts = Math.round(u.def.score * mult);
       st.groundKills = (st.groundKills || 0) + 1;
@@ -1091,6 +1106,11 @@ class Game {
       case 't': {
         // lock the enemy closest to where you are looking (mouse aim, or free look)
         const view = V(0, 0, -1).applyQuaternion(this.cam.camera.quaternion);
+        if (p.selectedSpec && p.selectedSpec.guided) {          // a guided ground weapon: hold / let go of its target
+          if (p.agLock) { p.agLock = false; msg('CÉL ELENGEDVE', 'info', 1.2); }
+          else { const u = pickTarget(p.selectedSpec, p, view, this.world); if (u) { p.agTarget = u; p.agLock = true; msg(`CÉL RÖGZÍTVE: ${(u.name || u.def.name).toUpperCase()}`, 'good', 1.8); } else msg('Nincs földi cél a nézési irányban', 'warn', 1.6); }
+          break;
+        }
         const res = p.radar.quickLock(this.world, view);
         const t = { unlocked: ['UNLOCK', 'info'], locking: ['LOCKOLÁS...', 'info'], keep: ['Nincs másik cél', 'info'],
           none: ['Nincs cél a nézési irányban - fordulj felé', 'warn'] }[res];
@@ -1172,6 +1192,7 @@ class Game {
     p.cmHold = inp.key('x') || (pad && pad.held(PAD.LB)) || (tc && tc.hold.flare);
     if (!pad || !pad.held(PAD.L3)) cam.setFreeLook(inp.key('c') || inp.mouse[2]);
     if (this.opts.assist && !this.simMode) this.assistStep(dt);
+    this.agStep(dt);
     if (pad) {
       if (pad.pressed(PAD.A)) this.onKey('Space');
       if (pad.pressed(PAD.X)) this.onKey('t');
@@ -2076,7 +2097,7 @@ class Game {
     }
     if (['race', 'canyon', 'tube', 'free', 'duel'].includes(this.scenario) || this.opts.career) return;
     const gf = this.world.ground;
-    const ctx = { flying: !p.onGround, air: this.enemiesAlive().length > 0, ground: !!gf && gf.units.some((u) => u.deadAt === null) };
+    const ctx = { flying: !p.onGround, air: this.enemiesAlive().length > 0, ground: !!gf && gf.units.some((u) => u.deadAt === null && u.team === 'red') };
     const r = this.live.step(dt, ctx);
     if (r) this.taskShow(r);
   }
@@ -2496,7 +2517,7 @@ async function boot() {
   showPlace();
   const picker = new MapPicker();
   $('place-open').addEventListener('click', () => picker.open(place, (p) => { place = p; showPlace(); saveMenu(); }));
-  const placeKey = (p) => (p && p.lat !== null && p.lat !== undefined ? `${p.lat.toFixed(4)},${p.lon.toFixed(4)}` : 'island');
+  const placeKey = (p) => (p && p.lat !== null && p.lat !== undefined ? `${p.lat.toFixed(4)},${p.lon.toFixed(4)}${p.site ? `:${p.site.kind}:${Math.round((p.site.bearing || 0) * 10)}${p.site.navy ? 'n' : ''}` : ''}` : 'island');
   const saveMenu = () => {
     const m = { arms: menuSaved.arms || {}, place };
     for (const name of ['plane', 'mode', 'diff', 'scen', 'wing', 'belt', 'tarm', 'tdmg']) m[name] = pick(name);

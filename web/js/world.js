@@ -6,6 +6,7 @@
 // and the weapons work on it unchanged.  The air base goes on the flattest ground near the middle (levelled),
 // the carrier on open sea nearby if there is any.
 import { clamp } from './util.js';
+import { pickSite, SURFACE, PAD } from './sites.js';
 
 export const PLACES = [
   { id: 'island', name: 'Az eredeti sziget', lat: null, lon: null },
@@ -122,6 +123,27 @@ async function elevationGrid(frame, size, res, onProgress) {
   return { grid, zoom: z, metresPerPixel: mpp(frame.lat0, z) };
 }
 
+// In some seas the tiles have no sea bed: the water is exactly 0 m.  Give it one that falls away from the shore (12 m
+// per km, to 80 m), so the carrier and the ships find their deep water and the sea is drawn as sea.
+function deepen(grid, n, cell) {
+  let flat = 0;
+  for (let i = 0; i < grid.length; i += 7) if (Math.abs(grid[i]) < 0.02) flat++;
+  if (flat < grid.length / 7 * 0.004) return;
+  const D = new Float32Array(grid.length), big = 1e6, dg = cell * 1.4142;
+  for (let i = 0; i < grid.length; i++) D[i] = grid[i] > 0.4 ? 0 : big;                      // the distance to the nearest land (two sweeps)
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; let d = D[k]; if (!d) continue;
+    if (i) d = Math.min(d, D[k - 1] + cell); if (j) { d = Math.min(d, D[k - n] + cell); if (i) d = Math.min(d, D[k - n - 1] + dg); if (i < n - 1) d = Math.min(d, D[k - n + 1] + dg); }
+    D[k] = d;
+  }
+  for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
+    const k = j * n + i; let d = D[k]; if (!d) continue;
+    if (i < n - 1) d = Math.min(d, D[k + 1] + cell); if (j < n - 1) { d = Math.min(d, D[k + n] + cell); if (i < n - 1) d = Math.min(d, D[k + n + 1] + dg); if (i) d = Math.min(d, D[k + n - 1] + dg); }
+    D[k] = d;
+  }
+  for (let i = 0; i < grid.length; i++) if (Math.abs(grid[i]) < 0.02) grid[i] = -Math.min(80, 1.5 + D[i] * 0.012);
+}
+
 // --------------------------------------------------------------------- the air base and the carrier
 const at = (g, n, cell, half, x, y) => {
   const gx = clamp((x + half) / cell, 0, n - 1.001), gy = clamp((y + half) / cell, 0, n - 1.001);
@@ -148,14 +170,14 @@ function placeAirfield(grid, n, cell, half) {
 }
 
 // level the ground under the base, blending into the land around it over `blend` metres
-function levelBase(grid, n, cell, half, a, blend = 700) {
+function levelBase(grid, n, cell, half, a, blend = 700, F = FOOT) {
   for (let j = 0; j < n; j++) {
     const y = -half + j * cell - a.y;
-    const dy = Math.max(0, FOOT[2] - y, y - FOOT[3]);
+    const dy = Math.max(0, F[2] - y, y - F[3]);
     if (dy > blend) continue;
     for (let i = 0; i < n; i++) {
       const x = -half + i * cell - a.x;
-      const dx = Math.max(0, FOOT[0] - x, x - FOOT[1]);
+      const dx = Math.max(0, F[0] - x, x - F[1]);
       const d = Math.hypot(dx, dy);
       if (d > blend) continue;
       const t = d / blend, w = 1 - t * t * (3 - 2 * t), k = j * n + i;
@@ -237,13 +259,32 @@ async function paintImagery(ctx, W, frame, size, onProgress) {
 
 // --------------------------------------------------------------------- everything together
 // -> { data: terrain data (like terrain.json, heights as a Float32Array), canvas: the ground texture, info }
-export async function buildWorld({ lat, lon, name, size = 102400, res = 1024, texSize = 4096, onProgress = () => {} }) {
+export async function buildWorld({ lat, lon, name, site = null, size = 102400, res = 1024, texSize = 4096, onProgress = () => {} }) {
   const frame = geoFrame(lat, lon), half = size / 2, n = res + 1, cell = size / res;
   onProgress('Domborzat letöltése…', 0);
   const { grid } = await elevationGrid(frame, size, res, (f) => onProgress('Domborzat letöltése…', f * 0.4));
+  deepen(grid, n, cell);
   const field = placeAirfield(grid, n, cell, half);
   levelBase(grid, n, cell, half, field);
   const carrier = placeCarrier(grid, n, cell, half, field);
+  // a strike's target area (sites.js): on the right kind of ground on the enemy's side; an airfield or a plant gets a
+  // levelled pad - an island is raised for it when there is nothing but sea
+  let spot = null;
+  if (site) {
+    const surf = SURFACE[site.kind], pad = PAD[site.kind];
+    const from = site.navy && carrier ? carrier : field;
+    spot = pickSite((x, y) => at(grid, n, cell, half, x, y), half, from, site.bearing || 0, site.kind);
+    if (!spot && surf !== 'sea') spot = { x: clamp(field.x + Math.sin(site.bearing || 0) * 26000, 9000 - half, half - 9000), y: clamp(field.y + Math.cos(site.bearing || 0) * 26000, 9000 - half, half - 9000), island: true };
+    if (spot) {
+      spot.kind = site.kind; spot.yaw = 0;
+      if (pad || spot.island) {
+        const q = pad || [-1500, 1500, -1500, 1500]; let sum = 0, k = 0;
+        for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++) { sum += at(grid, n, cell, half, spot.x + q[0] + (q[1] - q[0]) * j / 4, spot.y + q[2] + (q[3] - q[2]) * i / 8); k++; }
+        spot.elevation = spot.island ? 7 : Math.max(4, sum / k);
+        levelBase(grid, n, cell, half, spot, spot.island ? 420 : 700, q);
+      }
+    }
+  }
   onProgress('A táj kifestése…', 0.42);
   await new Promise((r) => setTimeout(r, 0));
   const canvas = document.createElement('canvas');
@@ -271,7 +312,7 @@ export async function buildWorld({ lat, lon, name, size = 102400, res = 1024, te
   return {
     data: { size, res, grid, airfield: { x: field.x, y: field.y, elevation: field.elevation } },
     canvas,
-    info: { name, lat, lon, carrier, imagery: sat.ok / Math.max(1, sat.all), maxHeight: max, frame },
+    info: { name, lat, lon, carrier, site: spot, imagery: sat.ok / Math.max(1, sat.all), maxHeight: max, frame },
     far,
   };
 }

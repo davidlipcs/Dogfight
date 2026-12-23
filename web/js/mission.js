@@ -13,6 +13,8 @@ import { AIPilot, WingmanPilot, steerTowards } from './ai.js';
 import { InstructorPilot } from './autopilot.js';
 import { BANDITS, AIRCRAFT, buildLoadout, missilesFor } from './specs.js';
 import { makeAce, TAUNT, pickLine } from './aces.js';
+import { GroundForces } from './ground.js';
+import { homeDefence, carrierGroup } from './sites.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -81,12 +83,13 @@ export class Mission {
     this.g = game; this.m = m; this.onEnd = onEnd; this.t = 0; this.over = false; this.result = null;
     this.calls = { expected: 0, made: 0, late: 0 }; this.pending = null; this.idTime = 0; this.escortTime = 0; this.phase = 'ingress';
     this.kills = []; this.blueLost = []; this.redLost = [];
-    const g = game, f = g.terrain.airfield, r = this.rnd = rng(Math.floor(Math.random() * 1e9));
+    const g = game, f = this.home = g.opts.carrierStart && g.carrier && g.carrier.active !== false && !m.drill ? { x: g.carrier.x, y: g.carrier.y, elevation: 20 } : g.terrain.airfield, r = this.rnd = rng(Math.floor(Math.random() * 1e9));
     // the fight: 25 km from the base, on the enemy's side of it
     const dir = norm(V(Math.sin(m.bearing ?? 60 * DEG), Math.cos(m.bearing ?? 60 * DEG), 0));
     const lim = g.terrain.half - 12000;
-    const P = this.P = V(clamp(f.x + dir.x * 24000, -lim, lim), clamp(f.y + dir.y * 24000, -lim, lim), 0);
+    const P = this.P = this.fightAt(f, dir, lim);
     this.dir = norm(sub(P, V(f.x, f.y, 0)), dir);
+    if (m.war) this.homeGuns();
     this.area = { x: P.x, y: P.y, r: 20000, engage: 36000 };
     g.nav.zone = { ...this.area }; g.state.missionLine = (m.title || 'BEVETÉS').toUpperCase();   // the HUD's zone mark: the fight
     const p = g.player, start = add(P, mul(this.dir, -16000));
@@ -135,14 +138,14 @@ export class Mission {
     if (m.role === 'wing') {
       const spec = blueSpec(m.leadType || m.playerType), nm = `${m.leadName || (m.callsign || 'VIPER 1-1').replace(/-\d$/, '-1')} (vezér)`;
       const lead = this.lead = onRunway ? onGround(spec, nm, 'lead') : mk(spec, 'blue', add(ref, add(mul(this.dir, 260), mul(side, -180))), hdg, nm);
-      if (!onRunway) { lead.pos.z = ref.z + 20; new LeadPilot(lead, 'wing', m.kind === 'intercept' ? null : this.area); this.blue.push(lead); }
+      if (!onRunway) { lead.pos.z = ref.z + 20; this.pilotFor(lead, 'lead'); this.blue.push(lead); }
       lead.isLead = true;
       g.radio.callsign = (m.callsign || 'VIPER 1-1').replace(/-\d$/, '-2');
     } else if (m.wingman !== false) {
       const spec = blueSpec(m.wingType || m.playerType), nm = `${m.wingName || 'Kísérő'} (2-es)`;
       let w;
       if (onRunway) w = onGround(spec, nm, 'wing');
-      else { w = mk(spec, 'blue', add(ref, add(mul(this.dir, -260), mul(side, 170))), hdg, nm); new WingmanPilot(w, p); this.blue.push(w); }
+      else { w = mk(spec, 'blue', add(ref, add(mul(this.dir, -260), mul(side, 170))), hdg, nm); this.pilotFor(w, 'wing'); this.blue.push(w); }
       if (w) g.wingman = w;
     }
     // more friendly flights (allies), on both sides of yours
@@ -152,7 +155,7 @@ export class Mission {
       let ac = onRunway ? onGround(spec, nm, 'ally') : null;
       if (!ac) {                                                                       // no room on the runway: already in the air
         const pos = add(add(ref, mul(side, (k % 2 ? 1 : -1) * (2500 + 1200 * Math.floor(k / 2)))), mul(this.dir, -800 * Math.floor(k / 2)));
-        ac = mk(spec, 'blue', pos, hdg, nm); new AIPilot(ac, m.allySkill || 'normal', this.area); this.blue.push(ac);
+        ac = mk(spec, 'blue', pos, hdg, nm); this.pilotFor(ac, 'ally'); this.blue.push(ac);
       }
       ac.power = grp.power;
     }
@@ -170,8 +173,10 @@ export class Mission {
     this.spawnRed = (grp, back = 0) => {
       const k = this.redK++;
       const spec = BANDITS[grp.type] || BANDITS.su35;
-      const pos = add(add(P, mul(this.dir, 14000 + back + r() * 5000)), mul(side, ((k % 5) - 2) * 2600));
-      pos.z = Math.max(r() * 3000 + 4000, g.terrain.height(pos.x, pos.y) + 1500);
+      const at = grp.at || (this.guardAt ? this.guardAt(k, grp) : null), zone = grp.area || (this.guardAt && this.guardArea) || this.area;
+      const pos = at ? V(at.x, at.y, 0) : add(add(P, mul(this.dir, 14000 + back + r() * 5000)), mul(side, ((k % 5) - 2) * 2600)), lim3 = g.terrain.half - 4000;
+      pos.x = clamp(pos.x, -lim3, lim3); pos.y = clamp(pos.y, -lim3, lim3);
+      pos.z = at && at.z ? at.z : Math.max(r() * 3000 + 4000, g.terrain.height(pos.x, pos.y) + 1500);
       const ac = mk(spec, 'red', pos, hdg + Math.PI, `${spec.short} ${k + 1}`);
       ac.power = grp.power;
       if (grp.ace) {                                     // the rival (careermode.js): his name, paint and voice
@@ -187,7 +192,7 @@ export class Mission {
       } else if (spec.bomber) {             // bombers head for the base in a straight line; only their escorts fight
         const lim2 = g.terrain.half - 6000, route = [V(f.x, f.y, pos.z), add(V(f.x, f.y, 0), mul(this.dir, -40000))].map((q) => V(clamp(q.x, -lim2, lim2), clamp(q.y, -lim2, lim2), pos.z));
         new TransitPilot(ac, route, 0.7); ac.passive = true;
-      } else new AIPilot(ac, grp.ace ? 'ace' : m.skill || 'normal', this.area);
+      } else new AIPilot(ac, grp.ace ? 'ace' : m.skill || 'normal', zone);
       this.red.push(ac);
       return ac;
     };
@@ -198,6 +203,23 @@ export class Mission {
     this.say('lead', this.briefLine());
     if (m.role === 'wing') this.expect('ack', 10);
     this.render();
+  }
+  // where it is fought: 24 km from the base on the enemy's side (strike.js: at its target; raid.js: on the bombers' way)
+  fightAt(f, dir, lim) { return V(clamp(f.x + dir.x * 24000, -lim, lim), clamp(f.y + dir.y * 24000, -lim, lim), 0); }
+  // the war: your own side's air defence stands around the base (or sails with the carrier)
+  homeGuns() {
+    const g = this.g, w = g.world, skill = { easy: 0.25, normal: 0.55, hard: 0.8, ace: 1 }[this.m.skill] ?? 0.55;
+    if (!w.ground) w.ground = new GroundForces(g.terrain, Math.floor(Math.random() * 1e9), { skill });
+    w.ground.time = w.time;
+    if (w.ground.sites.some((s) => s.home)) return;
+    if (g.opts.carrierStart && g.carrier && g.carrier.active !== false) carrierGroup(w.ground, g.carrier); else homeDefence(w.ground, g.terrain.airfield);
+  }
+  // who flies the jets of your flight once they are up (strike.js: pilots that also bomb)
+  pilotFor(a, kind) {
+    const m = this.m;
+    if (kind === 'lead') new LeadPilot(a, 'wing', m.kind === 'intercept' ? null : this.area);
+    else if (kind === 'wing') new WingmanPilot(a, this.p);
+    else new AIPilot(a, m.allySkill || 'normal', this.area);
   }
   briefLine() {
     const m = this.m, cs = this.g.radio.callsign;
@@ -307,7 +329,7 @@ export class Mission {
         this.say('ace', pickLine(TAUNT.down), 700);
         if (d.killer === this.p) { this.g.hud.splash(`${v.ace.name.toUpperCase()} LELŐVE!`, 'a rivális katapultált – de még visszajöhet', 3); this.g.sounds.play('medal', 0.7); }
       }
-      if (v.raider) { this.bombers.down++; if (this.bombers.down >= this.bombers.n) this.say('awacs', `${this.g.radio.callsign}, Magic, last bomber splashed. Home plate is safe!`, 900); }
+      if (v.raider && this.bombers) { this.bombers.down++; if (this.bombers.down >= this.bombers.n) this.say('awacs', `${this.g.radio.callsign}, Magic, last bomber splashed. Home plate is safe!`, 900); }
       if (this.m.kind === 'intercept' && this.phase === 'war') return;
       if (this.m.kind === 'intercept') {
         // only a shot from your own side is a crime; if the intruder simply crashed, the job is lost, nobody is to blame
@@ -343,10 +365,8 @@ export class Mission {
     }
   }
   handOver(a) {
-    const m = this.m;
-    if (a.crew.kind === 'lead') new LeadPilot(a, 'wing', m.kind === 'intercept' ? null : this.area);
-    else if (a.crew.kind === 'wing') new WingmanPilot(a, this.p);
-    else new AIPilot(a, m.allySkill || 'normal', this.area);
+    this.pilotFor(a, a.crew.kind);
+    if (a.pilot && a.pilot.patrolAlt !== undefined) a.pilot.patrolAlt = Math.max(a.pilot.patrolAlt, this.g.terrain.height(this.P.x, this.P.y) + 4200 + (this.team.indexOf(a) % 3) * 350);          // (handed over just after take-off: up to a proper height)
     if (this.holdAll && !this.weaponsFree && a.pilot) a.pilot.holdFire = true;
   }
   update(dt) {
@@ -358,7 +378,7 @@ export class Mission {
     // the lead's radio calls: tally, engage
     const reds = this.red.filter((a) => a.alive);
     const near = reds.length ? Math.min(...reds.map((a) => len(sub(a.pos, p.pos)))) : 1e9;
-    if (this.phase === 'ingress' && near < 32000) {
+    if (this.phase === 'ingress' && near < (this.mergeAt || 32000)) {
       this.phase = 'merge';
       if (m.kind === 'intercept') { this.say('awacs', `${this.g.radio.callsign}, target bearing ${this.bearingTo(reds[0])}, ${Math.round(near / 1852)} miles. Call tally.`); this.expect('tally', 40); }
       else if (m.role === 'wing') { this.say('lead', `${this.g.radio.callsign.replace(/-\d$/, '-1')}, tally ${reds.length}, engage! Two, cover me.`); this.expect('ack', 8); }
@@ -405,14 +425,20 @@ export class Mission {
       }
     }
     this.twistStep(dt, reds);
-    if ((m.kind !== 'intercept' || this.phase === 'war') && !reds.length && this.red.length && !this.reserveRed.length && !(this.csar && !this.csar.done)) {
-      this.say('awacs', `${this.g.radio.callsign}, picture clean. Good work, RTB.`); this.finish(true, this.phase === 'war' ? 'outbreak' : null); return;
-    }
-    if (m.kind === 'cap' && this.t > (m.minutes || 8) * 60 && !(this.csar && !this.csar.done)) { this.say('awacs', 'CAP time complete, RTB.'); this.finish(true); return; }
-    if (this.t > (m.minutes || 12) * 60 + 300) { this.finish(m.kind === 'cap'); return; }
+    if (this.endStep(dt, reds)) return;
     if (!p.alive && !this.over) this.finish(false, 'killed');
     if (p.ejected && this.g.chute && this.g.chute.landed && !this.over) this.finish(false, 'ejected');
     if (this.t % 1 < dt) this.render();
+  }
+  // is the job done (or out of time)?  true: the mission is over (strike.js and raid.js have their own)
+  endStep(dt, reds) {
+    const m = this.m;
+    if ((m.kind !== 'intercept' || this.phase === 'war') && !reds.length && this.red.length && !this.reserveRed.length && !(this.csar && !this.csar.done)) {
+      this.say('awacs', `${this.g.radio.callsign}, picture clean. Good work, RTB.`); this.finish(true, this.phase === 'war' ? 'outbreak' : null); return true;
+    }
+    if (m.kind === 'cap' && this.t > (m.minutes || 8) * 60 && !(this.csar && !this.csar.done)) { this.say('awacs', 'CAP time complete, RTB.'); this.finish(true); return true; }
+    if (this.t > (m.minutes || 12) * 60 + 300) { this.finish(m.kind === 'cap'); return true; }
+    return false;
   }
   bearingTo(a) { return String(Math.round(((Math.atan2(a.pos.x - this.p.pos.x, a.pos.y - this.p.pos.y) / DEG) + 360) % 360)).padStart(3, '0'); }
   // REQUEST BACKUP: when the enemy outnumbers your side, AWACS sends a pair (more for a big gap), once per sortie
@@ -451,7 +477,7 @@ export class Mission {
       else if (m.twist === 'csar' && !this.twistCsar()) this.twist = { kind: 'none' };
     }
     if (this.bombers) {
-      const f = g.terrain.airfield;
+      const f = this.home;
       for (const a of this.red) {
         if (!a.raider || !a.alive || Math.hypot(a.pos.x - f.x, a.pos.y - f.y) > 4500) continue;
         // over the base: the bombs fall, the bomber turns for home (out of the picture)
@@ -513,7 +539,7 @@ export class Mission {
   finish(won, why = null) {
     if (this.over) return;
     this.over = true;
-    const p = this.p, f = this.g.terrain.airfield;
+    const p = this.p, f = this.home;
     const overEnemy = dot(sub(p.pos, V(f.x, f.y, 0)), this.dir) > 20000;
     const status = p.ejected ? 'ejected' : !p.alive ? 'shot_down' : 'ok';
     const lostOwn = p.ejected || !p.alive;
@@ -523,7 +549,7 @@ export class Mission {
       radio: this.calls.expected ? Math.round(100 * this.calls.made / this.calls.expected) : 100, time: this.t, hpLeft: p.alive ? Math.max(0, p.hp / p.spec.hp) : 0,
       rivalMet: this.red.some((a) => a.ace), rivalDown: !!this.rivalDown, rivalBy: this.rivalBy || null, rivalWon: !!this.rivalWon,
       twist: this.twist ? this.twist.kind : null, bombersThrough: this.bombers ? this.bombers.through : 0, bombersDown: this.bombers ? this.bombers.down : 0,
-      csar: this.csar ? (this.csar.result || 'captured') : null,
+      csar: this.csar ? (this.csar.result || 'captured') : null, ...this.extra(),
     };
     if (this.csar && !this.csar.done) { this.csar.done = true; this.g.guide = null; }
     if (this.embedded) {
@@ -535,6 +561,7 @@ export class Mission {
     this.g.state.subBanner = 'Enter: jelentés (debriefing)';
     this.render();
   }
+  extra() { return {}; }                               // what a strike or a raid adds to the result
   enter() { if (this.over) this.leave(); }
   respawn() { if (this.over || !this.p.alive) { if (!this.over) this.finish(false, 'killed'); this.leave(); } }
   leave() {

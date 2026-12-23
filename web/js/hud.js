@@ -2,7 +2,7 @@
 import { THREE, V, add, sub, mul, dot, len, norm, clamp, DEG, toLocal, xform, angleBetween, headingDeg } from './util.js';
 import { IR, ARH } from './specs.js';
 import { STT, ACM, OFF, SEARCH, gunLead, launchZone, timeToImpact, flyoutTime, rcs, radarRange } from './weapons.js';
-import { impactPoint, roundOf } from './ground.js';
+import { impactPoint, roundOf, guidedReach } from './ground.js';
 
 const GREEN = 'rgba(107,255,133,0.95)', DIM = 'rgba(107,255,133,0.5)', AMBER = '#ffc840', RED = '#ff4d40',
   WHITE = 'rgba(245,245,245,0.95)', ENEMY = 'rgba(255,84,72,0.95)', CYAN = 'rgba(115,217,255,0.95)';
@@ -374,7 +374,7 @@ export class HUD {
         const nm = t.ace ? `★ ${t.ace.name.toUpperCase()}` : t.name.split(' (')[0].toUpperCase();
         this.text(`${nm}${t.bounty ? `  ·  VÉRDÍJ ${t.bounty}` : ''}`, p[0], p[1] - 46 * u, AMBER, 12 * u + 3, 'center', 'Oswald, Impact, sans-serif');
       }
-      else if (t.raider || (t.spec && t.spec.bomber)) this.text('BOMBÁZÓ → BÁZIS', p[0], p[1] - 46 * u, RED, 11 * u + 3, 'center', 'Oswald, Impact, sans-serif');
+      else if (t.raider || (t.spec && t.spec.bomber)) this.text(t.dropped || t.turned ? 'BOMBÁZÓ – hazafelé' : 'BOMBÁZÓ → BÁZIS', p[0], p[1] - 46 * u, RED, 11 * u + 3, 'center', 'Oswald, Impact, sans-serif');
       if (t === this.lockTarget(ac, ac.selectedSpec)) continue;      // drawn by the lock box
       const tri = [[p[0] - 8 * u, p[1] - 20 * u], [p[0] + 8 * u, p[1] - 20 * u], [p[0], p[1] - 10 * u]];
       if (src === 'eye') this.poly(tri, ENEMY);
@@ -467,7 +467,7 @@ export class HUD {
     const sp = ac.selectedSpec;
     this.missilePaths(ac, world, cam);
     if (!sp) return;
-    if (sp.ag) { this.dlz = null; this.agSymbols(ac, sp, world, cam); return; }
+    if (sp.ag) { this.dlz = null; if (sp.guided) this.guidedSymbols(ac, sp, world, cam); else this.agSymbols(ac, sp, world, cam); return; }
     if (sp.guidance === IR && ac.irSeeker.axis) {
       const s = ac.irSeeker, p = this.project(cam, add(ac.pos, mul(s.axis, 2000)));
       if (p) {
@@ -494,7 +494,8 @@ export class HUD {
     if (!ip) { this.text(rocket ? 'RAKÉTA: bukj a cél felé' : 'BOMBA: nincs becsapódási pont', this.w / 2, this.h / 2 + 110 * u, AMBER, 13 * u + 2, 'center'); return; }
     const gf = world.ground;
     let nd = 1e9;
-    if (gf) for (const t of gf.units) if (t.deadAt === null) nd = Math.min(nd, Math.hypot(t.pos.x - ip.pos.x, t.pos.y - ip.pos.y) - t.def.r);
+    let own = 1e9;                                          // how near your own troops are to where it would land
+    if (gf) for (const t of gf.units) if (t.deadAt === null) { const q = Math.hypot(t.pos.x - ip.pos.x, t.pos.y - ip.pos.y) - t.def.r; if (t.team === ac.team) own = Math.min(own, q); else nd = Math.min(nd, q); }
     const onTarget = nd < (rocket ? 7 : 20), col = onTarget ? RED : GREEN;
     const p = this.project(cam, ip.pos), range = Math.hypot(ip.pos.x - ac.pos.x, ip.pos.y - ac.pos.y);
     if (p) {
@@ -508,7 +509,8 @@ export class HUD {
       }
       g.lineWidth = lw;
       this.text(`${(range / 1000).toFixed(1)} km  ${ip.t.toFixed(1)} s`, p[0] + rad + 8 * u, p[1] + 4 * u, col, 11 * u + 2);
-      if (onTarget && blink) this.text(rocket ? 'TŰZ!  (Space)' : 'OLDJ!  (Space)', p[0], p[1] + rad + 22 * u, RED, 15 * u + 4, 'center', 'Oswald, Impact, sans-serif');
+      if (own < (rocket ? 18 : 60)) { if (blink) this.text('SAJÁT CSAPAT! NE OLDJ!', p[0], p[1] + rad + 22 * u, CYAN, 15 * u + 4, 'center', 'Oswald, Impact, sans-serif'); }
+      else if (onTarget && blink) this.text(rocket ? 'TŰZ!  (Space)' : 'OLDJ!  (Space)', p[0], p[1] + rad + 22 * u, RED, 15 * u + 4, 'center', 'Oswald, Impact, sans-serif');
     } else {
       this.edgeArrow(cam, ip.pos, AMBER);
       this.text(rocket ? 'RAKÉTA: a becsapódás a képen kívül – bukj a cél felé' : 'BOMBA: a becsapódás a képen kívül – bukj rá a célra',
@@ -516,21 +518,42 @@ export class HUD {
     }
     if (!rocket && agl < 200 && ip.t < 4 && blink) this.text('TÚL ALACSONY – a repeszek elérhetnek', this.w / 2, this.h / 2 + 135 * u, AMBER, 13 * u + 2, 'center');
   }
-  // the ground targets: red squares, the ones that shoot back amber triangles, with what they are when near
+  // Guided bombs and missiles: a diamond on the target they will fly to (the one you look at; T fixes it), how far it
+  // is, and whether it is in reach from here
+  guidedSymbols(ac, sp, world, cam) {
+    const u = this.u, t = ac.agTarget, blink = Math.floor(this.time * 4) % 2 === 0, cx = this.w / 2, cy = this.h / 2 + 110 * u;
+    if (!t || t.deadAt !== null) { this.text(`${sp.short}: nézz ${sp.guided === 'radar' ? 'egy radar' : sp.guided === 'ship' ? 'egy hajó' : 'egy földi cél'} felé`, cx, cy, AMBER, 13 * u + 2, 'center'); return; }
+    const at = V(t.pos.x, t.pos.y, t.pos.z + t.def.h * 0.5), p = this.project(cam, at), d = Math.hypot(at.x - ac.pos.x, at.y - ac.pos.y), reach = guidedReach(sp, ac.pos.z - t.pos.z, ac.speed), near = sp.ag === 'bomb' ? 1300 : 1600;
+    const f = norm(V(ac.vel.x, ac.vel.y, 0)), off = Math.acos(clamp((f.x * (at.x - ac.pos.x) + f.y * (at.y - ac.pos.y)) / Math.max(d, 1), -1, 1)), aimed = off < (sp.ag === 'bomb' ? 35 : 50) * DEG;
+    const ok = aimed && d < reach && d > near, col = ok ? RED : GREEN;
+    if (p) {
+      const s = 15 * u, g = this.g, lw = g.lineWidth; g.lineWidth = Math.max(2, 2.2 * u);
+      this.poly([[p[0], p[1] - s], [p[0] + s, p[1]], [p[0], p[1] + s], [p[0] - s, p[1]]], col);
+      if (ac.agLock) this.circle(p[0], p[1], s * 1.5, col);
+      g.lineWidth = lw;
+      this.text(`${(t.name || t.def.name).toUpperCase()}  ${(d / 1000).toFixed(1)} km`, p[0], p[1] - s - 9 * u, col, 11 * u + 2, 'center');
+      if (ok && blink) this.text('OLDJ!  (Space)', p[0], p[1] + s + 20 * u, RED, 15 * u + 4, 'center', 'Oswald, Impact, sans-serif');
+      else if (!ok) this.text(d <= near ? 'TÚL KÖZEL – menj tovább' : !aimed ? 'fordulj a cél felé' : `még ${((d - reach) / 1000).toFixed(1)} km  (magasabbról messzebbre repül)`, p[0], p[1] + s + 18 * u, AMBER, 11 * u + 2, 'center');
+    } else this.edgeArrow(cam, at, AMBER);
+  }
+  // the ground targets: red squares, the ones that shoot back amber triangles, with what they are when near; your own
+  // side's blue
   groundMarks(ac, world, cam) {
     const gf = world.ground;
     if (!gf || !this.markers || this.simMode) return;
-    const u = this.u, SHORT = { tank: 'TANK', truck: 'TEHER', sam: 'SAM', aaa: 'LÉGV', radar: 'RADAR', hangar: 'HANGÁR', ship: 'HAJÓ', destroyer: 'ROMBOLÓ', bomber: 'BOMBÁZÓ' };
+    const u = this.u, SHORT = { tank: 'TANK', ifv: 'PÁNCÉLOS', truck: 'TEHER', sam: 'SAM', lsam: 'RAKÉTA', fcr: 'TŰZV. RADAR', aaa: 'LÉGV', radar: 'RADAR', hangar: 'HANGÁR', plant: 'CSARNOK', fuel: 'TARTÁLY', ship: 'HAJÓ', destroyer: 'ROMBOLÓ', flattop: 'HORDOZÓ', bomber: 'BOMBÁZÓ', fighter: 'VADÁSZGÉP' };
+    const THREAT = { sam: 1, lsam: 1, fcr: 1, aaa: 1, destroyer: 1 };
     for (const t of gf.units) {
       if (t.deadAt !== null) continue;
-      const d = len(sub(t.pos, ac.pos));
-      if (d > 14000) continue;
+      const own = t.team === ac.team, d = len(sub(t.pos, ac.pos));
+      if (d > (own ? 9000 : t.def.ship ? 26000 : 14000) || (own && t.site.home && d < 5000 && ac.onGround)) continue;
       const p = this.project(cam, V(t.pos.x, t.pos.y, t.pos.z + t.def.h + 2));
       if (!p) continue;
-      const threat = t.kind === 'sam' || t.kind === 'aaa' || t.kind === 'destroyer', col = threat ? AMBER : ENEMY, k = (d < 3000 ? 7 : 4.5) * u;
-      if (threat) this.poly([[p[0], p[1] - k * 1.2], [p[0] + k, p[1] + k * 0.8], [p[0] - k, p[1] + k * 0.8]], col);
+      const threat = !own && THREAT[t.kind], col = own ? CYAN : threat ? AMBER : ENEMY, k = (d < 3000 ? 7 : 4.5) * u;
+      if (own) this.circle(p[0], p[1], k * 0.9, col);
+      else if (threat) this.poly([[p[0], p[1] - k * 1.2], [p[0] + k, p[1] + k * 0.8], [p[0] - k, p[1] + k * 0.8]], col);
       else this.rect(p[0], p[1], k, k, col);
-      if (d < 4500) this.text(SHORT[t.kind], p[0], p[1] - k - 6 * u, col, 10 * u + 2, 'center');
+      if (d < (t.def.ship ? 9000 : own ? 2500 : 4500)) this.text(own ? 'SAJÁT' : SHORT[t.kind] || '', p[0], p[1] - k - 6 * u, col, 10 * u + 2, 'center');
     }
   }
   // what the selected missile is locked on (radar STT or IR seeker), or null
@@ -664,14 +687,15 @@ export class HUD {
     };
     // in the cockpit the weapon lines go to the top of the screen: the bottom shows the displays
     const yb = this.cockpit ? 92 * u : this.h - 78 * u, parts = ac.weaponKeys().map((k) => {
-      const ag = ac.missileSpec(k).ag, t = `${ag === 'bomb' ? 'BOMBA' : ag === 'rocket' ? 'RAKÉTA' : k} ×${ac.missileCount(k)}${reloadText(k)}`;
+      const ws = ac.missileSpec(k), ag = ws.ag, t = `${ws.guided ? ws.short : ag === 'bomb' ? 'BOMBA' : ag === 'rocket' ? 'RAKÉTA' : k} ×${ac.missileCount(k)}${reloadText(k)}`;
       return k === ac.selected ? `[${t}]` : ` ${t} `;
     });
     this.text(parts.join('   '), this.w / 2, yb, GREEN, fs, 'center');
     this.text(`GUN ${ac.gun.ammo}    FLR ${ac.flares}   CHF ${ac.chaff}`, this.w / 2, yb + lh, GREEN, fs, 'center');
     const sp = ac.selectedSpec;
     let status = '', col = GREEN;
-    if (sp && sp.ag) status = sp.ag === 'bomb' ? 'BOMBA: a kör mutatja, hová esik – ha piros, Space' : 'RAKÉTA: célozz a körrel a célra – ha piros, Space';
+    if (sp && sp.guided) status = `${sp.short}: nézz a célra (T = rögzít) – ha OLDJ! villog, Space`;
+    else if (sp && sp.ag) status = sp.ag === 'bomb' ? 'BOMBA: a kör mutatja, hová esik – ha piros, Space' : 'RAKÉTA: célozz a körrel a célra – ha piros, Space';
     else if (sp && sp.guidance === IR) {
       const s = ac.irSeeker;
       if (s.locked) status = 'AIM-9M: LOCK  (F: elenged)';

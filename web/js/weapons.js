@@ -661,7 +661,7 @@ export function updateBullets(world, dt) {
     for (const ac of targets) {
       if (ac === b.owner || (b.owner && ac.team === b.owner.team)) continue;     // no friendly fire with the gun
       const relEnd = sub(b.pos, ac.pos);
-      if (len(relEnd) > step + 12) continue;
+      if (len(relEnd) > step + (ac.spec.reach || 12)) continue;
       const relStart = sub(old, sub(ac.pos, mul(ac.vel, dt)));
       const p0 = toLocal(ac.quat, relStart), p1 = toLocal(ac.quat, relEnd);
       // the first box the round enters; the part it strikes: the middle of its path through that box

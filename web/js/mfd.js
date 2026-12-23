@@ -411,7 +411,7 @@ export class CockpitDisplays {
     rows.push([`  FLARE ${ac.flares}   CHAFF ${ac.chaff}`, ac.flares ? C.g : C.a]);
     const s = ac.selectedSpec;
     let status = '', col = C.g;
-    if (s && s.ag) { status = s.ag === 'bomb' ? 'BOMBA: CCIP' : `RAKÉTA: ${ac.missileCount(sel)} DB`; col = C.w; }
+    if (s && s.ag) { status = s.guided ? `${s.short}: GPS / LÉZER` : s.ag === 'bomb' ? 'BOMBA: CCIP' : `RAKÉTA: ${ac.missileCount(sel)} DB`; col = C.w; }
     else if (s && s.guidance === IR) {
       const sk = ac.irSeeker;
       const n9 = nameOf(ac, sel);

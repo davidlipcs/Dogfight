@@ -501,6 +501,23 @@ export const LINER = {
   gunPos: [0, 16, 0],
 };
 
+// the heavy bombers of the war (never a player's aircraft): slow, big, with a tail gun where the real one has it, and
+// plenty of flares.  drop: how many bombs they let go of over the target; gunTail: where the tail gun sits
+const heavy = (id, o) => ({ ...LINER, id, model: id, bomber: true, reach: 30, vne: 330, gMax: 2.2, rollRate: 22, rcsFront: 40, rcsSide: 100, thrustDry: o.mass * 3.9, thrustAb: o.mass * 3.9, emptyMass: o.mass * 0.72, internalFuel: o.mass * 0.28,
+  waveDrag: [[0, 0], [o.mach - 0.05, 0], [o.mach, 0.012], [o.mach + 0.05, 0.06], [o.mach + 0.1, 0.16]], cm: { ...LINER.cm, flares: 40, chaff: 40, interval: 0.5 }, tailStrike: 14, irScale: 1.7, ...o });
+export const HEAVIES = {
+  tu95: heavy('tu95', { name: 'Tu-95MS', short: 'Tu-95MS', callsign: 'Bear', mass: 150000, mach: 0.74, wingArea: 290, wingSpan: 50, length: 46, hp: 430, gearHeight: 4.35, cd0: 0.022, drop: 12, gunTail: [0, -23.8, 0.45],
+    hitboxes: [[[0, 0, 0], [1.6, 23, 1.6]], [[0, -2.5, 0.1], [14, 5, 0.7]], [[19.5, -10, -0.5], [6, 4.2, 0.6]], [[-19.5, -10, -0.5], [6, 4.2, 0.6]], [[0, -20.5, 4.6], [0.6, 3.6, 4.6]], [[0, -20.5, 1.2], [7.4, 3, 0.5]]] }),
+  tu22m: heavy('tu22m', { name: 'Tu-22M3', short: 'Tu-22M3', callsign: 'Backfire', mass: 110000, mach: 0.9, wingArea: 180, wingSpan: 29, length: 42, hp: 360, gearHeight: 3.5, cd0: 0.021, drop: 12, gunTail: [0, -21.9, 1.35], rollRate: 34,
+    hitboxes: [[[0, 0, 0], [2.6, 21, 1.4]], [[0, -4, -0.3], [8.5, 5.5, 0.5]], [[11, -9.5, -0.3], [4, 3, 0.4]], [[-11, -9.5, -0.3], [4, 3, 0.4]], [[0, -17.5, 4.4], [0.5, 3.6, 4]], [[0, -18, -0.1], [5.7, 3, 0.4]]] }),
+  h6: heavy('h6', { name: 'H-6K', short: 'H-6K', callsign: 'Badger', mass: 76000, mach: 0.77, wingArea: 165, wingSpan: 33, length: 35, hp: 330, gearHeight: 3.2, cd0: 0.022, drop: 10, gunTail: null,
+    hitboxes: [[[0, 0, 0], [2.8, 17, 1.4]], [[0, -1.5, 0], [8, 5, 0.6]], [[12.2, -6, -0.4], [4.4, 3.2, 0.5]], [[-12.2, -6, -0.4], [4.4, 3.2, 0.5]], [[0, -15, 3.8], [0.5, 3, 3.4]], [[0, -15.5, 0.9], [5.9, 2.6, 0.4]]] }),
+  b52: heavy('b52', { name: 'B-52H', short: 'B-52H', callsign: 'Buff', mass: 170000, mach: 0.78, wingArea: 370, wingSpan: 56, length: 48.5, hp: 520, gearHeight: 3.45, cd0: 0.022, drop: 16, gunTail: null,
+    hitboxes: [[[0, -1, 0], [1.7, 24.5, 1.9]], [[0, 0.5, 1.4], [14, 6.5, 0.8]], [[21, -8, 1.9], [7, 5, 0.7]], [[-21, -8, 1.9], [7, 5, 0.7]], [[0, -21, 5], [0.6, 4, 4.4]], [[0, -22.5, 1], [8.2, 3.2, 0.5]]] }),
+  b1b: heavy('b1b', { name: 'B-1B', short: 'B-1B', callsign: 'Bone', mass: 140000, mach: 0.92, wingArea: 181, wingSpan: 36, length: 44.5, hp: 430, gearHeight: 3.35, cd0: 0.02, drop: 16, gunTail: null, rollRate: 36, rcsFront: 6, rcsSide: 40,
+    hitboxes: [[[0, 0, 0], [2.2, 21.5, 1.5]], [[0, -5, -0.7], [5.5, 8, 1.5]], [[11.5, -6, 0], [6.6, 4, 0.5]], [[-11.5, -6, 0], [6.6, 4, 0.5]], [[0, -18, 4.4], [0.5, 4, 3.4]], [[0, -20.5, 3.4], [6.8, 2.8, 0.4]]] }),
+};
+
 // the enemies fly the same jets with a weaker airframe: less G, slower roll, lower angle of attack limit
 export const BANDITS = {
   f16: { ...F16C, name: 'F-16C (ellenfél)', gMax: 7, rollRate: 190, alphaLimit: 20 },
@@ -519,8 +536,9 @@ export const BANDITS = {
   j20: { ...J20, gMax: 7, rollRate: 180, alphaLimit: 22 },
   f35: { ...F35A, name: 'F-35A (ellenfél)', gMax: 7.2, rollRate: 190, alphaLimit: 24 },
   liner: LINER,
-  // a strategic bomber of the war map's raids (drawn with the airliner model for now): slow, big, unarmed
-  bomber: { ...LINER, id: 'bomber', name: 'Tu-95MS (bombázó)', short: 'Bombázó', callsign: 'Bear', hp: 320, bomber: true },
+  // the strategic bombers; 'bomber' is the one of the arcade waves, the story and the twists
+  ...HEAVIES,
+  bomber: { ...HEAVIES.tu95, id: 'bomber', name: 'Tu-95MS (bombázó)', short: 'Bombázó', hp: 330 },
 };
 export const F16C_BANDIT = BANDITS.f16;
 
@@ -576,22 +594,38 @@ export const AG_WEAPONS = {
     blast: { lethal: 14, radius: 55, damage: 420 }, eject: 3 },
   'LAU-68': { name: 'LAU-68', short: 'RKT', label: 'Hydra 70 rakéta', ag: 'rocket', mass: 121, podMass: 41, rounds: 7, length: 1.9, diameter: 0.36,
     round: HYDRA70 },
+  // guided: they fly to the ground target picked with the nose (T locks it).  laser JDAM: a 500 lb bomb that glides
+  // and follows a moving tank; HARM: a fast missile that homes on radars; Harpoon: skims the waves to a ship
+  'GBU-54': { name: 'GBU-54', short: 'LJDAM', label: 'GBU-54 irányított bomba', ag: 'bomb', guided: 'any', mass: 253, length: 2.35, diameter: 0.273, dragK: 3.9e-5, steerG: 3.2, glide: true,
+    blast: { lethal: 13, radius: 48, damage: 430 }, eject: 3 },
+  'AGM-88': { name: 'AGM-88', short: 'HARM', label: 'AGM-88 HARM (radar ellen)', ag: 'missile', guided: 'radar', mass: 355, length: 4.17, diameter: 0.254, dragK: 2.4e-5, steerG: 12, accel: 95, burn: 7, vmax: 760, range: 32000, loft: 0.16, smoke: 0.7,
+    blast: { lethal: 12, radius: 34, damage: 260 }, eject: 4 },
+  'AGM-84': { name: 'AGM-84', short: 'HARP', label: 'AGM-84 Harpoon (hajó ellen)', ag: 'missile', guided: 'ship', mass: 540, length: 3.85, diameter: 0.34, dragK: 1e-5, steerG: 6, accel: 40, burn: 1e9, vmax: 300, range: 42000, skim: 22, smoke: 0.12,
+    blast: { lethal: 16, radius: 40, damage: 640 }, eject: 4 },
 };
+// twin racks (two bombs on one pylon) and the small glide bombs of the weapon bays (four in the place of one)
+AG_WEAPONS['GBU-39'] = { ...AG_WEAPONS['GBU-54'], name: 'GBU-39', short: 'SDB', label: 'GBU-39 kis siklóbomba', mass: 129, length: 1.8, diameter: 0.19, blast: { lethal: 9, radius: 32, damage: 300 } };
+const rack = (key, n, podMass) => { const r = AG_WEAPONS[key]; return { ...r, name: `${key}x${n}`, rounds: n, podMass, mass: r.mass * n + podMass, round: r }; };
+AG_WEAPONS['GBU-54x2'] = rack('GBU-54', 2, 60); AG_WEAPONS['Mk 82x2'] = rack('Mk 82', 2, 60); AG_WEAPONS['GBU-39x4'] = rack('GBU-39', 4, 40);
 // what goes where for a strike: bombs on the fuselage and the inner wing pair, rocket pods on the next pair,
 // heat missiles stay on the tips; jets with weapon bays carry the bombs inside in place of the radar missiles
-export function agLoadout(spec) {
+// kind (the war's strikes, strike.js): the guided ones take the place of half of the bombs - HARMs against radars,
+// Harpoons against ships, laser JDAMs for the rest.  Without it (free play): plain bombs and rockets.
+export function agLoadout(spec, kind = null) {
   const st = spec.stations || {}, nums = Object.keys(st).map(Number);
   if (!nums.length) return null;
-  const base = { ...(spec.loadouts && spec.loadouts.default) };
+  const base = { ...(spec.loadouts && spec.loadouts.default) },
+    smart = !kind ? 'Mk 82' : spec.bays ? 'GBU-39x4' : 'GBU-54x2', iron = kind ? 'Mk 82x2' : 'Mk 82', first = kind === 'sead' ? 'AGM-88' : kind === 'naval' ? 'AGM-84' : smart;
   if (spec.bays) {
-    for (const n of nums) if (!(spec.pylons[n] || []).includes('AIM-9M')) base[n] = 'Mk 82';
+    let k = 0;
+    for (const n of nums) if (!(spec.pylons[n] || []).includes('AIM-9M')) base[n] = first === 'AGM-84' || k++ >= 2 ? smart : first;      // (a Harpoon does not fit in a bay)
     return base;
   }
   const out = {}, wing = nums.filter((n) => Math.abs(st[n][0]) >= 1.6).sort((a, b) => Math.abs(st[a][0]) - Math.abs(st[b][0]));
-  for (const n of nums) if (Math.abs(st[n][0]) < 1.6) out[n] = 'Mk 82';
+  for (const n of nums) if (Math.abs(st[n][0]) < 1.6) out[n] = kind ? smart : 'Mk 82';
   const pairs = [];
   for (const n of wing) { const last = pairs[pairs.length - 1]; if (last && last.length < 2 && Math.abs(Math.abs(st[last[0]][0]) - Math.abs(st[n][0])) < 0.3) last.push(n); else pairs.push([n]); }
-  pairs.forEach((pr, i) => { for (const n of pr) out[n] = i === 0 ? 'Mk 82' : i === 1 && pairs.length > 2 ? 'LAU-68' : 'AIM-9M'; });
+  pairs.forEach((pr, i) => { for (const n of pr) out[n] = i === 0 ? first : i === 1 && pairs.length > 2 ? (kind === 'sead' || kind === 'naval' ? smart : kind && kind !== 'cas' && kind !== 'army' ? iron : 'LAU-68') : 'AIM-9M'; });
   return out;
 }
 // the defenders: a short range heat-seeking SAM (its own slower motor) and a quad 23 mm anti-aircraft gun
@@ -602,3 +636,15 @@ export const SAM_MISSILE = (() => {
   return m;
 })();
 export const AAA_GUN = { ...M61A1, name: 'ZU-23', rateRpm: 1600, ammo: 1e9, muzzle: 970, damage: 7, dispersionMrad: 4.5, life: 4 };
+// a ship's last line (six barrels, radar aimed) and a long range radar guided SAM (Patriot / S-400 class: it climbs
+// out of its tube, needs its fire control radar until its own seeker sees the target; low flight and beaming beat it)
+export const CIWS_GUN = { ...M61A1, name: 'CIWS', rateRpm: 3000, ammo: 1e9, muzzle: 1050, damage: 6, dispersionMrad: 5, life: 2.6 };
+export const TAIL_GUN = { ...M61A1, name: 'GSh-23', rateRpm: 1500, ammo: 1e9, muzzle: 780, damage: 8, dispersionMrad: 7, life: 2.6 };
+const longSam = (name, o) => {
+  const m = { ...AIM120A, name, mass: 780, propellant: 480, diameter: 0.41, length: 5.3, motor: [[9, 96000]], maxG: 15, cnMax: 10, tvc: 0.3, navGain: 3, guidanceDelay: 1.1, guidanceTime: 60, armTime: 1.6, minRange: 2500,
+    fuseRadius: 7, lethalRadius: 3, damageRadius: 15, damage: 88, seekerRange: 5200, seekerFov: 12, gimbal: 40, ccm: 0.35, notch: 40, loft: false, smoke: 0.95, ...o };
+  m.refArea = Math.PI * (m.diameter / 2) ** 2; m.burnTime = m.motor.reduce((s, p) => s + p[0], 0);
+  return m;
+};
+export const LSAM_MISSILE = longSam('LSAM', {});
+export const NSAM_MISSILE = longSam('NSAM', { mass: 600, propellant: 340, diameter: 0.34, length: 4.7, motor: [[7, 88000]], damage: 92, maxG: 21, cnMax: 14, navGain: 3.4, lethalRadius: 4 });

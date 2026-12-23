@@ -13,7 +13,7 @@ import { addHole, clearHoles, tearOff, mendAll, updateCut, splitOf, PIECES } fro
 import { Sky, SkyEnvironment, FOG, CLOUD, cloudPuffMaterial, cloudPuffAtlas } from './atmo.js';
 import { VolumeClouds, CLOUD_SHADOW } from './vclouds.js';
 import { Post } from './post.js';
-import { GroundView, storeModel, STORE_MODELS } from './ground.js';
+import { GroundView, storeModel, STORE_MODELS } from './groundmodels.js';
 import { WeatherFx, weatherTime, visibility, WEATHER } from './weather.js';
 import { decalCanvas, DECAL_ASPECT } from './paint.js';
 
@@ -1436,7 +1436,14 @@ export class SceneView {
   rand3(s) { const r = this.world.rnd; return V(r.uniform(-s, s), r.uniform(-s, s), r.uniform(-s, s)); }
   handleEvent(kind, d) {
     const fx = this.fx, R = Math.random;
-    if (kind === 'explosion') fx.explosion(d.pos, d.size || 1, { ground: d.ground, kind: d.kind, linger: d.kind === 'crash' ? 24 : d.kind === 'strike' ? 15 : 0 });
+    if (kind === 'explosion') fx.explosion(d.pos, d.size || 1, { ground: d.ground, kind: d.kind, linger: d.smoke || (d.kind === 'crash' ? 24 : d.kind === 'strike' ? 15 : 0) });
+    else if (kind === 'tankfire') {                    // a tank fires: a tongue of flame, the dust it kicks up, a drifting puff
+      if (this.camera.position.distanceTo(d.pos) > 9000) return;
+      const k = d.small ? 0.5 : 1;
+      this.fire.spawn(d.pos, null, 0.1, [2.5 * k, 8 * k], [[1, 0.8, 0.45, 0.95], [1, 0.4, 0.12, 0]], 0, 0, { frame: FRAME.STAR, rot: R() * 6.28 });
+      this.fire.spawn(add(d.pos, mul(d.dir, 3 * k)), mul(d.dir, 24), 0.12, [2 * k, 6 * k], [[1, 0.65, 0.3, 0.8], [0.9, 0.3, 0.1, 0]], 0, 0, { frame: FRAME.FIRE, rot: R() * 6.28 });
+      for (let i = 0; i < (this.quality === 'low' ? 1 : 3); i++) this.smoke.spawn(add(d.pos, mul(d.dir, 2 + i * 2)), add(mul(d.dir, 9), this.rand3(2)), 3 + R() * 2, [2 * k, 9 * k], [[0.72, 0.7, 0.66, 0.55], [0.75, 0.73, 0.7, 0]], 1.4, 0.2, { grow: 1.6 });
+    }
     else if (kind === 'kill') {
       // a jet blown up in the air (not one flown into the ground): a moment after the hit its fuel goes up
       const v = d.victim;
@@ -1666,7 +1673,7 @@ export class SceneView {
       if (!visible) continue;
       // beyond ~14 km a jet is one or two pixels: its 70-120 thousand triangles are not worth drawing
       const dist = ac === player ? 0 : Math.hypot(ac.pos.x - this.camera.position.x, ac.pos.y - this.camera.position.y, ac.pos.z - this.camera.position.z);
-      if (dist > 14000) { v.root.visible = false; continue; }
+      if (dist > (ac.spec.bomber ? 26000 : 14000)) { v.root.visible = false; continue; }
       if (ac === player && !v.screens) this.addInside(ac, v);
       const inside = this.cockpitView && ac === player;
       const layer = inside ? 1 : 0;
@@ -1725,6 +1732,8 @@ export class SceneView {
           const turn = dt * (12 + 45 * Math.min(1, ac.engineSetting));
           if (prop.userData.glb) prop.rotateX(turn); else prop.rotation.y += turn;
         }
+        const props = v.outside.userData.model && v.outside.userData.model.userData.props;
+        if (props) for (const q of props) q.o.rotation.y += q.dir * dt * 38;                  // a bomber's contra-rotating pairs
         const ph = (this.time + v.phase) % 1.2;
         for (const s of v.strobes) s.visible = ph < 0.06 || (ph > 0.18 && ph < 0.24);
       } else for (const s of v.strobes) s.visible = false;
@@ -1760,7 +1769,7 @@ export class SceneView {
     // the ground targets (strike, test flight): built when the world gets them, drawn at the world's time (replay too)
     if (w.ground !== this.groundSrc) {
       if (this.groundView) this.groundView.dispose();
-      this.groundView = w.ground ? new GroundView(w.ground, this.scene, this.terrain) : null; this.groundSrc = w.ground;
+      this.groundView = w.ground ? new GroundView(w.ground, this.scene, this.terrain, this) : null; this.groundSrc = w.ground;
     }
     if (this.groundView) this.groundView.update(w.time, this.camera.position);
 

@@ -1,114 +1,155 @@
-// Strike sortie (career, from the Hadi tábla): bomb a ground target the war map pointed at. It has the same face as
-// Mission (quiet, update, onEvent, render, enter) so Sortie flies it like any other fight; the targets are GroundForces.
-//   army    tank column with its air defence      airbase  bombers parked on the apron, hangars, SAM / AAA
-//   naval   transports and destroyers at sea      sead     the SAM sites and radars only (the way is cleared)
-import { V, add, mul, norm, clamp } from './util.js';
+// The war's strikes (career, from the war map): a real target on the ground or at sea, with everything a sortie has
+// (mission.js: your flight, the radio, fighters that guard it, REQUEST BACKUP).
+//   army     a column on the march with its flak            airbase  parked bombers and fighters, hangars, fuel
+//   cas      your company holds against a tank battalion    factory  the halls of an aircraft plant
+//   naval    a carrier group or transports, at sea          sead     a long range battery: radars and launchers
+// Won when enough of it is destroyed (`need`); after that you may go home or finish the rest: the more, the better
+// for the war (warboard.js applySortie takes destroyed / targets).
+import { V, norm, len, sub, clamp, DEG } from './util.js';
+import { Mission } from './mission.js';
+import { AIPilot } from './ai.js';
 import { GroundForces } from './ground.js';
+import { pickSite, buildTarget, startBattle, SURFACE } from './sites.js';
+import { WingStriker, FlightStriker } from './strikeai.js';
 
 export const STRIKE_KINDS = {
-  army: ['Csapásmérés a csapatokra', 'Harckocsioszlop és légvédelme: bombázd, ami a földön mozog.'],
-  airbase: ['Légibázis támadása', 'A földön álló bombázók és hangárok: tüzelés előtt számolj a légvédelemmel.'],
-  naval: ['Tengeri csapás', 'Szállítóhajók és rombolók a nyílt vízen: a rombolók rakétával védik a köteléket.'],
-  sead: ['Légvédelem-lerombolás (SEAD)', 'Semmisítsd meg a rakétaállásokat és a radarokat, hogy utánad szabad legyen az ég.'],
+  army: ['Csapás a hadoszlopra', 'Harckocsik és teherautók az úton: ha megtámadod, megállnak és szétszóródnak. Számíts gépágyúkra.', 'A HADOSZLOP'],
+  cas: ['Csapataink támogatása', 'A kék jelek a mieink! A piros harckocsik rohamoznak: üsd ki őket, mielőtt áttörnek.', 'A HARCMEZŐ'],
+  airbase: ['Légibázis támadása', 'Bombázók, vadászgépek, hangárok, üzemanyag. A radaros rakéták elől bukj le a dombok mögé.', 'A LÉGIBÁZIS'],
+  naval: ['Tengeri csapás', 'A rombolók rakétái messzire érnek: alacsonyan, a víz felett közelíts. Az AGM–84 messziről is indítható.', 'A HAJÓK'],
+  sead: ['Légvédelem lerombolása (SEAD)', 'A HARM rakéta a radarokra repül. Ha a tűzvezető radar megvan, az indítók vakok.', 'AZ ÜTEG'],
+  factory: ['Gyárbombázás', 'A nagy csarnokokhoz több bomba kell. Erős légvédelem körben.', 'A GYÁR'],
 };
-const GOAL = { army: (u) => u.def.primary, airbase: (u) => u.def.primary, naval: (u) => u.def.primary, sead: (u) => u.kind === 'sam' || u.kind === 'radar' };
+const GOAL = { sead: (u) => u.kind === 'fcr' || u.kind === 'lsam' || u.kind === 'radar', cas: (u) => u.def.armour, factory: (u) => u.kind === 'plant' || u.kind === 'fuel' || u.kind === 'fighter' || u.kind === 'hangar' };
+const NEED = { army: 0.6, cas: 0.75, airbase: 0.5, naval: 0.5, sead: 0.6, factory: 0.5 };
 
-export class StrikeMission {
+export class StrikeMission extends Mission {
   constructor(g, m, onEnd) {
-    this.g = g; this.m = m; this.onEnd = onEnd; this.t = 0; this.over = false; this.result = null; this.quiet = false;
-    this.calls = { expected: 0, made: 0, late: 0 }; this.kills = []; this.blueLost = []; this.redLost = []; this.embedded = true;
-    const f = g.terrain.airfield, b = m.bearing ?? 1, lim = g.terrain.half - 12000, dir = norm(V(Math.sin(b), Math.cos(b), 0));
-    const P = this.P = V(clamp(f.x + dir.x * 26000, -lim, lim), clamp(f.y + dir.y * 26000, -lim, lim), 0);
-    this.dir = norm(V(P.x - f.x, P.y - f.y, 0), dir);
-    const skill = { easy: 0.25, normal: 0.55, hard: 0.8, ace: 1 }[m.skill] ?? 0.55;
-    const gf = this.gf = g.world.ground = new GroundForces(g.terrain, Math.floor(Math.random() * 1e9), { skill });
-    this.type = m.strike || 'army';
-    this.site = this.build(gf, this.type, P);
-    if (m.sam) this.extraSam(gf, this.site, Math.min(3, m.sam));
-    g.nav.zone = { x: this.site.x, y: this.site.y, r: 3000, engage: 9000, label: 'CÉLTERÜLET' };
-    g.state.missionLine = (m.title || 'CSAPÁSMÉRÉS').toUpperCase();
-    this.goal = this.site.units.filter(GOAL[this.type]);
-    this.total = this.goal.length;
-    this.left = this.total;
-    this.panel = document.getElementById('tutorial'); this.panel.hidden = false;
+    super(g, { ...m, kind: 'strike' }, onEnd);
+    this.mergeAt = 17000; this.transit = { r: 13500, z: Math.max(4200, g.terrain.height(this.P.x, this.P.y) + 3400), name: 'A CÉL FELÉ' };
+    g.nav.zone = { x: this.site.x, y: this.site.y, r: this.type === 'cas' ? 3600 : 3000, engage: 12000, label: 'CÉLTERÜLET' };
+    this.area = { x: this.P.x, y: this.P.y, r: 12000, engage: 30000 };
+    this.goal = this.site.units.filter((u) => u.team === 'red' && (GOAL[this.type] || ((q) => q.def.primary))(u));
+    this.total = this.left = this.goal.length; this.need = Math.max(1, Math.ceil(this.total * NEED[this.type]));
+    this.guards = this.site.units.filter((u) => u.team === 'red' && !this.goal.includes(u) && !u.def.primary);
+    this.friends = this.site.units.filter((u) => u.team === 'blue' && u.kind === 'tank');
+    this.firstHit = null; this.airT = null; this.inT = null; this.met = false; this.groundKills = [];
+    g.radio.names.jtac = g.radio.names.jtac || 'JTAC';
+    this.render();
   }
-  build(gf, type, P) {
-    const r = gf.rnd, mkSite = (x, y, name) => { const s = { x, y, units: [], route: null, haltAt: null, name }; gf.sites.push(s); return s; };
-    if (type === 'army') return gf.addStrikeArea(P.x, P.y, 1, { name: 'Harckocsioszlop' });
-    let site;
-    if (type === 'naval') {
-      const [x, y] = gf.findSea(P.x, P.y, 14000);
-      site = mkSite(x, y, 'Hadihajó-kötelék');
-      const yaw = r() * 6.28;
-      [['ship', 0, 0], ['ship', 160, -90], ['ship', -150, -160], ['destroyer', 320, 120], ['destroyer', -330, 90], ['destroyer', 40, 340]].forEach(([k, dx, dy], i) => gf.addUnit(k, site, x + dx * 1.6, y + dy * 1.6, yaw + i * 0.05));
-    } else {
-      const [x, y] = gf.findLand(P.x, P.y, 9000);
-      site = mkSite(x, y, type === 'sead' ? 'Légvédelmi állások' : 'Légibázis');
-      const yaw = r() * 6.28, side = V(Math.cos(yaw), -Math.sin(yaw), 0), fwd = V(Math.sin(yaw), Math.cos(yaw), 0);
-      const at = (s, f) => [x + side.x * s + fwd.x * f, y + side.y * s + fwd.y * f];
-      const put = (k, s, f, yw = yaw) => { const [px, py] = at(s, f); gf.addUnit(k, site, px, py, yw); };
-      if (type === 'airbase') {
-        for (let i = 0; i < 4; i++) put('bomber', -150 + i * 90, 0, yaw + 1.57);
-        put('hangar', -300, 220, yaw); put('hangar', -180, 240, yaw); put('hangar', -60, 260, yaw);
-        put('truck', 120, 160); put('truck', 200, 120);
-        put('sam', 380, 260); put('sam', -520, 80); put('aaa', 260, -140); put('aaa', -330, -160); put('aaa', 30, 420); put('radar', 520, 360);
-      } else {
-        put('sam', 0, 0); put('sam', 420, 160); put('sam', -380, 220); put('sam', 120, 520);
-        put('radar', 220, -140); put('radar', -200, -120); put('aaa', 320, -300); put('aaa', -260, 360); put('truck', 80, 90);
-      }
-    }
-    for (const u of site.units) gf.place(u, gf.time);
-    return site;
+  // the target goes up first: the fight is there.  (the map was built with a fitting place for it: world.js)
+  fightAt(f, dir, lim) {
+    const g = this.g, m = this.m, T = g.terrain, kind = this.type = STRIKE_KINDS[m.strike] ? m.strike : 'army', skill = { easy: 0.25, normal: 0.55, hard: 0.8, ace: 1 }[m.skill] ?? 0.55;
+    const gf = this.gf = g.world.ground = new GroundForces(T, Math.floor(Math.random() * 1e9), { skill }); gf.time = g.world.time;
+    const made = g.worldInfo && g.worldInfo.site && g.worldInfo.site.kind === kind ? g.worldInfo.site : null;
+    let p = made || pickSite((x, y) => T.rawHeight(x, y), T.half, f, m.bearing ?? 1, kind);
+    if (!p) { const x = clamp(f.x + dir.x * 26000, -lim, lim), y = clamp(f.y + dir.y * 26000, -lim, lim), q = SURFACE[kind] === 'sea' ? gf.findSea(x, y, 16000) : gf.findLand(x, y, 9000); p = { x: q[0], y: q[1] }; }
+    const jets = (m.red || []).map((r) => r.type).filter((t) => t !== 'bomber');
+    this.site = buildTarget(gf, kind, p, { dir: norm(V(p.x - f.x, p.y - f.y, 0), dir), size: m.size ?? 1, sams: m.sam || 0, foe: m.foe, raider: m.raider || null, jets: m.parked || jets, carrier: !!m.flattop });
+    this.guardArea = { x: this.site.x, y: this.site.y, r: 8000, engage: 17000 };
+    return V(this.site.x, this.site.y, 0);
   }
-  // the war map's SAM batteries around the target join its defence
-  extraSam(gf, site, n) {
-    for (let i = 0; i < n; i++) {
-      const a = gf.rnd() * 6.28, d = 900 + gf.rnd() * 700, sea = this.type === 'naval';
-      const [x, y] = sea ? gf.findSea(site.x + Math.cos(a) * d, site.y + Math.sin(a) * d, 500) : gf.findLand(site.x + Math.cos(a) * d, site.y + Math.sin(a) * d, 600);
-      const u = gf.addUnit(sea ? 'destroyer' : 'sam', site, x, y, a); gf.place(u, gf.time);
+  briefLine() {
+    const cs = this.g.radio.callsign, B = String(Math.round(((Math.atan2(this.P.x - this.g.player.pos.x, this.P.y - this.g.player.pos.y) / DEG) + 360) % 360)).padStart(3, '0'), km = Math.round(len(sub(this.P, V(this.g.player.pos.x, this.g.player.pos.y, 0))) / 1852);
+    if (this.m.brief) return this.m.brief;
+    const what = { army: 'enemy column on the move', cas: 'troops in contact, they need you now', airbase: 'enemy airfield, aircraft in the open', naval: 'enemy ships', sead: 'surface to air battery', factory: 'aircraft plant' }[this.type];
+    return `${cs}, Magic: your target, ${what}, bearing ${B}, ${km} miles.${this.red.length ? ` ${this.red.length} fighter${this.red.length > 1 ? 's' : ''} guarding it.` : ''} Fence in.`;
+  }
+  // the guards fly a patrol over their target and leave you alone until you come near
+  guardAt(k) { const a = k * 2.1 + 0.6, r = 4500 + k * 900, T = this.g.terrain; const x = this.P.x + Math.sin(a) * r, y = this.P.y + Math.cos(a) * r; return { x, y, z: Math.max(3800 + k * 500, T.height(x, y) + 2600) }; }
+  pilotFor(a, kind) {
+    const p = this.p, o = { site: this.site, gf: this.gf, bombs: this.type === 'sead' || this.type === 'cas' ? 2 : 3, sead: this.type === 'sead', goal: () => this.goal, near: kind === 'wing' ? (this.type === 'naval' ? 30000 : this.type === 'sead' ? 24000 : 12000) : 0, onDrop: (ac, spec) => this.dropCall(ac, spec, kind) };
+    if (kind === 'wing') new WingStriker(a, p).arm(o);
+    else new FlightStriker(a, kind === 'lead' ? 'wing' : this.m.allySkill || 'normal', { x: this.P.x, y: this.P.y, r: 6000, engage: 26000 }).arm(o);
+  }
+  dropCall(ac, spec, kind) { if (this.t - (this.callT || -99) < 9) return; this.callT = this.t; this.say(kind === 'wing' ? 'wing' : kind === 'lead' ? 'lead' : 'awacs', `${kind === 'wing' ? 'Two' : kind === 'lead' ? 'Lead' : ac.name.split(' ')[0]}, ${spec.guided === 'radar' ? 'magnum!' : 'weapon away.'}`, 100); }
+  onEvent(kind, d) {
+    super.onEvent(kind, d);
+    if (kind !== 'groundkill') return;
+    const u = d.unit;
+    if (u.team === 'red') {
+      this.groundKills.push(u.kind);
+      if (d.killer === this.p) { this.mine = (this.mine || 0) + 1; if (this.type === 'cas' && this.mine === 2) this.say('jtac', 'Good hits, good hits! Keep it coming!', 900); }
+      if (u.kind === 'fcr' && this.site.units.some((q) => q.kind === 'lsam' && q.deadAt === null)) { this.say('awacs', `${this.g.radio.callsign}, Magic, their radar is off the air. The launchers are blind!`, 700); this.g.hud.message('A TŰZVEZETŐ RADAR MEGSEMMISÜLT – az indítók vakok', 'good', 4, 'fcr'); }
+    } else if (u.site === this.site && u.kind === 'tank') {
+      const n = this.friends.filter((q) => q.deadAt === null).length;
+      if (n > 0 && n <= 4 && !this.cry) { this.cry = true; this.say('jtac', 'We are losing vehicles down here! We need those bombs now!', 500); this.g.hud.message(`A CSAPATAINK BAJBAN – már csak ${n} harckocsi`, 'bad', 4, 'cas'); }
     }
   }
-  get p() { return this.g.player; }
-  update(dt) {
-    if (this.over) return;
-    this.t += dt;
-    const g = this.g, p = this.p, left = this.goal.filter((u) => u.deadAt === null).length;
+  // the ground side of the sortie; the air side (guards, flight, radio) runs in Mission.update
+  endStep(dt, reds) {
+    const g = this.g, p = this.p, d = Math.hypot(p.pos.x - this.site.x, p.pos.y - this.site.y), B = this.site.battle;
+    if (this.airT === null && !p.onGround) this.airT = this.t;
+    if (this.phase === 'ingress' && d < 13000) this.phase = 'merge';
+    if (this.inT === null && d < 9000) this.inT = this.t;
+    if (this.firstHit === null && this.site.hit) this.firstHit = this.t - (this.airT || 0);
+    if (B && !B.on && (d < 15500 || (this.airT !== null && this.t - this.airT > 150))) {
+      startBattle(this.gf, this.site);
+      this.say('jtac', `${g.radio.callsign}, Axeman One One: troops in contact! Enemy armour two kilometres in front of our line. Friendlies are marked blue. You are cleared hot!`, 300);
+      g.hud.message('A CSATA ELKEZDŐDÖTT – kék = a mieink, piros = az ellenség', 'warn', 6, 'cas');
+    }
+    const left = this.goal.filter((u) => u.deadAt === null).length;
     if (left !== this.left) {
       this.left = left;
-      if (left > 0) g.hud.message(`CÉL MEGSEMMISÍTVE – még ${left}`, 'good', 2.5, 'gk');
+      const got = this.total - left;
+      if (got < this.need) g.hud.message(`CÉL MEGSEMMISÍTVE – még ${this.need - got} kell a győzelemhez`, 'good', 2.5, 'gk'); else if (left > 0 && this.met) g.hud.message(`CÉL MEGSEMMISÍTVE – ${left} maradt`, 'good', 2.5, 'gk');
       this.render();
     }
-    if (!left) { this.finish(true); return; }
-    if (!p.alive || p.ejected) { this.finish(false, 'killed'); return; }
-    if (this.t > 16 * 60) { this.finish(false, 'timeout'); return; }
-    if (Math.floor(this.t) % 2 === 0 && Math.floor((this.t - dt)) % 2 !== 0) this.render();
+    const got = this.total - this.left;
+    if (!this.met && (got >= this.need || (B && B.over === 'won'))) {
+      this.met = true;
+      if (this.left > 0 && !(B && B.over)) {
+        g.hud.splash('A CÉL TELJESÍTVE', 'hazamehetsz – vagy pusztítsd el a maradékot is (Enter: vége)', 2.4); g.sounds.play('medal', 0.5);
+        this.say('awacs', `${g.radio.callsign}, Magic, good effect on target. You are cleared home, or stay and finish the job.`, 700);
+      }
+      this.render();
+    }
+    if (B && B.over && !this.battleEnd) {
+      this.battleEnd = this.t;
+      if (B.over === 'won') { this.say('jtac', 'They are pulling back! Outstanding work, we owe you one!', 400); g.hud.splash('VISSZAVERTÉTEK!', 'az ellenség visszavonul', 2.2); g.sounds.play('medal', 0.6); }
+      else { this.say('jtac', 'We are being overrun... falling back...', 300); g.hud.message('A CSAPATAINKAT LEGYŐZTÉK – elkéstünk', 'bad', 6, 'cas'); }
+    }
+    if (B && this.battleEnd && this.t - this.battleEnd > 3.5) { this.finish(B.over === 'won'); return true; }
+    if (!B && this.left === 0) { this.say('awacs', `${g.radio.callsign}, Magic, target destroyed. RTB.`, 300); this.finish(true); return true; }
+    if (!B && this.met && d > 15000) { this.finish(true); return true; }
+    // out of bombs and on the way home without having done it: the sortie is over
+    if (!this.met && !B && this.inT !== null && d > 21000 && this.bombsLeft() === 0 && !p.onGround) { this.finish(false, 'winchester'); return true; }
+    if (this.t > 17 * 60) { this.finish(this.met, this.met ? null : 'timeout'); return true; }
+    void dt; void reds;
+    return false;
   }
-  onEvent(kind, d) {
-    if (kind === 'groundkill' && d.killer === this.p) this.kills.push(d.unit.def.name);
-    if (kind === 'groundkill' && d.unit.def.primary) this.redLost.push(d.unit.kind);
+  bombsLeft() { return this.p.stations ? this.p.stations.reduce((n, s) => n + (s.loaded && s.spec.ag && s.spec.ag !== 'rocket' ? s.rounds || 1 : 0), 0) : 0; }
+  // (Enter once it is met: over)
+  enter() { if (this.over) this.leave(); else if (this.met && !this.site.battle) this.finish(true); }
+  // help for a strike: when fighters outnumber you or the job is big - a pair with bombs
+  backup() {
+    const g = this.g, p = this.p, cs = g.radio.callsign, say = (t) => g.radio.say('awacs', t, 1200);
+    const reds = this.red.filter((a) => a.alive).length + this.reserveRed.length, blues = this.blue.filter((a) => a.alive).length + (p.alive ? 1 : 0);
+    if (this.backupSent) { say(`${cs}, Magic, negative, all assets committed. You are on your own.`); return; }
+    if (reds <= blues && this.left < 4) { say(`${cs}, Magic, negative. You can handle what is left.`); return; }
+    this.backupSent = true;
+    const n = Math.min(4, Math.max(2, reds - blues + 1)), spec = this.blueSpec(this.m.playerType), back = norm(V(-p.forward.x, -p.forward.y, 0), V(0, -1, 0));
+    for (let i = 0; i < n; i++) {
+      const s = (i - (n - 1) / 2) * 900, x = p.pos.x + back.x * (9000 + i * 400) + back.y * s, y = p.pos.y + back.y * (9000 + i * 400) - back.x * s;
+      const ac = this.mk(spec, 'blue', V(x, y, Math.max(p.pos.z, g.terrain.height(x, y) + 2000)), Math.atan2(-back.x, -back.y), `Erősítés ${i + 1} (${spec.short})`);
+      this.pilotFor(ac, 'ally'); this.blue.push(ac);
+    }
+    say(`${cs}, Magic, copy. ${['Two', 'Three', 'Four'][n - 2]} ${spec.short} with bombs on the way, one minute out.`);
+    g.hud.message(`ERŐSÍTÉS ÚTON: ${n} ${spec.short} bombákkal`, 'good', 5, 'backup');
   }
-  finish(won, why = null) {
-    if (this.over) return;
-    this.over = true;
-    const p = this.p, f = this.g.terrain.airfield;
-    const lostOwn = p.ejected || !p.alive;
-    this.result = { won, why, status: p.ejected ? 'ejected' : !p.alive ? 'shot_down' : 'ok', overEnemy: (this.P.x - f.x) * this.dir.x + (this.P.y - f.y) * this.dir.y > 20000 && true,
-      kills: this.kills.length, killTypes: this.kills, playerType: this.m.playerType, blueLost: lostOwn ? [this.m.playerType] : [], redLost: this.redLost,
-      radio: 100, time: this.t, strike: this.type, targets: this.total, destroyed: this.total - this.left };
-    this.g.hud.message(won ? 'KÜLDETÉS TELJESÍTVE – térj haza' : 'KÜLDETÉS VÉGE', won ? 'good' : 'warn', 6, 'mission');
-    this.render();
-    setTimeout(() => this.leave(), 800);
-  }
-  enter() { if (this.over) this.leave(); }
-  leave() {
-    if (this.left_) return;
-    this.left_ = true;
-    if (this.onEnd) this.onEnd(this.result || { won: false, status: 'abort', kills: 0, blueLost: [], redLost: [], radio: 0 });
+  extra() {
+    const got = this.total - this.goal.filter((u) => u.deadAt === null).length;
+    return { strike: this.type, targets: this.total, destroyed: got, defences: this.guards.filter((u) => u.deadAt !== null).length, firstHit: this.firstHit, bombsLeft: this.bombsLeft(),
+      friendsLeft: this.friends.length ? this.friends.filter((u) => u.deadAt === null).length : undefined, time: this.t - (this.airT || 0), groundKills: this.mine || 0 };
   }
   render() {
-    if (this.quiet) return;
-    const [name, what] = STRIKE_KINDS[this.type] || STRIKE_KINDS.army;
-    this.panel.innerHTML = `<div class="tut-head"><span>${this.m.title || 'Bevetés'}</span></div><h3>${name}</h3><p>${what} Bomba: <kbd>3</kbd>, a célkereszt a HUD-on.</p>
-      <div class="tut-task ${this.over ? 'done' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : 'FELADAT'}</b>Célpont hátra: ${this.left} / ${this.total} · idő: ${Math.max(0, Math.round(16 * 60 - this.t))} s</div>`;
+    if (this.quiet || !this.panel || !this.goal) return;
+    const [name, what] = STRIKE_KINDS[this.type], got = this.total - this.left, B = this.site.battle, reds = this.red.filter((a) => a.alive).length, m = this.m;
+    const task = this.met ? (B ? 'Az ellenség visszavonul' : `Kész! Hazamehetsz, vagy a maradék ${this.left} célt is pusztítsd el`) : `Célok: ${got} / ${this.need} kell · összesen ${this.total}`;
+    const def = this.guards.filter((u) => u.deadAt === null).length;
+    this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${name}</h3><p>${what}</p>
+      <div class="tut-task ${this.over || this.met ? 'done' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : this.met ? 'TELJESÍTVE' : 'FELADAT'}</b>${task}${this.friends.length ? ` · saját harckocsi: ${this.friends.filter((u) => u.deadAt === null).length} / ${this.friends.length}` : ''}</div>
+      <div class="tut-foot">Légvédelem: ${def}${reds ? ` · vadászok: ${reds}` : ''} · <kbd>3</kbd> földi fegyver, <kbd>T</kbd> cél rögzítése, <kbd>Szóköz</kbd> oldás</div>`;
   }
 }
+void AIPilot;

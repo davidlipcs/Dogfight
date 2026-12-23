@@ -14,6 +14,7 @@
 import { V, len, sub, DEG } from './util.js';
 import { Mission } from './mission.js';
 import { StrikeMission } from './strike.js';
+import { RaidMission } from './raid.js';
 import { SPOTS } from './base.js';
 import { Incident, INCIDENT_NAME } from './exam.js';
 import { finalGate, carrierGate } from './timewarp.js';
@@ -159,7 +160,7 @@ export class Sortie {
   // the mission (and with it the flight standing next to you) exists from the start of the take-off
   startMission() {
     if (this.mission || this.drill) return;                  // a drill has no enemy
-    this.mission = new (this.m.kind === 'strike' ? StrikeMission : Mission)(this.g, { ...this.m, groundStart: true, embedded: true }, (r) => this.fightOver(r));
+    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: true, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
     this.mission.quiet = true;
   }
   startFight() {
@@ -281,8 +282,8 @@ export class Sortie {
   transitTarget() {
     const p = this.p, g = this.g;
     if (this.phase === 'fight' && this.mission && this.mission.phase === 'ingress') {
-      const P = this.mission.P;
-      return { x: P.x, y: P.y, z: Math.max(p.pos.z, 5000), r: 26000, name: this.m.kind === 'intercept' ? 'A CÉLPONT FELÉ' : 'A HARC FELÉ' };
+      const P = this.mission.P, tr = this.mission.transit || {};
+      return { x: P.x, y: P.y, z: tr.z || Math.max(p.pos.z, 5000), r: tr.r || 26000, name: tr.name || (this.m.kind === 'intercept' ? 'A CÉLPONT FELÉ' : 'A HARC FELÉ') };
     }
     if (this.phase === 'rtb' && !(this.incident && this.incident.active)) {
       const gate = this.carrier ? carrierGate(g.carrier) : finalGate(this.b.field);
@@ -309,7 +310,7 @@ export class Sortie {
     let body = '';
     if (ph === 'kit') body = '<p>Menj a <b>felszerelés-konténerhez</b> (sárga jelzés), és vedd fel a holmidat. Kitartott <kbd>Shift</kbd> = futás.</p>';
     else if (ph === 'walk') body = this.scramble
-      ? `<p><b>RIADÓ!</b> Fuss a gépedhez (zöld jelzés)! <b>⏱ ${Math.round(this.t)} s</b></p>`
+      ? `<p><b>RIADÓ!</b> Fuss a gépedhez (zöld jelzés)! <b>⏱ ${Math.round(this.t)} s</b></p>${m.kind === 'raid' ? `<div class="tut-task alarm"><b>BOMBÁZÓK</b>${Math.max(0, Math.round((m.arrive || 265) - (m.late || 0) - this.t))} s múlva a bázis felett!</div>` : ''}`
       : `<p>Sétálj a gépedhez (zöld jelzés): <b>${spec.name}</b>.${this.b.walker.kit ? '' : ' <b>De előbb a felszerelés!</b>'}</p>`;
     else if (ph === 'preflight' || ph === 'taxi') {
       body = '<p>Ellenőrzés a pilótafülkéből:</p><ul class="pre">' + this.pre.map((c) => `<li class="${c.ok() ? 'ok' : ''}">${c.ok() ? '☑' : '☐'} ${c.text}</li>`).join('') + '</ul>';
@@ -369,14 +370,18 @@ export class Sortie {
   // the quick log (after the first handwritten one): ready sentences from what happened, still editable
   autoLog(r) {
     const m = this.m, L = [], pick = (a) => a[Math.floor(Math.random() * a.length)];
-    const kind = { sweep: 'légtérfölény', cap: 'légtérvédelmi járőr', intercept: 'légtérrendészet', strike: 'csapásmérés', bfm: 'gyakorló légiharc' }[m.kind] || 'bevetés';
+    const kind = { sweep: 'légtérfölény', cap: 'légtérvédelmi járőr', intercept: 'légtérrendészet', bfm: 'gyakorló légiharc', raid: 'bombázók elfogása', escort: 'bombázóink kísérése' }[m.kind] || { cas: 'csapataink támogatása', army: 'csapás a hadoszlopra', airbase: 'légibázis támadása', naval: 'tengeri csapás', sead: 'légvédelem lerombolása', factory: 'gyárbombázás' }[m.strike] || (m.kind === 'strike' ? 'csapásmérés' : 'bevetés');
     L.push(`${m.title || 'Bevetés'} – ${kind}${this.scramble ? ', riasztásra' : ''}, ${this.p.spec.name} géppel.`);
     if (this.scramble && r.scrambleSec != null) L.push(`A riasztástól a felszállásig ${r.scrambleSec} másodperc telt el.`);
     if (r.why === 'outbreak') L.push('Az azonosítás közben kitört a háború: az AWACS fegyverszabadot adott, és harcba keveredtünk.');
     if (r.why === 'landed') L.push('A bajba jutott személyszállítót a pályáig kísértem, épségben leszállt.');
     if (r.why === 'escaped') L.push('A célpont elhagyta a légterünket, mielőtt odaértem.');
     if (r.kills) L.push(`${r.kills} légi győzelmet arattam (${(r.killTypes || []).join(', ')}).`);
-    else if (m.kind !== 'intercept') L.push('Ezen a bevetésen nem lőttem le ellenséges gépet.');
+    else if (m.kind !== 'intercept' && m.kind !== 'strike') L.push('Ezen a bevetésen nem lőttem le ellenséges gépet.');
+    if (r.strike && r.targets) L.push(`A célterületen ${r.destroyed} célt semmisítettünk meg a ${r.targets}-ból${r.defences ? `, és ${r.defences} légvédelmi állást` : ''}.${r.groundKills ? ` Ebből ${r.groundKills} az enyém.` : ''}`);
+    if (r.friendsLeft !== undefined) L.push(r.won ? `A csapataink kitartottak: ${r.friendsLeft} harckocsijuk maradt.` : 'A csapatainkat nem tudtuk megmenteni.');
+    if (m.kind === 'raid') L.push(r.bombersThrough ? `${r.bombers} bombázó jött, ${r.bombersThrough} átjutott, és bombázta a bázist.` : `${r.bombers} bombázó jött, egyik sem jutott át.`);
+    if (m.kind === 'escort') L.push(r.bombersLost ? `A bombázóinkat kísértük: ${r.bombersLost} odaveszett, ${r.bombersThrough} ledobta a bombáit.` : 'A bombázóinkat kísértük: mindegyik célba ért és hazafordult.');
     if (r.rivalMet) L.push(r.rivalDown ? 'A Fekete Kobra is ott volt – lelőttük, katapultált.' : r.rivalWon ? 'A Fekete Kobra lelőtt. Legközelebb nem hagyom.' : 'A Fekete Kobra is ott volt, de elkerültük egymást.');
     if (r.twist === 'bombers') L.push(r.bombersThrough ? `Bombázók indultak a bázis ellen: ${r.bombersThrough} átjutott.` : 'Bombázók indultak a bázis ellen – mindet feltartóztattuk.');
     if (r.csar) L.push(r.csar === 'rescued' ? 'A társamat lelőtték, de fedeztem, amíg a mentőhelikopter fel nem vette.' : 'A társamat lelőtték, és nem tudtam megvédeni – fogságba esett.');
