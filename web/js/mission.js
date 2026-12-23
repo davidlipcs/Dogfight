@@ -434,7 +434,7 @@ export class Mission {
       this.reinfT += dt;
       if (reds.length <= 1 || this.reinfT > REINFORCE_GAP) {
         const n = Math.min(this.reserveRed.length, 3), grp = this.reserveRed.splice(0, n);
-        for (const gr of grp) this.spawnRed(gr, 6000);
+        for (const gr of grp) reds.push(this.spawnRed(gr, 6000));          // (they count at once: the fight is not over)
         this.reinfT = 0;
         this.say('awacs', `${this.g.radio.callsign}, reinforcements: ${n} more hostile${n > 1 ? 's' : ''} inbound, bearing ${this.bearingTo(this.red[this.red.length - 1])}.`);
       }

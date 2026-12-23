@@ -173,6 +173,9 @@ const AWACS = [
   ['ru', 'baltic', 'A–50 (Baltikum)', 32.2, 56.5], ['ru', 'poland', 'A–50 (Belarusz)', 29.4, 53.6], ['ru', 'blacksea', 'A–50 (Fekete-tenger)', 41.2, 46.6], ['ru', 'arctic', 'A–50 (Kola-félsziget)', 37.4, 67.0],
   ['cn', 'taiwan', 'KJ–2000 (Fucsien)', 116.8, 27.0], ['cn', 'scs', 'KJ–2000 (Hajnan)', 108.6, 20.4],
 ];
+// ... and our own (guard.js): the enemy sends fighters after them
+const AWACS2 = [['us', 'poland', 'E–3 Sentry (Lengyelország)', 19.6, 51.6], ['eu', 'baltic', 'E–3 Sentry (NATO, Baltikum)', 21.4, 55.6], ['us', 'taiwan', 'E–3 Sentry (Tajvan)', 121.0, 23.7], ['us', 'japan', 'E–3 Sentry (Japán)', 140.2, 39.6]];
+const addAwacs2 = (b) => { b.awx = 2; for (const [side, front, name, lon, lat] of AWACS2) b.units.push({ id: b.nextId++, side, kind: 'awacs', name, lon, lat, hp: 100, front, home: { lon, lat }, st: 'hold' }); };
 const addAwacs = (b) => { b.awx = 1; for (const [side, front, name, lon, lat] of AWACS) b.units.push({ id: b.nextId++, side, kind: 'awacs', name, lon, lat, hp: 100, front, home: { lon, lat }, st: 'hold' }); };
 // is one of theirs watching this front?
 export const watched = (b, front, side) => b.units.some((u) => u.kind === 'awacs' && u.front === front && u.side === side);
@@ -208,7 +211,7 @@ export function newBoard(w) {
   for (const [s, f, n, lo, la, hp] of FLEETS) put(s, f, 'fleet', n, lo, la, hp);
   for (const [s, f, n, lo, la] of SAMS) put(s, f, 'sam', n, lo, la, 100);
   for (const [s, n, lo, la] of FACTORIES) put(s, null, 'factory', n, lo, la, 100);
-  addAwacs(b);
+  addAwacs(b); addAwacs2(b);
   for (const id of Object.keys(POWERS)) if (w.powers[id].morale === undefined) w.powers[id].morale = 100;
   return b;
 }
@@ -216,7 +219,7 @@ export function newBoard(w) {
 export function boardOf(w) {
   if (!w.board || w.board.v !== 2) { w.board = newBoard(w); if (w.started) pickOrder(w); }
   for (const id of Object.keys(POWERS)) if (w.powers[id].morale === undefined) w.powers[id].morale = 100;
-  if (!w.board.awx) addAwacs(w.board);                                          // (a war begun before they came)
+  if (!w.board.awx) addAwacs(w.board); if (w.board.awx < 2) addAwacs2(w.board);                                          // (a war begun before they came)
   if (w.board.owed && GEO.ready) { const n = Math.min(12, w.board.owed); w.board.owed = 0; for (let i = 0; i < n; i++) stepBoard(w); }
   return w.board;
 }
@@ -495,7 +498,7 @@ function surrenders(w) {
 // the bombers of each power and how often they come (the new stealth ones are few)
 export const RAIDER = { ru: ['tu95', 'tu22m', 'tu160'], cn: ['h6', 'h20'], us: ['b52', 'b1b', 'b2', 'b21'], eu: ['tornado', 'strike', 'vulcan'] };
 const RAID_K = { tu95: 3, tu22m: 3, tu160: 2, h6: 5, h20: 2, b52: 3, b1b: 3, b2: 2.4, b21: 1.6, tornado: 3, strike: 2, vulcan: 2 };
-export const RAIDER_HU = { tu95: 'Tu–95MSZ', tu22m: 'Tu–22M3', tu160: 'Tu–160M', h6: 'H–6K', h20: 'H–20', b52: 'B–52H', b1b: 'B–1B', b2: 'B–2A Spirit', b21: 'B–21A Raider', tornado: 'Tornado IDS', strike: 'Rafale csapásmérők', vulcan: 'Avro Vulcan', geran: 'Geran–2 drón', kh101: 'H–101 robotrepülő', cj20: 'CJ–20 robotrepülő', il76: 'Il–76 szállítógép', y20: 'Y–20 szállítógép' };
+export const RAIDER_HU = { tu95: 'Tu–95MSZ', tu22m: 'Tu–22M3', tu160: 'Tu–160M', h6: 'H–6K', h20: 'H–20', b52: 'B–52H', b1b: 'B–1B', b2: 'B–2A Spirit', b21: 'B–21A Raider', tornado: 'Tornado IDS', strike: 'Rafale csapásmérők', vulcan: 'Avro Vulcan', hunters: 'vadászgép', geran: 'Geran–2 drón', kh101: 'H–101 robotrepülő', cj20: 'CJ–20 robotrepülő', il76: 'Il–76 szállítógép', y20: 'Y–20 szállítógép' };
 // transports with paratroopers (para.js): what gets through is a new enemy unit behind the front
 export const isDrop = (t) => t === 'il76' || t === 'y20';
 // a swarm: drones or cruise missiles instead of bombers (swarm.js)
@@ -539,6 +542,12 @@ function raidDay(w) {
     if (!list.length) continue;
     let x = rnd(b) * list.reduce((q, e) => q + e.k, 0); const pick = list.find((e) => (x -= e.k) <= 0) || list[0]; launchRaid(w, s, pick.base, pick.t, s === 'cn' ? 'y20' : 'il76', 1);
   }
+  // fighters after our radar planes (guard.js)
+  for (const s of ['ru', 'cn']) {
+    if (w.powers[s].out || b.raids.length >= 7 || b.raids.some((r) => r.type === 'hunters') || w.day < 3 || rnd(b) > 0.055) continue;
+    const L = b.units.filter((t) => t.kind === 'awacs' && t.hp >= 25 && atWar(w, s, t.side)).map((t) => ({ t, base: b.units.filter((u) => u.side === s && u.kind === 'airbase' && working(u)).sort((x, y) => distDeg(x, t) - distDeg(y, t))[0] })).filter((x) => x.base && distDeg(x.base, x.t) < 17);
+    if (L.length) { const x = L[Math.floor(rnd(b) * L.length)]; launchRaid(w, s, x.base, x.t, 'hunters', 2); }
+  }
   for (const r of b.raids) {
     if (r.fresh) { r.fresh = false; continue; }
     if (r.pending) { if (w.day - (r.pendingDay ?? w.day) > 2) raidHits(w, r); continue; }      // an alarm never answered
@@ -549,7 +558,7 @@ function raidDay(w) {
   b.raids = b.raids.filter((r) => !r.done);
 }
 function launchRaid(w, side, base, t, type, eta) {
-  const b = w.board, r = { id: b.nextId++, side, type, n: isDrop(type) ? 4 : type === 'geran' ? 12 + Math.floor(rnd(b) * 5) : isSwarm(type) ? 7 + Math.floor(rnd(b) * 3) : type === 'strike' || type === 'tornado' ? 4 : type === 'b2' || type === 'b21' || type === 'h20' ? 2 : 3, from: { lon: base.lon, lat: base.lat, name: base.name }, to: { lon: t.lon, lat: t.lat }, target: t.id, tside: t.side, tname: t.name, front: t.front, eta, total: eta + 1, day: w.day, fresh: true };
+  const b = w.board, r = { id: b.nextId++, side, type, n: isDrop(type) ? 4 : type === 'hunters' ? 5 : type === 'geran' ? 12 + Math.floor(rnd(b) * 5) : isSwarm(type) ? 7 + Math.floor(rnd(b) * 3) : type === 'strike' || type === 'tornado' ? 4 : type === 'b2' || type === 'b21' || type === 'h20' ? 2 : 3, from: { lon: base.lon, lat: base.lat, name: base.name }, to: { lon: t.lon, lat: t.lat }, target: t.id, tside: t.side, tname: t.name, front: t.front, eta, total: eta + 1, day: w.day, fresh: true };
   placeRaid(b, r); b.raids.push(r);
   if (side === w.player) r.held = true;                          // our own bombers wait for an escort for a while
   return r;
@@ -564,9 +573,9 @@ function raidArrives(w, r) {
   const b = w.board, t = unitOf(b, r.target);
   if (!t || !atWar(w, r.side, r.tside)) { r.done = true; return; }
   const guards = b.units.filter((u) => u.kind === 'sam' && u.side === t.side && working(u) && distDeg(u, t) < 2.4).length + (t.kind === 'fleet' ? 1 : 0);
-  if (rnd(b) < (0.2 + 0.22 * guards) * (STEALTHY[r.type] ? 0.45 : 1)) {
+  if (rnd(b) < (r.type === 'hunters' ? 0.62 : 0.2 + 0.22 * guards) * (STEALTHY[r.type] ? 0.45 : 1)) {
     r.done = true;
-    if (t.side === w.player || r.side === w.player || rnd(b) < 0.4) news(w, 'raidstop', `Légvédelem: ${ADJ[r.side]} ${isSwarm(r.type) ? 'drónokat lőttek le' : isDrop(r.type) ? 'szállítógépeket állítottak meg' : 'bombázókat állítottak meg'} ${t.name} előtt`, t, t.side);
+    if (t.side === w.player || r.side === w.player || rnd(b) < 0.4) news(w, 'raidstop', `Légvédelem: ${ADJ[r.side]} ${isSwarm(r.type) ? 'drónokat lőttek le' : isDrop(r.type) ? 'szállítógépeket állítottak meg' : r.type === 'hunters' ? 'vadászokat vertek vissza' : 'bombázókat állítottak meg'} ${t.name} előtt`, t, t.side);
     morale(w, r.side, -1);
     return;
   }
@@ -587,6 +596,10 @@ function raidHits(w, r, share = 1) {
   r.done = true;
   if (!t) return;
   if (isDrop(r.type)) { landTroops(w, r, t, share); return; }
+  if (r.type === 'hunters') {          // our radar plane is down: that front is blind until the next one comes
+    b.units = b.units.filter((u) => u !== t); b.queue.push({ side: t.side, front: t.front, kind: 'awacs', day: w.day + 14, home: t.home, name: t.name });
+    delete b.support[`${t.front}:${t.side}`]; addSupport(b, t.front, t.side, -0.15, 6); morale(w, t.side, -1.2); news(w, 'lost', `${cap1(ADJ[r.side])} vadászok lelőtték: ${t.name}`, t, r.side); return;
+  }
   const d = (30 + rnd(b) * 22) * (isSwarm(r.type) ? 0.62 : 1);
   t.hp -= d;
   morale(w, t.side, t.kind === 'factory' ? -3 : -1.5);
@@ -599,7 +612,7 @@ function raidHits(w, r, share = 1) {
 // a fresh raid at the player's own units (the career sounds the klaxon for it); the raid waits for the answer
 export function raidOnPlayer(w) {
   const b = w.board; if (!b || !b.raids) return null;
-  return b.raids.find((r) => !r.pending && !r.done && r.tside === w.player && r.eta <= 1 && atWar(w, w.player, r.side) && unitOf(b, r.target)) || null;
+  return b.raids.find((r) => !r.pending && !r.done && r.tside === w.player && r.type !== 'hunters' && r.eta <= 1 && atWar(w, w.player, r.side) && unitOf(b, r.target)) || null;
 }
 // an interception decides a raid: the share of the bombers that got through (0 = none) sets the damage
 export function resolveRaid(w, id, through) {
@@ -608,10 +621,10 @@ export function resolveRaid(w, id, through) {
   const t = unitOf(b, r.target);
   if (through <= 0) {
     r.done = true; morale(w, r.side, -3);
-    news(w, 'raidstop', `Elfogtátok ${r.side === 'cn' ? 'a' : 'az'} ${ADJ[r.side]} ${isSwarm(r.type) ? (r.type === 'geran' ? 'drónrajt' : 'robotrepülőket') : isDrop(r.type) ? 'szállítógépeket' : 'bombázókat'} – ${t ? t.name : 'a cél'} megmenekült`, t || r, w.player);
+    news(w, 'raidstop', `Elfogtátok ${r.side === 'cn' ? 'a' : 'az'} ${ADJ[r.side]} ${isSwarm(r.type) ? (r.type === 'geran' ? 'drónrajt' : 'robotrepülőket') : isDrop(r.type) ? 'szállítógépeket' : r.type === 'hunters' ? 'vadászokat' : 'bombázókat'} – ${t ? t.name : 'a cél'} megmenekült`, t || r, w.player);
   } else if (t) {
     const hp0 = t.hp;
-    raidHits(w, r, through); if (isDrop(r.type)) { /* (the men who jumped are the damage) */ } else if (through < 1) t.hp = Math.min(hp0, t.hp + (hp0 - t.hp) * (1 - through) * 0.8);
+    raidHits(w, r, through); if (isDrop(r.type) || r.type === 'hunters') { /* (the men who jumped are the damage; a radar plane is down or not) */ } else if (through < 1) t.hp = Math.min(hp0, t.hp + (hp0 - t.hp) * (1 - through) * 0.8);
   } else r.done = true;
   b.raids = b.raids.filter((x) => !x.done);
   return t;
@@ -659,7 +672,8 @@ export function applySortie(w, m, r) {
     } else if (u) lines.push(`${u.name} megmenekült, tovább figyel.`);
   } else if (W.type === 'intercept') {
     const rt = (b.raids.find((x) => x.id === W.raid) || {}).type, dp = isDrop(rt), who = isSwarm(rt) ? 'támadó' : 'bombázó', through = r.bombers ? r.bombersThrough / r.bombers : r.won ? 0 : 1, t = resolveRaid(w, W.raid, through);
-    if (t) { mark(t, 0); lines.push(dp ? (through <= 0 ? 'Egyetlen ejtőernyős sem jutott földet.' : through < 0.3 ? 'Aki leugrott, azt a gyalogságunk elfogta.' : `Ellenséges légideszant szállt le ${t.name} mellett – ki kell szorítani onnan.`) : through <= 0 ? `Egyetlen ${who} sem jutott át – ${t.name} épen maradt.` : `A ${who}k ${Math.round(through * 100)}%-a átjutott: ${t.name} most ${Math.max(0, Math.round(t.hp))}%-os.`); }
+    if (t && rt === 'hunters') { mark(t, 0); lines.push(through <= 0 ? `${t.name} a helyén maradt: továbbra is ő irányítja a vadászainkat ezen a fronton.` : `${t.name} odaveszett: két hétig vakon repülünk ezen a fronton.`); if (through <= 0) addSupport(b, front, me, 0.2, 5); }
+    else if (t) { mark(t, 0); lines.push(dp ? (through <= 0 ? 'Egyetlen ejtőernyős sem jutott földet.' : through < 0.3 ? 'Aki leugrott, azt a gyalogságunk elfogta.' : `Ellenséges légideszant szállt le ${t.name} mellett – ki kell szorítani onnan.`) : through <= 0 ? `Egyetlen ${who} sem jutott át – ${t.name} épen maradt.` : `A ${who}k ${Math.round(through * 100)}%-a átjutott: ${t.name} most ${Math.max(0, Math.round(t.hp))}%-os.`); }
   } else if (W.type === 'escort') {
     const q = b.raids.find((x) => x.id === W.raid), t = q && unitOf(b, q.target);
     if (q && t) {
@@ -707,6 +721,7 @@ export function pickOrder(w, navy = !!w.navy) {
   const b = w.board, me = w.player, cand = [], ok = (f) => { const x = frontOf(f); return x && openFront(w, x) && (!navy || x.sea); };
   const add = (k, o) => cand.push({ k: k * (0.75 + rnd(b) * 0.5), o });
   if (FLAGS.escort) for (const r of b.raids) if (r.held && r.side === me && (!navy || (unitOf(b, r.target) || {}).kind === 'fleet')) add(2.4, { type: 'escort', raid: r.id, front: r.front || nearFront(r.to), foe: r.tside });
+  if (!navy) for (const r of b.raids) if (r.type === 'hunters' && r.tside === me) add(2.2, { type: 'intercept', raid: r.id, front: r.front || nearFront(r.to), foe: r.side });
   for (const u of b.units) {
     if (!u.front || !ok(u.front)) continue;
     const rel = sideRel(w, u.side);

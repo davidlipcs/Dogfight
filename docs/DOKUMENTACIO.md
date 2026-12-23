@@ -904,6 +904,16 @@ Minden módban egyformán (az Arcade-ban is).
 * A küldetés végén nincs hazaút és napló (`m.single`, `sortie.js`), rögtön a jelentés jön.
 * A hadi táblán egyszer megjelenik az „Újdonságok a háborúban” ablak (`warui.js` `whatsNew`, `NEWS_V`).
 
+### 6.35 A saját AWACS védelme és a második rivális (`guard.js`, `aces.js`)
+
+* A táblán saját E–3 Sentry gépek is köröznek (`AWACS2`, `b.awx = 2`; a régi mentések is megkapják). Oroszország és Kína néha vadászokat küld ellenük
+  (támadásfajta: `hunters`). Ha senki sem védi meg, az E–3 elveszhet: két hétig gyengébb a támogatás azon a fronton.
+* `GuardMission`: az E–3 a bázis és a front között köröz, a támadók két-három hullámban jönnek, és 230 másodperc után elfogy az üzemanyaguk.
+  40% alatt az E–3 hazafelé fordul. Csillagok: túléli / legalább 70% ép / te is hazaérsz.
+* Az E–3 modellje a `special.js` `sentry` függvénye (Boeing 707 alak, forgó radartányérral).
+* Rivális ász a csendes-óceáni frontokon is van: a Jáde Tigris (`RIVALS.cn`, J–20). Az állása a `rival2` mezőben van, az Eredmények fülön látszik.
+* Javítva (`mission.js`): ha az utolsó két ellenség egyszerre esett ki, a küldetés véget ért az épp érkező erősítés előtt.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1021,6 +1031,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/guard.js` | a saját AWACS (E–3) védelme |
 | `js/single.js` | egyedi küldetések karrier nélkül |
 | `js/ops.js` | hadműveletek: háromlépéses küldetéssorok |
 | `js/para.js` | légideszant elfogása (`ParaMission`), ejtőernyősök (`Troops`) |
@@ -1186,6 +1197,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 77 | Légideszant és harci helikopterek | Il–76 / Y–20 szállítógépek ejtőernyősökkel (ha leérnek, ellenséges csapat a hátunkban), Ka–52 / Z–10 helikopterek a csatákban, saját Apache-ok; két kitüntetés |
 | 78 | Hadműveletek | frontonként indítható háromlépéses hadművelet (Kapunyitás, Páncélököl, Tengerzár, Mélységi csapás) nagy csapással a végén, éremmel; légiriadó-sziréna a bázis közelében |
 | 79 | Egyedi küldetés | a háború 13 küldetése a főmenüből, karrier nélkül, csillagokkal; újdonság-ablak a térképen; javítva: a csapás-küldetés nem lépett tovább a hazaútra, ha maradt célpont |
+| 80 | AWACS védelme, Jáde Tigris | E–3 Sentry modell, új védő küldetés hullámokkal, kínai rivális ász, riválisok az Eredmények között; javítva: túl korán véget érő légi csata |
 
 ---
 

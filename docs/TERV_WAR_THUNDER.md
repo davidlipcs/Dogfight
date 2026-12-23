@@ -115,3 +115,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.8 Légideszant, helikopterek | kész | `ParaMission`, `HeloPilot`, új modellek |
 | 7.9 Hadműveletek | kész | `ops.js`: három küldetésből álló műveletek |
 | 7.10 Egyedi küldetés | kész | `single.js`: háborús küldetések a főmenüből |
+| 7.11 AWACS védelme, második rivális | kész | `guard.js`, `aces.js` `RIVALS` |

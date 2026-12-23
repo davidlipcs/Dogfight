@@ -10,7 +10,7 @@ import { hunterOf } from './strikeai.js';
 const LOW = 1200;                                            // under this height over the ground it does not see you beyond 22 km
 
 // flies an oval; told to run it goes for `exit` as fast as it can, with chaff and flares against what follows it
-class RadarPlanePilot {
+export class RadarPlanePilot {
   constructor(ac, o) { this.ac = ac; this.o = o; this.leg = 0; this.run = false; ac.pilot = this; ac.passive = true; }
   think(world) {
     const ac = this.ac;

@@ -14,7 +14,11 @@ export const ACES = [
   { id: 'hammer', name: 'Pöröly', en: 'Hammer', hello: 'Hammer inbound. Nobody leaves this fight.', paint: { base: 0x5b6340, pattern: 'camo', pc: 0x2f3a24, pc2: 0x6b5a40, pc3: 0x2a2e22 } },
 ];
 export const RIVAL = { id: 'cobra', name: 'Fekete Kobra', en: 'Black Cobra', pilot: 'Volkov őrnagy', hello: 'Black Cobra here. We meet again, fighter.',
-  paint: { base: 0x17191b, pattern: 'flame', pc: 0xb3231a }, portrait: { nation: 'ru', portrait: 1 } };
+  paint: { base: 0x17191b, pattern: 'flame', pc: 0xb3231a }, portrait: { nation: 'ru', portrait: 1 }, acc: 'Fekete Kobrát', award: 'Kobra-vadász', from: 'orosz', jets: ['su35', 'su57'] };
+// ... and the one over the Pacific
+export const RIVAL_CN = { id: 'jade', name: 'Jáde Tigris', en: 'Jade Tiger', pilot: 'Lin ezredes', hello: 'Jade Tiger is listening. Show me what the famous Americans can do.',
+  paint: { base: 0x2a5347, pattern: 'tiger', pc: 0x0e1714 }, portrait: { nation: 'cn', portrait: 2 }, acc: 'Jáde Tigrist', award: 'Tigrisvadász', from: 'kínai', jets: ['j20', 'j20'] };
+export const RIVALS = { ru: RIVAL, cn: RIVAL_CN };
 
 // what an ace says on the radio (English, like everything on the radio)
 export const TAUNT = {

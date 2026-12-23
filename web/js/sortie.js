@@ -16,6 +16,8 @@ import { Mission } from './mission.js';
 import { StrikeMission } from './strike.js';
 import { RaidMission } from './raid.js';
 import { SwarmMission, SWARM } from './swarm.js';
+import { RIVALS } from './aces.js';
+import { GuardMission } from './guard.js';
 import { HuntMission } from './hunt.js';
 import { ParaMission } from './para.js';
 import { SPOTS } from './base.js';
@@ -170,7 +172,7 @@ export class Sortie {
   // the mission (and with it the flight standing next to you) exists from the start of the take-off
   startMission() {
     if (this.mission || this.drill) return;                  // a drill has no enemy
-    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' && this.m.raid && /^(il76|y20)$/.test(this.m.raid.type) ? ParaMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
+    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' && this.m.raid && /^(il76|y20)$/.test(this.m.raid.type) ? ParaMission : this.m.kind === 'raid' && this.m.raid && this.m.raid.type === 'hunters' ? GuardMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
     this.mission.quiet = true;
   }
   startFight() {
@@ -391,9 +393,11 @@ export class Sortie {
     else if (m.kind !== 'intercept' && m.kind !== 'strike') L.push('Ezen a bevetésen nem lőttem le ellenséges gépet.');
     if (r.strike && r.targets) L.push(`A célterületen ${r.destroyed} célt semmisítettünk meg a ${r.targets}-ból${r.defences ? `, és ${r.defences} légvédelmi állást` : ''}.${r.groundKills ? ` Ebből ${r.groundKills} az enyém.` : ''}`);
     if (r.friendsLeft !== undefined) L.push(r.won ? `A csapataink kitartottak: ${r.friendsLeft} harckocsijuk maradt.` : 'A csapatainkat nem tudtuk megmenteni.');
-    if (m.kind === 'raid') L.push(r.bombersThrough ? `${r.bombers} bombázó jött, ${r.bombersThrough} átjutott, és bombázta a bázist.` : `${r.bombers} bombázó jött, egyik sem jutott át.`);
+    if (r.guard !== undefined) L.push(r.guard ? `Az E–3-as állapota a végén ${Math.round(r.guard * 100)}% volt: megvédtük.` : 'Az E–3-ast nem tudtuk megvédeni.');
+    else if (m.kind === 'raid') L.push(r.bombersThrough ? `${r.bombers} bombázó jött, ${r.bombersThrough} átjutott, és bombázta a bázist.` : `${r.bombers} bombázó jött, egyik sem jutott át.`);
     if (m.kind === 'escort') L.push(r.bombersLost ? `A bombázóinkat kísértük: ${r.bombersLost} odaveszett, ${r.bombersThrough} ledobta a bombáit.` : 'A bombázóinkat kísértük: mindegyik célba ért és hazafordult.');
-    if (r.rivalMet) L.push(r.rivalDown ? 'A Fekete Kobra is ott volt – lelőttük, katapultált.' : r.rivalWon ? 'A Fekete Kobra lelőtt. Legközelebb nem hagyom.' : 'A Fekete Kobra is ott volt, de elkerültük egymást.');
+    const ace = (RIVALS[m.foe] || RIVALS.ru).name;
+    if (r.rivalMet) L.push(r.rivalDown ? `A ${ace} is ott volt – lelőttük, katapultált.` : r.rivalWon ? `A ${ace} lelőtt. Legközelebb nem hagyom.` : `A ${ace} is ott volt, de elkerültük egymást.`);
     if (r.twist === 'bombers') L.push(r.bombersThrough ? `Bombázók indultak a bázis ellen: ${r.bombersThrough} átjutott.` : 'Bombázók indultak a bázis ellen – mindet feltartóztattuk.');
     if (r.csar) L.push(r.csar === 'rescued' ? 'A társamat lelőtték, de fedeztem, amíg a mentőhelikopter fel nem vette.' : 'A társamat lelőtték, és nem tudtam megvédeni – fogságba esett.');
     if (this.incident) L.push(`Hazafelé ${INCIDENT_NAME[this.incident.kind]}: ${this.incident.mayday ? 'MAYDAY-t jelentettem, ' : ''}${this.landedOk ? 'és épségben leszálltam.' : 'a gépet nem tudtam megmenteni.'}`);

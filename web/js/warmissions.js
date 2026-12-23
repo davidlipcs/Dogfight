@@ -33,9 +33,11 @@ const CRUISE = { name: 'Robotrepülők elfogása', icon: '🚀', rec: ['f15', 'f
   desc: (c) => `${c.raid.n} db ${RAIDER_HU[c.raid.type]} száz méteren, 770 km/h-val tart ide: ${c.raid.tname}. Vágj eléjük, lockold őket messziről, és ne hagyd, hogy elhúzzanak melletted!` };
 const PARAS = { name: 'Légideszant elfogása', icon: '🪂', rec: ['f15', 'f22', 'f16'], goals: ['Állítsd meg a szállítógépek nagy részét', 'Egy se jusson át', home],
   desc: (c) => `${c.raid.n} db ${RAIDER_HU[c.raid.type]} jön tele ejtőernyősökkel, kísérőkkel, alacsonyan: ${c.raid.tname} közelében akarnak leugrani. Ha leérnek, ellenséges csapat lesz a hátunkban. Lődd le őket, mielőtt kinyílik a rámpa!` };
+const GUARD = { name: 'AWACS védelme', icon: '🛰', rec: ['f22', 'f15', 'f35'], goals: ['Az E–3 élje túl a támadást', 'Legalább 70% épségben maradjon', home],
+  desc: (c) => `Ellenséges vadászok indulnak ${c.raid.tname} ellen: több hullámban jönnek, és csak őt akarják. Az E–3 lassú és fegyvertelen – állj közé és a támadók közé, amíg el nem fogy az üzemanyaguk. Ha elveszítjük, hetekig vakon repülünk ezen a fronton.` };
 // what the card shows for an option (o) - the plain mission, or its swarm version
-export const textOf = (w, o) => { const r = o.raid && w.board.raids.find((x) => x.id === o.raid), t = r && r.type; return o.type === 'intercept' && isSwarm(t) ? { ...MISSIONS.intercept, ...(t === 'geran' ? DRONES : CRUISE) } : o.type === 'intercept' && isDrop(t) ? { ...MISSIONS.intercept, ...PARAS } : MISSIONS[o.type]; };
-export const swarmGoals = (type) => (isDrop(type) ? PARAS : type === 'geran' ? DRONES : CRUISE).goals;
+export const textOf = (w, o) => { const r = o.raid && w.board.raids.find((x) => x.id === o.raid), t = r && r.type; return o.type === 'intercept' && isSwarm(t) ? { ...MISSIONS.intercept, ...(t === 'geran' ? DRONES : CRUISE) } : o.type === 'intercept' && isDrop(t) ? { ...MISSIONS.intercept, ...PARAS } : o.type === 'intercept' && t === 'hunters' ? { ...MISSIONS.intercept, ...GUARD } : MISSIONS[o.type]; };
+export const swarmGoals = (type) => (type === 'hunters' ? GUARD : isDrop(type) ? PARAS : type === 'geran' ? DRONES : CRUISE).goals;
 export const STRIKES = ['cas', 'army', 'airbase', 'naval', 'sead', 'factory'];
 export const isStrike = (t) => STRIKES.includes(t);
 
@@ -74,7 +76,7 @@ export function threatOf(w, o) {
 export function starsOf(type, r) {
   const safe = r.status === 'ok' && (r.hpLeft === undefined || r.hpLeft >= 0.6), won = !!r.won;
   const second = { air: (r.kills || 0) >= 2, cas: (r.friendsLeft ?? 9) >= 4, army: r.time <= 480, airbase: (r.defences || 0) >= 2, factory: (r.defences || 0) >= 2, naval: r.firstHit !== undefined && r.firstHit !== null && r.firstHit <= 300, sead: (r.bombsLeft || 0) >= 1,
-    intercept: (r.bombersThrough || 0) <= (r.swarm ? 2 : 0), escort: (r.bombersLost || 0) === 0, awacs: !!r.surprise }[type];
+    intercept: r.guard !== undefined ? r.guard >= 0.7 : (r.bombersThrough || 0) <= (r.swarm ? 2 : 0), escort: (r.bombersLost || 0) === 0, awacs: !!r.surprise }[type];
   const ok = [won, won && !!second, won && safe];
   return { ok, n: ok.filter(Boolean).length };
 }
