@@ -475,6 +475,7 @@ class Game {
       this.view.rebuildWorld(w.canvas, w.far);
       this.place = place; this.worldInfo = w.info;
       if (this.view.setGeo) this.view.setGeo(w.info);
+      const L = this.view.landmarks; if (L && L.items.length) { if (onProgress) onProgress(`${L.city.name} felépítése…`, 0.99); await Promise.race([L.ready, new Promise((r) => setTimeout(r, 9000))]); }          // (the buildings: citypack.js, houses.js)
     }
     const f = this.terrain.airfield;
     this.nav.base.x = f.x; this.nav.base.y = f.y;

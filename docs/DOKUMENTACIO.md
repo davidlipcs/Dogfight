@@ -1015,6 +1015,24 @@ Minden módban egyformán (az Arcade-ban is).
 
 ---
 
+### 6.46 Városok Blenderben (`citypack.js`, `houses.js`, `tools/blender/city_*.py`)
+
+A nevezetességek és a házak Blenderben készülnek, kódból.
+
+- **Homlokzatlap** (`city_sheet.py`): 48 × 96 m-es valódi dombormű (csúcsíves ablakok, timpanonok, erkélyek, cserepek),
+  szemből lerenderelve. Minden fal ezt használja, így egy egész városhoz egyetlen anyag elég. A `sheet_e.jpg` az éjjel égő ablakok képe.
+- **Nevezetességek** (`city_lib.py` a készlet, `city_<város>.py` a modellek): 74 épület 11 városban, valódi méretekkel. Az árnyékokat
+  a Cycles süti a csúcsszínekbe. Gyártás: `python tools/blender/build_city.py budapest,paris…` → `web/assets/city/<város>.bin`
+  (tömörített; csak az a város töltődik le, ahol a játékos repül). Három részletesség: teljes, távoli (`far`), gyenge gépre (`low`).
+- **Házak** (`city_blocks_sheet.py`, `city_houses.py` → `houses.bin`): 112 × 90 m-es háztömbök utcával, udvarral, fákkal
+  (pesti bérház, párizsi manzárd, londoni sorház, New York, Ázsia, homokszínű, lakótelep, villa, iroda, 9 felhőkarcoló, park,
+  templom, romos tömb), mindegyik három részletességgel.
+- **Városépítés** (`houses.js`): a várost negyedekre osztja, mindegyiknek saját utcairánya van (a folyó mentén a folyóhoz igazodik),
+  kihagyja a vizet, a meredek hegyoldalt, a repteret, a nevezetességeket és a parkokat (`PARKS`); ahol van műholdkép, a zöld és
+  a vízszínű részeket is. 7–42 ezer háztömb. Kirajzolás modulonként egy-egy példányosított hálóval; ha a játék 27 kép/mp alá
+  lassul, a város magától kisebb körben rajzolódik (`pace`).
+- Ha a csomag nem töltődik le vagy a böngésző nem tudja kibontani, a régi, kódból épített nevezetességek látszanak.
+
 ## 7. A modellek (Blender)
 
 ![F/A-18E elölről (Blender-render)](../models/fa18/previews/fa18_front.png)
@@ -1133,6 +1151,8 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/duel.js` | párbaj az ászokkal: a nyolc ász, a párbaj szakaszai, a völgyrepülés |
 | `js/city.js` | fővárosok védelme: célpontok, légvédelem, találatok, a városok szavai |
 | `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (rajzolás, éjszakai fények, Budapest) |
+| `js/citypack.js` | a Blenderben készült városi modellek betöltése, közös anyaguk (éjszakai ablakok, díszkivilágítás, korom) |
+| `js/houses.js` | a házak: városterv, parkok, kirajzolás három részletességgel, romok |
 | `js/landmarks2.js` | a többi világváros nevezetességei (Párizs, London, New York, Tokió…) |
 | `js/newspaper.js` | újságcímlap a kiemelkedő bevetésekről, valódi fotóval |
 | `js/scud.js` | rakétavadászat: ballisztikusrakéta-indítók visszaszámlálással |
@@ -1318,6 +1338,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 90 | Párbaj az ászokkal | nyolc ász sorban, szakaszos főellenfél-csata a hegyek között; a riválisok kihívása a hadi térképen; a legyőzött ász festése a tiéd |
 | 91 | Városvédelem haverokkal | hét város közös védelme a szobában, nappal vagy éjjel, tíz támadás a nevezetességek ellen |
 | 92 | Háborús küldetések haverokkal | légi csata és elfogás a szobával a hadi térképről, az eredmény a gazda háborújába számít |
+| 93 | Városok Blenderben | 74 nevezetesség újraépítve, körülöttük igazi városok: bérházak, sorházak, felhőkarcolók, parkok, éjjel világító ablakok |
 
 ---
 

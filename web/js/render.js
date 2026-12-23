@@ -1787,7 +1787,7 @@ export class SceneView {
       if (this.groundView) this.groundView.dispose();
       this.groundView = w.ground ? new GroundView(w.ground, this.scene, this.terrain, this) : null; this.groundSrc = w.ground;
     }
-    if (this.landmarks) this.landmarks.update(this.camera.position, this.quality === 'low', this.stars.visible, w.time);
+    if (this.landmarks) this.landmarks.update(this.camera.position, this.quality === 'low', this.stars.visible, w.time, this.camera, this.quality, w.ground);
     if (this.groundView) this.groundView.update(w.time, this.lodPoint || this.camera.position);          // (lodPoint: what the targeting camera looks at)
 
     for (const f of w.flares) {
@@ -1823,7 +1823,7 @@ export class SceneView {
   // a real-world map (world.js info) - with a Google key, the photorealistic 3D tiles over it
   setGeo(info) {
     if (this.landmarks) { this.landmarks.dispose(); this.landmarks = null; }
-    if (info && !this.googleKey) this.landmarks = new Landmarks(this.scene, this.terrain, info);          // (Google's 3D cities have their own)
+    if (info && !this.googleKey) this.landmarks = new Landmarks(this.scene, this.terrain, info, this.groundTex && this.groundTex.image);          // (Google's 3D cities have their own)
     if (this.gtiles) { this.gtiles.dispose(); this.gtiles = null; }
     this.geo = info;
     if (info && this.googleKey) this.gtiles = new GoogleTiles(this, this.googleKey, info, this.quality);

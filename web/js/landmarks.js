@@ -5,6 +5,8 @@
 import { THREE } from './util.js';
 import { fuse } from './bombers.js';
 import { builders2, CITIES2 } from './landmarks2.js';
+import { loadPack, cityMaterial, citySheet } from './citypack.js';
+import { Houses, PARKS } from './houses.js';
 
 const PI = Math.PI, STONE = 0xd8d0bf, STONE2 = 0xc4baa6, SLATE = 0x5a4a44, SLATE2 = 0x6d5a50, DARK = 0x4a463f, COPPER = 0x71897c, GOLD = 0xc9a24a, IRON = 0x4b5a55, ROAD = 0x55565a, WHITE = 0xd4d5d0, GREEN = 0x4d7a5c, TILE = 0x9c5a3e;
 const T = (g, x, y, z) => { g.translate(x, y, z); return g; };
@@ -110,17 +112,46 @@ function windows() {
 function wallUV(geo) { const p = geo.attributes.position.array, n = geo.attributes.normal.array, u = geo.attributes.uv.array; for (let i = 0; i < p.length / 3; i++) { const nx = Math.abs(n[i * 3]), ny = Math.abs(n[i * 3 + 1]), roof = Math.abs(n[i * 3 + 2]) > 0.7; u[i * 2] = roof ? 0.004 : (nx > ny ? p[i * 3 + 1] : p[i * 3]) / 48; u[i * 2 + 1] = roof ? 0.004 : p[i * 3 + 2] / 48; } return geo; }
 const flood = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= (0.8 + 0.26 * normal.x + 0.17 * normal.y - 0.22 * max(normal.z, 0.0)) * (1.12 - 0.42 * clamp(position.z / 110.0, 0.0, 1.0));'); };
 const cache = {};
+// what the Blender packs have beyond that: more buildings, and the right way round for some of them
+const BRIDGE = /^(chain|erzsebet|szabadsag|margit)$/, FINE = {};
+export const EXTRA = {
+  budapest: [['heroes', 47.5149, 19.0779, 47, 'Hősök tere'], ['keleti', 47.5003, 19.0842, 97, 'Keleti pályaudvar'], ['market', 47.4869, 19.0586, 148, 'Nagycsarnok'], ['mol', 47.4683, 19.0560, 20, 'MOL Campus', { dim: 1 }]],
+  paris: [['sacrecoeur', 48.8867, 2.3431, 4, 'Sacré-Cœur', { top: 1 }], ['louvre', 48.8611, 2.3352, 117, 'Louvre'], ['invalides', 48.8560, 2.3127, 182, 'Invalidusok temploma']],
+  london: [['tower', 51.5081, -0.0761, 0, 'Tower'], ['gherkin', 51.5145, -0.0803, 0, 'The Gherkin', { dim: 1 }]],
+  newyork: [['rockefeller', 40.7590, -73.9794, 29, 'Rockefeller Center'], ['park432', 40.7616, -73.9719, 29, '432 Park Avenue', { dim: 1 }], ['flatiron', 40.7411, -73.9897, 16, 'Flatiron Building'], ['un', 40.7489, -73.9680, 29, 'ENSZ-székház', { dim: 1 }]],
+  sf: [['coit', 37.8024, -122.4058, 0, 'Coit-torony'], ['ferry', 37.7956, -122.3936, -44, 'Ferry Building'], ['cityhall', 37.7793, -122.4193, -9, 'Városháza']],
+  dubai: [['frame', 25.2355, 55.3003, 100, 'Dubai Frame'], ['emirates', 25.2177, 55.2828, 40, 'Emirates-tornyok', { dim: 1 }], ['museum', 25.2191, 55.2820, 40, 'A Jövő Múzeuma'], ['cayan', 25.0864, 55.1450, 40, 'Cayan-torony', { dim: 1 }]],
+  rio: [['cathedral', -22.9107, -43.1807, 0, 'Szent Sebestyén-székesegyház'], ['lapa', -22.9130, -43.1800, 20, 'Lapa ívei']],
+  warsaw: [['opera', 52.2430, 21.0110, 100, 'Nagyszínház']],
+  taipei: [['office', 25.0400, 121.5119, 180, 'Elnöki palota']],
+  tokyo: [['diet', 35.6759, 139.7449, 0, 'Országgyűlés'], ['metro', 35.6896, 139.6917, 0, 'Tokió városháza', { dim: 1 }], ['sensoji', 35.7140, 139.7967, 0, 'Szenszó-dzsi']],
+};
+const FIX = { budapest: { citadel: -66 }, paris: { arc: 115 }, newyork: { empire: 29 } };
+
 export class Landmarks {
-  constructor(scene, terrain, info) {
+  constructor(scene, terrain, info, ground = null) {
     this.scene = scene; this.T = terrain; this.group = new THREE.Group(); this.items = []; this.night = null; this.day = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xc4c4c4, side: THREE.DoubleSide }); this.lit = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb88a4a, side: THREE.DoubleSide }); this.dark = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4c4438, side: THREE.DoubleSide }); for (const q of [this.lit, this.dark]) q.onBeforeCompile = flood;
-    const c = info && info.frame && cityNear(info.lat, info.lon); this.city = c; if (!c) return; const lim = terrain.half - 600;
-    for (const [kind, lat, lon, yaw, name, o = {}] of c.items) {
+    const c = info && info.frame && cityNear(info.lat, info.lon); this.city = c; if (!c) return; const lim = terrain.half - 600; this.info = info;
+    for (const [kind, lat, lon, yaw, name, o = {}] of [...c.items, ...(EXTRA[c.id] || []).map((i) => [...i.slice(0, 5), { ...(i[5] || {}), extra: 1 }])]) {
       const [x, y] = info.frame.toLocal(lat, lon); if (Math.abs(x) > lim || Math.abs(y) > lim) continue; const f = terrain.airfield; if (f && Math.hypot(x - f.x, y - f.y) < 2200) continue;          // (never on a runway)
-      const glass = GLASSY.test(kind), geo = cache[kind] || (cache[kind] = glass ? wallUV(fuse(BUILD[kind]())) : fuse(BUILD[kind]())); if (glass && !this.pane) { const t = windows(); this.pane = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.day, side: THREE.DoubleSide }); this.paneN = new THREE.MeshBasicMaterial({ map: t.night, side: THREE.DoubleSide }); } const m = new THREE.Mesh(geo, glass ? this.pane : this.day), a = yaw * PI / 180, bridge = /chain|erzsebet|szabadsag|margit/.test(kind), L = bridge ? 190 : 90; let z = -1e9, lo = 1e9; for (const t of [-1, -0.5, 0, 0.5, 1]) { const h = terrain.height(x + Math.sin(a) * L * t, y + Math.cos(a) * L * t); z = Math.max(z, h); lo = Math.min(lo, h); }
-      if (o.s) m.scale.setScalar(o.s); if (o.top) for (let q = 0; q < 24; q++) z = Math.max(z, terrain.height(x + Math.cos(q) * (q * 9), y + Math.sin(q) * (q * 9)));
-      z = o.z !== undefined ? o.z : o.top ? z : bridge ? Math.min(z, terrain.height(x, y) + 9) + 9 : kind === 'palace' || kind === 'citadel' ? z : (z + lo) / 2; m.position.set(x, y, z); m.rotation.z = -a; m.castShadow = true; m.receiveShadow = true; this.group.add(m); this.items.push({ m, x, y, z, name, dim: !!o.dim, glass, far: /arena|parliament/.test(kind) ? 22000 : /eiffel|burj|goldengate|towers|pyramid|taipei101|culture|tokyotower|skytree|varso|rainbow|empire|wtc|shard|salesforce|brooklyn/.test(kind) ? 30000 : 17000 });
+      const bridge = BRIDGE.test(kind), a = yaw * PI / 180, L = bridge ? 190 : 70; let z = -1e9, lo = 1e9; for (const t of [-1, -0.5, 0, 0.5, 1]) { const h = terrain.height(x + Math.sin(a) * L * t, y + Math.cos(a) * L * t); z = Math.max(z, h); lo = Math.min(lo, h); }
+      if (o.top) for (let q = 0; q < 24; q++) z = Math.max(z, terrain.height(x + Math.cos(q) * (q * 9), y + Math.sin(q) * (q * 9)));
+      z = o.z !== undefined ? o.z : o.top ? z : bridge ? Math.min(z, terrain.height(x, y) + 9) + 9 : kind === 'palace' || kind === 'citadel' ? z : (z + lo) / 2;
+      this.items.push({ m: null, kind, x, y, z, yaw, s: o.s || 1, name, dim: !!o.dim, extra: !!o.extra, glass: GLASSY.test(kind), far: /arena|parliament/.test(kind) ? 22000 : /eiffel|burj|goldengate|towers|pyramid|taipei101|culture|tokyotower|skytree|varso|rainbow|empire|wtc|shard|salesforce|brooklyn/.test(kind) ? 30000 : 17000 });
     }
     scene.add(this.group); this.lamps = this.items.length ? this.lights(c, info.frame, terrain) : null; if (this.lamps) { this.lamps.visible = false; this.group.add(this.lamps); }
+    // the models of Blender (citypack.js); without them the simple ones built here
+    this.ready = this.items.length ? Promise.all([loadPack(c.id), loadPack('houses'), citySheet().ready, citySheet('blocks').ready]).then(([p, h]) => { if (this.gone) return; this.pack = p; if (p) this.fine(p); if (h) { this.items = this.items.filter((i) => i.kind !== 'towers'); this.houses = new Houses(scene, terrain, info, c, this.items, ground, h); } for (const i of this.items) if (!i.m && !i.extra) this.plain(i); this.items = this.items.filter((i) => i.m); this.night = null; }) : Promise.resolve();
+  }
+  // from the pack: full and far detail; one material for all, another for those without floodlights
+  fine(p) {
+    this.stone = cityMaterial({ flood: 0.52 }); this.tower = cityMaterial(); this.stone.color.set(0xe2e2e0); this.tower.color.set(0xe6e6e6); const fix = FIX[this.city.id] || {};
+    for (const i of this.items) { const q = p[FINE[i.kind] || i.kind] || (i.kind === 'pyramid' && i.s < 0.6 && p.menkaure); if (!q) continue; const small = i.kind === 'pyramid' && i.s < 0.6 && p.menkaure, g = small || q; i.fine = g; i.m = new THREE.Mesh(g.geo, i.dim ? this.tower : this.stone); if (small) i.s = 1; i.m.scale.setScalar(i.s); this.put(i, fix[i.kind] ?? i.yaw); i.farGeo = p[`${small ? 'menkaure' : i.kind}_f`] ? p[`${small ? 'menkaure' : i.kind}_f`].geo : g.far; i.m.geometry = i.farGeo; i.near = Math.max(700, g.r * 9); }
+  }
+  put(i, yaw) { i.m.position.set(i.x, i.y, i.z); i.m.rotation.z = -yaw * PI / 180; i.m.castShadow = i.m.receiveShadow = true; this.group.add(i.m); }
+  plain(i) {
+    const geo = cache[i.kind] || (cache[i.kind] = i.glass ? wallUV(fuse(BUILD[i.kind]())) : fuse(BUILD[i.kind]())); if (i.glass && !this.pane) { const t = windows(); this.pane = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.day, side: THREE.DoubleSide }); this.paneN = new THREE.MeshBasicMaterial({ map: t.night, side: THREE.DoubleSide }); }
+    i.m = new THREE.Mesh(geo, i.glass ? this.pane : this.day); i.m.scale.setScalar(i.s); this.put(i, i.yaw);
   }
   // the lights of the town at night: one cloud of points, none on the river, rows of lamps along its banks
   lights(c, frame, terrain) {
@@ -150,15 +181,21 @@ export class Landmarks {
     }
   }
   // hit by a bomb: it stays black with soot
-  burn(i) { i.char = true; if (!this.soot) this.soot = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x58524c, side: THREE.DoubleSide }); this.night = null; }
-  update(cam, low, night, t = 0) { if (this.beams) this.sweep(t, low, night); if (!this.items.length) return; if (night !== this.night) { this.night = night; for (const i of this.items) i.m.material = i.char ? (night ? this.dark : this.soot) : i.glass ? (night ? this.paneN : this.pane) : night ? (i.dim ? this.dark : this.lit) : this.day; if (this.lamps) this.lamps.visible = night; } const k = low ? 0.55 : 1; for (const i of this.items) i.m.visible = Math.hypot(i.x - cam.x, i.y - cam.y, i.z - cam.z) < i.far * k; }
-  dispose() { this.scene.remove(this.group); if (this.lamps) { this.lamps.geometry.dispose(); this.lamps.material.dispose(); this.lamps = null; } this.day.dispose(); this.lit.dispose(); this.dark.dispose(); if (this.pane) { this.pane.dispose(); this.paneN.dispose(); this.pane = null; } if (this.beams) { this.beamGeo.dispose(); this.beamMat.dispose(); this.beams = null; } if (this.soot) this.soot.dispose(); this.items = []; }
+  burn(i) { i.char = true; if (i.fine) { if (!this.burnt) this.burnt = cityMaterial({ soot: true }); } else if (!this.soot) this.soot = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x58524c, side: THREE.DoubleSide }); this.night = null; }
+  update(cam, low, night, t = 0, camera = null, quality = 'medium', units = null) {
+    if (this.beams) this.sweep(t, low, night); if (this.houses && camera) this.houses.update(camera, quality, night, t, units); if (!this.items.length) return;
+    if (night !== this.night) { this.night = night; for (const m of [this.stone, this.tower, this.burnt]) if (m) m.userData.night(night ? 1 : 0); for (const i of this.items) if (i.m) i.m.material = i.fine ? (i.char ? this.burnt : i.dim ? this.tower : this.stone) : i.char ? (night ? this.dark : this.soot) : i.glass ? (night ? this.paneN : this.pane) : night ? (i.dim ? this.dark : this.lit) : this.day; if (this.lamps) this.lamps.visible = night; }
+    const k = low ? 0.55 : 1; for (const i of this.items) { if (!i.m) continue; const d = Math.hypot(i.x - cam.x, i.y - cam.y, i.z - cam.z); i.m.visible = d < i.far * k; if (i.fine && i.m.visible) i.m.geometry = low ? (d < i.near * 0.28 ? i.farGeo : i.fine.low) : d < i.near ? i.fine.geo : i.farGeo; }
+  }
+  dispose() { this.gone = true; if (this.houses) { this.houses.dispose(); this.houses = null; } this.scene.remove(this.group); if (this.lamps) { this.lamps.geometry.dispose(); this.lamps.material.dispose(); this.lamps = null; } if (this.pack) for (const k in this.pack) { this.pack[k].geo.dispose(); this.pack[k].far.dispose(); this.pack[k].low.dispose(); } for (const m of [this.day, this.lit, this.dark, this.soot, this.stone, this.tower, this.burnt]) if (m) m.dispose(); if (this.pane) { this.pane.dispose(); this.paneN.dispose(); this.pane = null; } if (this.beams) { this.beamGeo.dispose(); this.beamMat.dispose(); this.beams = null; } this.items = []; }
 }
 // the river of a city on the painted ground: g the canvas, W its size in pixels, half the map's half size in metres
 export function paintCity(g, W, half, frame, lat, lon) {
   const c = cityNear(lat, lon); if (!c || c.id === 'giza') return; const k = W / (2 * half), P = (q) => { const [x, y] = frame.toLocal(q[0], q[1]); return [(x + half) * k, (half - y) * k]; }, line = (L, w, col) => { g.strokeStyle = col; g.lineWidth = Math.max(1, w * k); g.lineJoin = g.lineCap = 'round'; g.beginPath(); L.map(P).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
   // the town itself: greyish blocks, denser towards the middle
   const [cx, cy] = P([c.lat, c.lon]); let s = 5; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); const G = g.createRadialGradient(cx, cy, 800 * k, cx, cy, 9500 * k); G.addColorStop(0, 'rgba(86,83,77,.95)'); G.addColorStop(0.6, 'rgba(84,83,74,.76)'); G.addColorStop(1, 'rgba(80,86,64,0)'); g.fillStyle = G; g.fillRect(cx - 9500 * k, cy - 9500 * k, 19000 * k, 19000 * k);
-  for (let i = 0; i < 16000; i++) { const a = R() * 6.283, d = 8600 * Math.sqrt(R()) * (0.35 + 0.65 * R()), v = R(); g.fillStyle = v < 0.45 ? 'rgba(104,74,62,.6)' : v < 0.75 ? 'rgba(116,111,103,.6)' : 'rgba(58,68,46,.6)'; g.fillRect(cx + Math.cos(a) * d * k, cy + Math.sin(a) * d * k, (22 + 46 * R()) * k, (22 + 46 * R()) * k); }
+  for (let i = 0; i < 16000; i++) { const a = R() * 6.283, d = 8600 * Math.sqrt(R()) * (0.35 + 0.65 * R()), v = R(); g.fillStyle = v < 0.4 ? 'rgba(98,95,90,.4)' : v < 0.8 ? 'rgba(112,109,102,.4)' : 'rgba(74,80,60,.4)';          // (the houses themselves: houses.js)
+    g.fillRect(cx + Math.cos(a) * d * k, cy + Math.sin(a) * d * k, (22 + 46 * R()) * k, (22 + 46 * R()) * k); }
+  for (const [la, lo, yaw, w, l] of PARKS[c.id] || []) { const [x, y] = P([la, lo]); g.save(); g.translate(x, y); g.rotate(yaw * PI / 180); g.fillStyle = 'rgba(70,86,46,.92)'; g.fillRect(-w / 2 * k, -l / 2 * k, w * k, l * k); g.restore(); }
   for (const r of c.waters) line(r.pts, r.width + 90, 'rgb(84,84,72)'); for (const r of c.waters) line(r.pts, r.width, 'rgb(48,64,66)'); for (const L of c.islands || []) line(L, c.iw, 'rgb(56,76,42)');
 }
