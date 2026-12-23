@@ -56,8 +56,10 @@ export function weatherOf(w, front) {
 // the bombers a pilot may take on a strike (from first lieutenant on; they take off from a land base with fighters around them)
 export const HEAVY_US = { b2: 'lopakodó: a radarok csak közelről látják · 12 JDAM (tartsd nyomva a Szóközt: 12 külön célra) + 1 bunkerromboló', b21: 'a legújabb lopakodó · 8 JDAM + 2 robotrepülő',
   b1b: 'gyors, utánégetős · 8 JDAM + 2 robotrepülő + 28 bomba sorozatban', b52: 'lassú óriás · 6 robotrepülő messziről + 4 JDAM + 36 bombás szőnyeg' };
+const HEAVY_EU = { tornado: 'mélyrepülő csapásmérő: 2 Taurus robotrepülő + 4 lézeres JDAM', vulcan: 'a visszahívott veterán: 21 bomba sorozatban' };
+export const heavyOf = (side) => (side === 'eu' ? HEAVY_EU : HEAVY_US);
 export const HEAVY_RANK = 1;
-const HEAVY_REC = { airbase: ['b2', 'b21', 'b52', 'b1b'], factory: ['b2', 'b21', 'b52', 'b1b'], army: ['b52', 'b1b'], sead: ['b2', 'b21'], naval: ['b52', 'b1b'], cas: ['b1b'] };
+const HEAVY_REC = { airbase: ['b2', 'b21', 'b52', 'b1b', 'tornado', 'vulcan'], factory: ['b2', 'b21', 'b52', 'b1b', 'tornado'], army: ['b52', 'b1b'], sead: ['b2', 'b21'], naval: ['b52', 'b1b'], cas: ['b1b'] };
 export const heavyRec = (type, k) => (HEAVY_REC[type] || []).includes(k);
 
 // what the card needs to know about an option { type, unit, raid, front, foe }

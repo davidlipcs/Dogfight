@@ -257,7 +257,9 @@ function news(w, kind, text, at = null, side = null) {
 export const opNews = (w, kind, text, at, side) => news(w, kind, text, at, side);
 export function cutUnit(w, u, d) { u.hp -= d; if (u.kind !== 'army' && u.kind !== 'fleet') u.hp = Math.max(4, u.hp); if (u.kind === 'sam' && u.hp <= 30) u.off = true; }
 export function gone(w) { const b = w.board; for (const u of b.units.filter((x) => (x.kind === 'army' || x.kind === 'fleet') && x.hp <= 0)) destroyed(w, u); b.units = b.units.filter((x) => (x.kind !== 'army' && x.kind !== 'fleet') || x.hp > 0); }
-export function morale(w, side, d) { const P = w.powers[side]; if (P && !P.out) P.morale = clamp((P.morale ?? 100) + d, 0, 100); }
+// (w.mod: a war may make a side stronger or stubborner: hungary.js)
+const modOf = (w, k, side) => ((w.mod && w.mod[k]) || {})[side] ?? 1;
+export function morale(w, side, d) { if (d < 0) d *= modOf(w, 'grit', side); const P = w.powers[side]; if (P && !P.out) P.morale = clamp((P.morale ?? 100) + d, 0, 100); }
 
 // ------------------------------------------------------------------ a day of the war
 const dirTo = (a, b) => { const c = Math.max(0.15, Math.cos(a.lat * D2R)), x = dlon(b.lon, a.lon) * c, y = b.lat - a.lat, d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d, c }; };
@@ -283,7 +285,7 @@ export function addSupport(b, front, side, v, days) { b.support[`${front}:${side
 function power(w, u) {
   const b = w.board, base = b.units.some((x) => x.kind === 'airbase' && x.side === u.side && x.front === u.front && working(x));
   const off = b.offensive && b.offensive.front === u.front && b.offensive.side === u.side ? 0.28 : 0;
-  return Math.max(4, u.hp) * QUAL[u.side] * (1 + sup(b, u.front, u.side) + off + (base ? 0.1 : -0.12));
+  return Math.max(4, u.hp) * QUAL[u.side] * (u.front === w.home && w.day < 20 ? Math.min(1.2, modOf(w, 'home', u.side)) : modOf(w, u.front === w.home ? 'home' : 'might', u.side)) * (1 + sup(b, u.front, u.side) + off + (base ? 0.1 : -0.12));
 }
 
 export function stepBoard(w) {
@@ -321,7 +323,7 @@ function offensives(w) {
     if (mine.length && foes.length) cand.push({ front: f.id, side: s, kind });
   }
   if (!cand.length) return;
-  const c = cand[Math.floor(rnd(b) * cand.length)];
+  const near = w.home && rnd(b) < 0.5 ? cand.filter((x) => x.front === w.home) : [], c = near[0] || cand[Math.floor(rnd(b) * cand.length)];
   b.offensive = { ...c, from: w.day, until: w.day + 4 + Math.floor(rnd(b) * 3) };
   const at = b.units.find((u) => u.front === c.front && u.side === c.side && u.kind === c.kind);
   news(w, 'offensive', `${cap1(ADJ[c.side])} nagyoffenzíva ${FRONT_IN[c.front]}!`, at, c.side);
@@ -612,7 +614,7 @@ function raidHits(w, r, share = 1) {
 // a fresh raid at the player's own units (the career sounds the klaxon for it); the raid waits for the answer
 export function raidOnPlayer(w) {
   const b = w.board; if (!b || !b.raids) return null;
-  return b.raids.find((r) => !r.pending && !r.done && r.tside === w.player && r.type !== 'hunters' && r.eta <= 1 && atWar(w, w.player, r.side) && unitOf(b, r.target)) || null;
+  return b.raids.find((r) => !r.pending && !r.done && r.tside === w.player && r.type !== 'hunters' && r.eta <= 1 && (!w.guard || w.guard.includes(r.front)) && atWar(w, w.player, r.side) && unitOf(b, r.target)) || null;
 }
 // an interception decides a raid: the share of the bombers that got through (0 = none) sets the damage
 export function resolveRaid(w, id, through) {
@@ -734,7 +736,8 @@ export function pickOrder(w, navy = !!w.navy) {
     }
   }
   for (const f of FRONTS) if (ok(f.id)) { const e = enemiesAt(w, f.id); add(b.offensive && b.offensive.front === f.id ? 2.3 : 1.1, { type: 'air', front: f.id, foe: e[Math.floor(rnd(b) * e.length)] }); }
-  if (w.day < 1) for (const c of cand) if (c.o.type === 'air') c.k *= ['baltic', 'arctic', 'atlantic', 'poland'].includes(c.o.front) ? 9 : 1;        // the first order is an air battle near home: what the training was for
+  if (w.guard) for (const c of cand) if (w.guard.includes(c.o.front)) c.k *= c.o.front === w.home ? 1.7 : 1.3;          // (near home first)
+  if (w.day < 1) for (const c of cand) if (c.o.type === 'air') c.k *= (w.home ? [w.home] : ['baltic', 'arctic', 'atlantic', 'poland']).includes(c.o.front) ? 9 : 1;        // the first order is an air battle near home: what the training was for
   cand.sort((x, y) => y.k - x.k);
   b.order = cand.length ? { ...cand[0].o, day: w.day } : null;
   return b.order;

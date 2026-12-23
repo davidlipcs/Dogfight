@@ -221,7 +221,7 @@ function checkOut(w) {
   }
   // the end: everybody left is allied (or at peace) with everybody else
   const left = POWER_IDS.filter((id) => !w.powers[id].out);
-  const fighting = left.some((a) => left.some((b) => a < b && atWar(w, a, b)));
+  const fighting = w.goal ? !w.powers[w.goal].out : left.some((a) => left.some((b) => a < b && atWar(w, a, b)));          // (goal: the one enemy of this war, hungary.js)
   if (!fighting && !w.over) {
     w.over = { day: w.day, winners: left, player: left.includes(w.player) };
     log(w, left.includes(w.player) ? 'A HÁBORÚ VÉGET ÉRT – GYŐZTETEK!' : 'A HÁBORÚ VÉGET ÉRT – a te oldalad elveszítette a háborút.');

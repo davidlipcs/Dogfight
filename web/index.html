@@ -325,6 +325,9 @@
   #frontbar b { letter-spacing: .03em; } #frontbar span { margin-left: 8px; font: 500 12.5px var(--body); color: #b9c6ce; } #frontbar span b { color: #ffd76a; } #frontbar .fb { display: grid; grid-template-columns: auto 1fr 40px; gap: 8px; align-items: center; } #frontbar small { font: 600 12px var(--display); color: #b9c6ce; }
   #frontbar i { height: 9px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; } #frontbar u { display: block; height: 100%; background: #46c463; transition: width .5s; } #frontbar .mid u { background: #e79a22; } #frontbar .low u { background: #d8402f; } #frontbar.alarm { border-color: #d8402f; }
   @media (max-height: 460px) { #frontbar { left: 47%; min-width: 210px; padding: 3px 9px 4px; font-size: 12px; } #frontbar span { font-size: 11px; } #frontbar i { height: 6px; } }
+  .qmodes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 9px 0 12px; } .qmodes button { display: grid; gap: 1px; padding: 8px 6px 7px; font: 600 14.5px var(--display); letter-spacing: .02em; text-align: center; white-space: nowrap; color: #e6eef2; background: rgba(255,255,255,.05); border: 1px solid #3a4b57; border-radius: 6px; cursor: pointer; } .qmodes button > * { justify-self: center; } .qmodes button:hover, .qmodes button:focus-visible { border-color: #ffc840; } .qmodes small { text-transform: none; letter-spacing: 0; white-space: normal; font: 400 11px/1.2 var(--body); color: #a9b8c1; } @media (max-width: 760px) { .qmodes { grid-template-columns: 1fr 1fr; } }
+  .we-hero.hu-hero { min-height: 200px; } .we-hero.hu-hero h1 { font-size: clamp(24px, 3.5vw, 44px); letter-spacing: .01em; white-space: nowrap; margin: 0; } .hu-hero + div .opts { margin-top: 14px; } @media (max-height: 460px) { .we-hero.hu-hero { min-height: 118px; } .we-hero.hu-hero h1 { font-size: 27px; } }
+  .hu-flag { display: inline-block; width: 1.35em; height: .9em; vertical-align: -.08em; margin-right: .2em; border-radius: 2px; background: linear-gradient(#cd2a3e 0 33.3%, #fff 33.3% 66.6%, #436f4d 66.6%); box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
   .sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 10px; margin-top: 12px; } .sm-grid button { position: relative; display: grid; gap: 2px; text-align: left; padding: 92px 11px 9px; overflow: hidden; background: #0e171e; border: 1px solid #33424d; border-radius: 7px; cursor: pointer; color: #dfe8ee; } .sm-grid button:hover, .sm-grid button:focus-visible { border-color: #ffc840; }
   .sm-grid img { position: absolute; left: 0; top: 0; width: 100%; height: 88px; object-fit: cover; } .sm-grid b { font: 600 16px var(--display); letter-spacing: .02em; } .sm-grid small { text-transform: none; letter-spacing: 0; font-family: var(--body, inherit); font-weight: 400; font-size: 12.5px; color: #a9b8c1; min-height: 32px; } .sm-grid .st-stars i { font-size: 15px; }
   .sm-front { position: relative; display: grid; gap: 3px; width: 100%; margin-top: 12px; padding: 14px 16px 14px 236px; min-height: 84px; align-content: center; text-align: left; overflow: hidden; background: #14202a; border: 1px solid #ffc840; border-radius: 7px; color: #e6eef2; cursor: pointer; } .sm-front img { position: absolute; left: 0; top: 0; width: 220px; height: 100%; object-fit: cover; } .sm-front b { font: 600 20px var(--display); } .sm-front small { text-transform: none; letter-spacing: 0; font: 400 13px var(--body); color: #a9b8c1; }
@@ -665,6 +668,7 @@
     <div class="buttons"><button type="button" class="small" id="to-quick">◀ Egyszerű kezdés</button><button type="button" class="shopbtn" id="open-hangar">🛒 Hangár / Shop</button><span class="hint" id="menu-credits" style="align-self:center"></span></div>
     <div id="menu-tasks"></div>
     <div class="tut-cta">
+      <button id="open-hun" style="border-color:#7fd08c;color:#dff3e2"><i class="hu-flag"></i> Magyar pilóta</button>
       <button id="open-single" style="border-color:#ff8a70;color:#ff8a70">🎯 Egyedi küldetés</button>
       <button id="open-story" style="border-color:#62d9ff;color:#62d9ff">🎬 Történet</button>
       <span>Nyolc bevetés egy rövid háborúból: eligazítás, átvezető jelenet, csillagok és KP.</span>
@@ -964,6 +968,7 @@
       <button type="button" class="primary qhuge" id="q-play">▶ Azonnal harc<small>pár másodperc, és jönnek az ellenfelek</small></button>
       <button type="button" class="qhuge qfriends" id="q-friends">👥 Haverokkal<small>szoba nyitása, link küldése, közös csata</small></button>
     </div>
+    <div class="qmodes"><button type="button" id="q-single">🎯 Küldetések<small>háborús bevetések egyenként</small></button><button type="button" id="q-hun"><span><i class="hu-flag"></i>Magyar pilóta</span><small>a 3. világháború Gripennel</small></button><button type="button" id="q-career">🎖 Karrier<small>kiképzés, aztán a háború</small></button><button type="button" id="q-story">🎬 Történet<small>nyolc rövid fejezet</small></button></div>
     <div class="row"><span class="label">A géped</span><div id="q-planes" class="qchips"></div></div>
     <div id="q-tasks"></div>
     <div class="qkeys" id="q-keys">
@@ -973,7 +978,7 @@
       <div><kbd>X</kbd><span>flare, ha rakéta jön rád</span></div>
     </div>
     <label class="qassist"><input type="checkbox" id="q-assist"> Könnyű irányítás <span class="hint">– nem csapódsz a földbe, a gáz és a célzás magától megy</span></label>
-    <div class="qfoot"><button type="button" class="small" id="q-single">🎯 Küldetések</button><button type="button" class="small" id="q-story">🎬 Történet</button><button type="button" class="small" id="q-menu">⚙ Teljes menü</button><span>karrier, mind a 17 gép, hangár, versenyek, világtérkép</span>
+    <div class="qfoot"><button type="button" class="small" id="q-menu">⚙ Teljes menü</button><span>karrier, mind a 17 gép, hangár, versenyek, világtérkép</span>
       <label><input type="checkbox" id="q-skip"> legközelebb rögtön a teljes menü</label></div>
   </div>
 <aside id="q-show" aria-label="A pilótád és a géped"><div id="q-pilot"></div><div id="q-jet"></div></aside>

@@ -36,6 +36,7 @@ import { buildWorld, PLACES } from './world.js';
 import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
 import { FrontBattle } from './front.js';
+import { HungarianWar } from './hungary.js';
 import { SingleMissions } from './single.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
@@ -644,7 +645,7 @@ class Game {
     const spec = this.opts.benchmark ? base : this.research.apply(hg.upgraded(base), this.opts.aircraft);   // research.js modifications
     const ac = new Aircraft(spec, `Te (${spec.callsign} 1)`, 'blue', pos, heading, speed, { isPlayer: true, livery: 'viper', lockAssist: true,
       missiles: missilesFor(spec, false), loadout: spec.trainer || spec.heavy ? 'default' : this.agWanted() ? agLoadout(spec, typeof this.opts.agLoad === 'string' ? this.opts.agLoad : null) || 'default' : this.opts.loadout || 'default', rnd: rng(Math.floor(this.rnd() * 1e9)),
-      outfit: hg.pilotSkin, skin: paintSkin(loadPaint()) || hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
+      outfit: hg.pilotSkin, skin: paintSkin(loadPaint()) || (this.opts.jetSkins && this.opts.jetSkins[this.opts.aircraft] ? paintSkin(this.opts.jetSkins[this.opts.aircraft]) : null) || hg.skin, blastMult: hg.modOn('bigboom') ? 1.6 : 1, tracerColor: hg.modOn('tracer') ? [0.85, 0.4, 1, 0.45, 0.1, 0.7] : null });
     ac.gun.belt = BELTS[this.opts.belt] || BELTS.mixed;            // the ammunition belt chosen in the menu
     if (this.agWanted()) { const ks = ac.weaponKeys(); ac.select(ks.find((k) => ac.missileSpec(k).guided && ac.missileSpec(k).ag === 'missile') || ks.find((k) => ac.missileSpec(k).guided) || ks.find((k) => ac.missileSpec(k).ag === 'bomb') || ks.find((k) => ac.missileSpec(k).ag) || ac.selected); }
     this.cam.eye = (this.models.types[spec.model].eye || V(0, spec.length * 0.3, 1.2)).clone(); this.bombRun.reset(); if (this.pod.on) this.pod.toggle(false);
@@ -2789,11 +2790,14 @@ async function boot() {
   // the war's missions without a career (single.js)
   const single = window.dogfightSingle = new SingleMissions(launch, { research, onClose: () => goLobby() });
   for (const id of ['open-single', 'q-single']) { const el = $(id); if (el) el.addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } single.open(); }); }
+  // the war as a Hungarian pilot, with a save of its own (hungary.js)
+  const hun = window.dogfightHungary = new HungarianWar(launch); hun.onClose = () => goLobby();
+  for (const id of ['open-hun', 'q-hun']) { const el = $(id); if (el) el.addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } hun.open(); }); }
   // the story (story.js): eight chapters with a briefing, stars and KP
   const story = window.dogfightStory = new Story({ launch, research, onClose: () => goLobby() });
   const openStory = () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } story.open(); };
   for (const id of ['open-story', 'q-story']) { const el = $(id); if (el) el.addEventListener('click', openStory); }
-  $('open-career').addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } careerMode.open(); });
+  for (const id of ['open-career', 'q-career']) $(id).addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } careerMode.open(); });
   // a match somewhere else: download and build the place (progress screen), then start
   const goPlace = async (game, opts) => {
     $('worldload').hidden = false; $('wl-name').textContent = place.name; $('wl-bar').style.width = '0%';

@@ -14,6 +14,7 @@ import { InstructorPilot } from './autopilot.js';
 import { BANDITS, AIRCRAFT, buildLoadout, missilesFor } from './specs.js';
 import { makeAce, TAUNT, pickLine } from './aces.js';
 import { GroundForces } from './ground.js';
+import { paintSkin } from './paint.js';
 import { homeDefence, carrierGroup, buildTarget, startBattle } from './sites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -111,6 +112,7 @@ export class Mission {
     const mk = (spec, team, pos, heading, name) => {
       const loadout = spec.internal || spec.id === 'f16' ? 'default' : buildLoadout(spec, 2, 4).layout;
       const ac = new Aircraft(spec, name, team, pos, heading / DEG, 230, { livery: 'viper', missiles: missilesFor(spec, true), loadout, rnd: rng(Math.floor(r() * 1e9)) });
+      if (team === 'blue' && g.opts.jetSkins && g.opts.jetSkins[spec.id]) { try { ac.skin = paintSkin(g.opts.jetSkins[spec.id]); } catch (e) { /* the factory paint */ } }          // (the squadron's markings)
       g.world.addAircraft(ac);
       return ac;
     };

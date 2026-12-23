@@ -6,7 +6,7 @@ import { RIVALS } from './aces.js';
 import { FLAGS, boardOf, unitOf, optionsFor, enemiesAt, openFront, balanceOf, landShare, sideRel, REL_HU, KIND_HU, ADJ, FRONT_IN, RAIDER_HU, isSwarm, isDrop, strengthWord, working, distDeg, pickOrder, orderStale } from './warboard.js';
 import { WarMap, FRONT_VIEW } from './warmap.js';
 import { OPS, OP_KP, OP_DAYS, opsFor, opStep, isStep, startOp, dropOp, stepName } from './ops.js';
-import { MISSIONS, textOf, contextOf, threatOf, isStrike, weatherOf, SKY_HU, HEAVY_US, HEAVY_RANK, heavyRec } from './warmissions.js';
+import { MISSIONS, textOf, contextOf, threatOf, isStrike, weatherOf, SKY_HU, heavyOf, HEAVY_RANK, heavyRec } from './warmissions.js';
 import { portraitUrl, RANKS, STATUS_HU, rating } from './roster.js';
 
 const JET = { f16: 'F–16C', f35: 'F–35A', fa18: 'F/A–18E', f15: 'F–15EX', f22: 'F–22A', typhoon: 'Typhoon', rafale: 'Rafale', gripen: 'Gripen', su35: 'Szu–35', su57: 'Szu–57', mig31: 'MiG–31', mig29: 'MiG–29', j20: 'J–20',
@@ -245,7 +245,7 @@ export class WarUI {
     for (const x of el.querySelectorAll('[data-i]')) x.onclick = () => { this.opt = Number(x.dataset.i); this.card(); };
     for (const x of el.querySelectorAll('[data-u]')) x.onclick = () => this.select({ unit: Number(x.dataset.u) }, { fly: true });
     for (const x of el.querySelectorAll('[data-r]')) x.onclick = () => this.select({ raid: Number(x.dataset.r) }, { fly: true });
-    for (const x of el.querySelectorAll('[data-jet]')) x.onclick = () => { if (x.classList.contains('lock')) { this.toastBar(HEAVY_US[x.dataset.jet] ? 'Bombázót főhadnagyi rangtól vezethetsz.' : 'Őrnagyi rangtól választhatsz másik gépet.'); return; } this.pick.jet = x.dataset.jet; this.card(); };
+    for (const x of el.querySelectorAll('[data-jet]')) x.onclick = () => { if (x.classList.contains('lock')) { this.toastBar(heavyOf(w.player)[x.dataset.jet] ? 'Bombázót főhadnagyi rangtól vezethetsz.' : 'Őrnagyi rangtól választhatsz másik gépet.'); return; } this.pick.jet = x.dataset.jet; this.card(); };
     for (const x of el.querySelectorAll('[data-hs]')) x.onclick = () => { this.pick.hs = x.dataset.hs; this.card(); };
     for (const x of el.querySelectorAll('[data-tod]')) x.onclick = () => { this.pick.tod = x.dataset.tod; this.card(); };
     if (o && this.$('#wm-go')) this.$('#wm-go').onclick = () => this.start(o, true);
@@ -274,10 +274,10 @@ export class WarUI {
   }
   missionHtml(o) {
     const w = this.w, cm = this.cm, s = cm.s, M = textOf(w, o), c = contextOf(w, o), rank = s.rank || 0, order = this.isOrder(o), t = threatOf(w, o), key = `${o.type}:${o.front}`, had = (this.b.stars || {})[key] || 0;
-    const plan = this.plan(o), navy = s.branch === 'navy', free = rank >= 3, mine = cm.fleetJet(), jets = (navy ? ['fa18', 'f35'] : ['f16', 'f35', 'fa18', 'f15', 'f22']).filter((k) => k === mine || (w.powers.us.fleet[k] || 0) > 0);
-    const canHeavy = isStrike(o.type), heavy = canHeavy && rank >= HEAVY_RANK && HEAVY_US[this.pick.jet] ? this.pick.jet : null, jet = heavy || (free && jets.includes(this.pick.jet) ? this.pick.jet : mine);
-    const big = canHeavy ? `<h4>Vagy bombázóval <small>${rank >= HEAVY_RANK ? '(szárazföldi bázisról, vadászkísérettel)' : '(főhadnagytól)'}</small></h4><div class="wm-jets">${Object.keys(HEAVY_US).map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${rank < HEAVY_RANK ? ' lock' : ''}${heavyRec(o.type, k) ? ' rec' : ''}">${jetName(k)}</button>`).join('')}</div>${heavy ? `<p class="wm-line">${jetName(heavy)}: ${HEAVY_US[heavy]}</p><div class="wm-jets tod"><button type="button" data-hs="air" class="${this.pick.hs !== 'ground' ? 'on' : ''}">már a levegőben indulok</button><button type="button" data-hs="ground" class="${this.pick.hs === 'ground' ? 'on' : ''}">felszállással</button></div>` : ''}` : '';
-    const chips = jets.map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${!free && k !== mine ? ' lock' : ''}${M.rec.includes(k) ? ' rec' : ''}">${jetName(k)}</button>`).join('');
+    const plan = this.plan(o), navy = s.branch === 'navy', free = rank >= 3, mine = cm.fleetJet(), jets = (w.player === 'eu' ? ['gripen', 'typhoon', 'rafale', 'f35', 'f16'] : navy ? ['fa18', 'f35'] : ['f16', 'f35', 'fa18', 'f15', 'f22']).filter((k) => k === mine || (w.powers[w.player].fleet[k] || 0) > 0);
+    const canHeavy = isStrike(o.type), heavy = canHeavy && rank >= HEAVY_RANK && heavyOf(w.player)[this.pick.jet] ? this.pick.jet : null, jet = heavy || (free && jets.includes(this.pick.jet) ? this.pick.jet : mine);
+    const big = canHeavy ? `<h4>Vagy bombázóval <small>${rank >= HEAVY_RANK ? '(szárazföldi bázisról, vadászkísérettel)' : '(főhadnagytól)'}</small></h4><div class="wm-jets">${Object.keys(heavyOf(w.player)).map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${rank < HEAVY_RANK ? ' lock' : ''}${heavyRec(o.type, k) ? ' rec' : ''}">${jetName(k)}</button>`).join('')}</div>${heavy ? `<p class="wm-line">${jetName(heavy)}: ${heavyOf(w.player)[heavy]}</p><div class="wm-jets tod"><button type="button" data-hs="air" class="${this.pick.hs !== 'ground' ? 'on' : ''}">már a levegőben indulok</button><button type="button" data-hs="ground" class="${this.pick.hs === 'ground' ? 'on' : ''}">felszállással</button></div>` : ''}` : '';
+    const chips = jets.map((k) => `<button type="button" data-jet="${k}" class="${k === jet ? 'on' : ''}${!free && k !== mine ? ' lock' : ''}${M.rec.includes(k) || (w.player === 'eu' && (canHeavy ? ['gripen', 'rafale'] : ['typhoon', 'gripen']).includes(k)) ? ' rec' : ''}">${jetName(k)}</button>`).join('');
     const tods = [['day', '☀ nappal'], ['overcast', '☁ borult'], ['sunset', '🌅 alkony'], ['night', '🌙 éjjel']];
     const crew = [plan.leadId ? [cm.pilot(plan.leadId), 'Vezér'] : null, ...(plan.wingIds || []).map((id) => [cm.pilot(id), 'Kísérő'])].filter((x) => x && x[0]);
     const quick = !!s.fullSorties || navy, kp = Math.round(80 * (order ? 1.5 : 1));
@@ -302,7 +302,7 @@ export class WarUI {
     if (this.busy) return;
     const free = (this.cm.s.rank || 0) >= 3;
     this.sound('squelch', 0.4);
-    this.cm.flyWar(o, { quick: quick && (!!this.cm.s.fullSorties || this.cm.s.branch === 'navy'), jet: HEAVY_US[this.pick.jet] ? (isStrike(o.type) && (this.cm.s.rank || 0) >= HEAVY_RANK ? this.pick.jet : null) : free ? this.pick.jet : null, tod: free ? this.pick.tod : null, flight: this.plan(o), order: this.isOrder(o), ground: this.pick.hs === 'ground' });
+    this.cm.flyWar(o, { quick: quick && (!!this.cm.s.fullSorties || this.cm.s.branch === 'navy'), jet: heavyOf(this.w.player)[this.pick.jet] ? (isStrike(o.type) && (this.cm.s.rank || 0) >= HEAVY_RANK ? this.pick.jet : null) : free ? this.pick.jet : null, tod: free ? this.pick.tod : null, flight: this.plan(o), order: this.isOrder(o), ground: this.pick.hs === 'ground' });
   }
 
   // a commander's order (from lieutenant colonel on): four of his pilots fly it, he sees what came of it

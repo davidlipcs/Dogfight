@@ -388,7 +388,7 @@ export class WarMap {
   orderAt(o) {
     if (o.unit) { const t = this.tok.get(o.unit); if (!t) return null; const [x, y, z] = this.xyz(t); return [x, y + 1.9 * this.figScale, z]; }
     if (o.raid) { const r = this.b.raids.find((q) => q.id === o.raid); return r && r.at ? [r.at[0], r.at[2] + 2.6 * this.figScale, -r.at[1]] : null; }
-    const v = FRONT_VIEW[o.front]; return [v[0], 3.2, -v[1]];
+    const v = FRONT_VIEW[o.front]; return [v[0], Math.min(3.2, 0.5 + 1.6 * this.figScale), -v[1]];          // (near the ground when the camera is near)
   }
   // names over the miniatures when the camera is near
   nameTags() {
