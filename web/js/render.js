@@ -124,7 +124,8 @@ function addGroundDetail(mat, tex) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         if (cK > 0.0) {
           vec3 cq = vGround + cSun * ((cMapP.w + 500.0 - vGround.z) / max(cSun.z, 0.08));
-          float cs = smoothstep(0.0, 0.06, texture2D(cMap, (cq.xy - cMapP.xy) * cMapP.z).b);   // (soft over ~300 m)
+          cq.xy += (vec2(texture2D(detailMap, vGround.xy / 23000.0).r, texture2D(detailMap, vGround.yx / 21000.0 + 0.37).r) - 0.5) * 420.0;   // (ragged, not round)
+          float cs = smoothstep(0.0, 0.16, texture2D(cMap, (cq.xy - cMapP.xy) * cMapP.z).b);   // (soft over ~800 m)
           reflectedLight.directDiffuse *= 1.0 - cs * cK;
         }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -1002,7 +1003,7 @@ export class SceneView {
     if (this.clouds && (this.cloudCount !== CLOUDS[q] || this.towerCount !== TOWERS[q])) { this.scene.remove(this.clouds); this.buildClouds(); if (this.timeOfDay) this.setTimeOfDay(this.timeOfDay); }
     if (this.clouds) this.clouds.visible = q !== 'low';
     const vol = this.vclouds.setQuality(q, this.post.enabled);   // volumetric clouds on high and ultra
-    CLOUD_SHADOW.cK.value = q === 'low' ? 0 : 0.8;               // and the clouds' shadows from medium up
+    CLOUD_SHADOW.cK.value = q === 'low' ? 0 : 0.66;               // and the clouds' shadows from medium up
     if (this.cloudMesh) this.cloudMesh.visible = !vol;
     const sh = { high: [2048, 70], ultra: [4096, 130] }[q], sun = this.sunLight;
     sun.castShadow = !!sh;

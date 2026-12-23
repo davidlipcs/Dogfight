@@ -979,6 +979,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/sites.js` | a célterületek helye (`pickSite`) és felépítése (`buildTarget`), saját légvédelem (`homeDefence`, `carrierGroup`) |
 | `js/strikeai.js` | bombázni tudó robotpilóták (`WingStriker`, `FlightStriker`) és a nehézbombázó pilótája (`BomberPilot`) |
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
+| `js/landpaint.js` | festett talaj, ahol nincs műholdkép: szántóföldek, utak, falvak, erdők, sivatag, hó |
 | `js/flightdeck.js` | a bombázók pilótafülkéje: műszerfal, ablakkeret, gázkarok, kormány, másodpilóta |
 | `js/heavy.js` | a játékos bombázója: sorozatdobás (`BombRun`), célzókamera (`TargetPod`), farok-lövész |
 | `js/bombers2.js` | újabb bombázók alakja: B–2A, B–21A, H–20 (csupaszárny-felület), Tu–160M, Vulcan B.2, Tornado IDS |
@@ -1133,6 +1134,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 72 | Hadi tábla 2.0 (3/3) és új bombázók | sodródó felhők és csatazaj a térképen; a parancsnok elküldheti a pilótáit maga helyett; időjárás a frontokon; füstös csatatér a légiharc alatt; összesítés, tíz kitüntetés, új háborúvége-képernyő; hat új bombázó: B–2A Spirit, B–21A Raider, Tu–160M, H–20, Avro Vulcan, Tornado IDS |
 | 73 | Vezethető bombázók | 11 bombázó repülhető (B–2A, B–21A, B–1B, B–52H, Tu–160M, Tu–95MS, Tu–22M3, H–6K, H–20, Vulcan, Tornado): sorozatdobás, minden irányított bomba más célra, robotrepülők, bunkerromboló, nyíló bombatér; célzókamera hőképpel; a háború csapásain bombázóval is, vadászkísérettel |
 | 74 | Bombázó-kötelék és pilótafülke | belső nézet mind a 11 bombázóhoz, második bombázó az oldaladon, saját körvonal a sérülésjelzőn, bombázó-oktatás; javítva: telefonon az oktatás az első lépésnél elakadt |
+| 75 | Szebb talaj műholdkép nélkül | ha a műholdkép nem tölthető be (blokkolt hálózat, offline), a táj szántóföldekkel, utakkal, falvakkal, erdőkkel, sivataggal festve látszik; ha betöltődik, nem kell előre kifesteni, így gyorsabb az indulás; lágyabb felhőárnyék |
 
 ---
 

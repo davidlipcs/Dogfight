@@ -7,6 +7,7 @@
 // the carrier on open sea nearby if there is any.
 import { clamp } from './util.js';
 import { pickSite, SURFACE, PAD } from './sites.js';
+import { paintLand } from './landpaint.js';
 
 export const PLACES = [
   { id: 'island', name: 'Az eredeti sziget', lat: null, lon: null },
@@ -205,35 +206,14 @@ function placeCarrier(grid, n, cell, half, a) {
 }
 
 // --------------------------------------------------------------------- the ground's colour
-const MIX = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-// painted from height and slope: what shows where no satellite image could be loaded
-function paintGround(ctx, W, grid, n, cell, half, lat) {
-  const img = ctx.createImageData(W, W), d = img.data, snow = clamp(4200 - Math.abs(lat) * 55, 400, 5200);
-  const SEA = [32, 74, 104], DEEP = [18, 46, 72], SAND = [196, 182, 140], GRASS = [92, 120, 62], FOREST = [52, 78, 44],
-    ROCK = [118, 110, 100], SNOW = [236, 240, 244], DRY = [168, 146, 104];
-  const dryness = clamp((35 - Math.abs(Math.abs(lat) - 25)) / 20, 0, 1) * (Math.abs(lat) < 40 ? 1 : 0.2);
-  for (let py = 0; py < W; py++) {
-    const y = half - (py + 0.5) / W * 2 * half;
-    for (let px = 0; px < W; px++) {
-      const x = -half + (px + 0.5) / W * 2 * half, h = at(grid, n, cell, half, x, y);
-      let c;
-      if (h <= 0.5) c = MIX(SEA, DEEP, clamp(-h / 60, 0, 1));
-      else {
-        const sl = Math.hypot(at(grid, n, cell, half, x + cell, y) - at(grid, n, cell, half, x - cell, y),
-          at(grid, n, cell, half, x, y + cell) - at(grid, n, cell, half, x, y - cell)) / (2 * cell);
-        const noise = Math.sin(x * 0.0013 + Math.sin(y * 0.0009) * 3) * Math.sin(y * 0.0011 + Math.sin(x * 0.0007) * 2);
-        c = h < 6 ? SAND : MIX(MIX(GRASS, FOREST, clamp(0.5 + noise * 0.8 + (h - 300) / 1500, 0, 1)), DRY, dryness);
-        c = MIX(c, ROCK, clamp((sl - 0.35) * 2.5 + (h - snow * 0.75) / (snow * 0.5), 0, 1));
-        c = MIX(c, SNOW, clamp((h - snow) / 300 + (0.5 - sl) * 0.3, 0, 1) * (sl < 0.9 ? 1 : 0.4));
-        const shade = clamp(1 + ((at(grid, n, cell, half, x - cell, y) - at(grid, n, cell, half, x + cell, y)) * 0.6
-          + (at(grid, n, cell, half, x, y + cell) - at(grid, n, cell, half, x, y - cell)) * 0.4) / (2 * cell) * 0.9, 0.7, 1.25);
-        c = [c[0] * shade, c[1] * shade, c[2] * shade];
-      }
-      const k = (py * W + px) * 4;
-      d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
+// painted from height and slope (landpaint.js) under the pictures, only where one could not be loaded
+// pads: airfields [x, y, x0, x1, y0, y1] in metres, mown grass round them instead of crops
+function paintUnder(ctx, W, pads, ...land) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), half = land[3]; c.width = c.height = W; paintLand(g, W, ...land);
+  const k = W / (2 * half); g.filter = `blur(${(110 * k).toFixed(1)}px)`; g.fillStyle = 'rgb(74,84,50)';
+  for (const [x, y, a, b, e, f] of pads) g.fillRect((x + a - 90 + half) * k, (half - y - f - 90) * k, (b - a + 180) * k, (f - e + 180) * k);
+  g.filter = 'none';
+  ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(c, 0, 0); ctx.globalCompositeOperation = 'source-over'; c.width = c.height = 1;
 }
 
 async function paintImagery(ctx, W, frame, size, onProgress) {
@@ -285,14 +265,14 @@ export async function buildWorld({ lat, lon, name, site = null, size = 102400, r
       }
     }
   }
-  onProgress('A táj kifestése…', 0.42);
+  onProgress('Műholdképek letöltése…', 0.42);
   await new Promise((r) => setTimeout(r, 0));
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = texSize;
   const ctx = canvas.getContext('2d');
-  paintGround(ctx, texSize, grid, n, cell, half, lat);
   onProgress('Műholdképek letöltése…', 0.5);
-  const sat = await paintImagery(ctx, texSize, frame, size, (f) => onProgress('Műholdképek letöltése…', 0.5 + f * 0.48));
+  const sat = await paintImagery(ctx, texSize, frame, size, (f) => onProgress('Műholdképek letöltése…', 0.5 + f * 0.44));
+  if (sat.ok < sat.all) { onProgress('A táj kifestése…', 0.95); await new Promise((r) => setTimeout(r, 0)); paintUnder(ctx, texSize, [[field.x, field.y, ...FOOT], ...(spot && PAD[spot.kind] ? [[spot.x, spot.y, ...PAD[spot.kind]]] : [])], grid, n, cell, half, lat, lon); }
   let max = -1e9;
   for (let i = 0; i < grid.length; i++) if (grid[i] > max) max = grid[i];
   // the land around it up to the horizon (only to look at): 330 km, 1.5 km cells, a small texture
@@ -304,8 +284,8 @@ export async function buildWorld({ lat, lon, name, site = null, size = 102400, r
     const fcan = document.createElement('canvas');
     fcan.width = fcan.height = 1024;
     const fctx = fcan.getContext('2d');
-    paintGround(fctx, 1024, fg.grid, fn, fc, fh, lat);
-    await paintImagery(fctx, 1024, frame, FS).catch(() => null);
+    const fs = await paintImagery(fctx, 1024, frame, FS).catch(() => null);
+    if (!fs || fs.ok < fs.all) paintUnder(fctx, 1024, [], fg.grid, fn, fc, fh, lat, lon);
     far = { size: FS, res: FR, grid: fg.grid, canvas: fcan, inner: half };
   } catch (e) { far = null; }
   onProgress('Kész', 1);

@@ -110,3 +110,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.3 Hadi tábla 2.0: élő térkép és új bombázók | kész | felhők, csatazaj, parancsnoki kiküldés, frontok időjárása, csata a légiharc alatt, kitüntetések; B–2A, B–21A, Tu–160M, H–20, Vulcan, Tornado |
 | 7.4 Vezethető bombázók | kész | 11 nehézbombázó, sorozatdobás, célonként egy bomba, robotrepülők, célzókamera hőképpel, háborús bevetés kísérettel |
 | 7.5 Bombázó-kötelék, pilótafülke | kész | belső nézet, második bombázó, bombázó-oktatás, telefonos feladat-panel |
+| 7.6 Festett táj | kész | `landpaint.js`: hihető talaj műholdkép nélkül is, lágy felhőárnyék |
