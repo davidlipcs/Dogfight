@@ -1929,7 +1929,7 @@ class Game {
       }
       this.career.save();
     } else if (d.killer === p) {
-      st.kills++;
+      st.kills++; if (this.front) this.front.mine(d.victim);
       d = { ...d, weapon: WEAPON_CLASS[d.weapon] || d.weapon };          // IRIS-T, R-73... count as AIM-9M etc.
       if (this.tutorial || this.opts.benchmark || this.scenario === 'test') return;
       st.streak++;
@@ -2558,7 +2558,7 @@ async function boot() {
   if (menuSaved.enemies) $('enemies').value = menuSaved.enemies;
   $('assist').checked = menuSaved.assist ?? !menuSaved.plane;
   // the place (world map): saved with the menu, built when a match starts there
-  let place = menuSaved.place && !/^city-/.test(menuSaved.place.id) ? menuSaved.place : PLACES[0], townKeep = null;          // (townKeep: the menu's place while a town is defended)
+  let place = menuSaved.place && !/^(city|war)-/.test(menuSaved.place.id) ? menuSaved.place : PLACES[0], townKeep = null, planeKeep = null;          // (townKeep: the menu's place while a town is defended)
   const showPlace = () => { $('place-name').textContent = place.name; };
   showPlace();
   const picker = new MapPicker();
@@ -2704,7 +2704,7 @@ async function boot() {
     // research.js: you fly your own jets (test flight: any jet).  A jet that is not yours yet is one of the two
     // free picks while you have one; a match the room starts takes your first own jet instead of a locked one.
     let jetNote = null;
-    if (!tutorial && !benchmark && opts.scenario !== 'test' && !research.owns(opts.aircraft)) {
+    if (!tutorial && !benchmark && !opts.onWar && opts.scenario !== 'test' && !research.owns(opts.aircraft)) {
       const name = ALL[opts.aircraft].short;
       if (research.pickFree(opts.aircraft)) jetNote = `${name}: a tiéd! (ingyenes választás${research.free ? `, még ${research.free} maradt` : ''})`;
       else if (fromPeer) {
@@ -2728,7 +2728,7 @@ async function boot() {
     if (!tutorial && !benchmark && room.open && NET_SCENS.has(opts.scenario)) {
       room.introduce(me());                                    // the jet may have changed in the menu
       // the whole room flies the same match (a friend who joins later comes straight into it)
-      if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon, ...(place.tod ? { tod: place.tod } : {}) } });
+      if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, ...(opts.war ? { war: opts.war } : {}), place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon, ...(place.tod ? { tod: place.tod } : {}) } });
     }
     if (!tutorial && !benchmark) { career.data.matches++; career.save(); }
     $('menu').hidden = true;
@@ -2887,10 +2887,10 @@ async function boot() {
     if (!m || !NET_SCENS.has(m.scen)) return;
     const pl = m.place && typeof m.place === 'object' && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon)
       ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon, ...(TODS_OK.has(m.place.tod) ? { tod: m.place.tod } : {}) } : null;
-    nd.open(false); $('quick').hidden = true; if (pl && /^city-/.test(pl.id) && !townKeep) townKeep = place;
+    nd.open(false); $('quick').hidden = true; if (pl && /^(city|war)-/.test(pl.id) && !townKeep) townKeep = place; for (const c of [careerMode, hun, single]) { c.root.hidden = true; if (c.map) c.map.close(); }          // (the room calls: leave the map)
     setPick('scen', m.scen); place = pl || PLACES[0]; showPlace(); showHints();
     fromPeer = true;
-    try { start(true, false, false, m.quick ? { quick: true, airStart: true, carrierStart: false } : null); } finally { fromPeer = false; }
+    try { start(true, false, false, m.quick ? { quick: true, airStart: true, carrierStart: false, ...(m.war && typeof m.war === 'object' ? { war: m.war } : {}) } : null); } finally { fromPeer = false; }
   });
   $('nd-name').addEventListener('change', () => {
     const v = $('nd-name').value.trim().slice(0, 16);
@@ -3034,9 +3034,16 @@ async function boot() {
   $('nd-city').innerHTML = TOWN_PLACES.map((t) => `<option value="${t.id}">${t.town}</option>`).join('');
   const playCity = () => { const t = TOWN_PLACES.find((q) => q.id === $('nd-city').value) || TOWN_PLACES[0], tod = $('nd-tod').value; if (!townKeep) townKeep = place; nd.open(false); $('quick').hidden = true; place = { id: t.id, name: t.name, lat: t.lat, lon: t.lon, tod }; start(true, false, false, { ...QUICK, scenario: 'front' }); };
   $('nd-citygo').addEventListener('click', playCity); window.dogfightPlayCity = playCity;
+  // a mission of the war map flown with the open room (careermode.js roomFly): o = { place, war, jet, difficulty }; done(r): its result
+  window.dogfightRoomWar = {
+    count: () => (room.open && room.role === 'host' ? room.members.size : 0),
+    fly(o, done) { if (!townKeep) townKeep = place; if (!planeKeep) planeKeep = pick('plane'); setPick('plane', o.jet); place = o.place; $('quick').hidden = true; start(true, false, false, { ...QUICK, scenario: 'front', aircraft: o.jet, loadout: 'default', difficulty: o.difficulty || 'normal', war: o.war, onWar: done }); },
+  };
+  // the others: back to the room's window after it
+  window.dogfightRoomBack = async () => { await goLobby(); $('menu').hidden = true; $('quick').hidden = false; $('net-host').click(); };
   $('nd-pvp').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { scenario: 'pvp', airStart: true, carrierStart: false, mode: 'arcade', quick: true }); });
   const goLobby = async () => {
-    if (townKeep) { place = townKeep; townKeep = null; showPlace(); saveMenu(); }
+    if (townKeep) { place = townKeep; townKeep = null; if (planeKeep) { setPick('plane', planeKeep); planeKeep = null; } showPlace(); saveMenu(); }
     let game = window.game;
     const opts = lobbyOpts();
     $('menu').hidden = true;

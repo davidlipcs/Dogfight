@@ -531,6 +531,17 @@ export class CareerMode {
         this.handleFate(r); this.saveLog(m, r); after(r);
       }) }, place);
   }
+  // the same mission with the friends in the open room: air battles, and raids that come at something of ours
+  roomKind(o) { const r = o.raid && this.war.board.raids.find((x) => x.id === o.raid); return this.s.branch !== 'navy' && (o.type === 'air' || (o.type === 'intercept' && !!r && r.type !== 'hunters' && !isBallistic(r.type))); }
+  roomCan(o) { const R = window.dogfightRoomWar; return R && this.roomKind(o) ? R.count() : 0; }
+  roomFly(o, x = {}) {
+    const ord = this.makeOrder(o, x), m = this.missionOf(ord, o, x), p = this.placeOf(o), rank = this.s.rank || 0, fair = m.red.map((r) => r.type).filter((t) => t !== undefined), raid = m.raid ? [[m.raid.type, m.raid.n, m.raid.type === 'geran' ? 2 : 1]] : [], ace = m.red.some((r) => r.ace) ? [ord.foe] : [];
+    if (m.over) { p.lat = m.over[0]; p.lon = m.over[1]; } this.root.hidden = true; if (this.map) this.map.close(); if (x.alert) m.alert = true;
+    const sub = raid.length ? 'állítsátok meg őket, mielőtt célba érnek' : 'szerezzétek meg a légi fölényt';
+    window.dogfightRoomWar.fly({ place: { id: `war-${o.type}`, name: m.title, lat: p.lat, lon: p.lon, tod: m.tod || 'day' }, jet: m.playerType, difficulty: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard', 'ace'][rank], war: { name: m.title.toUpperCase().slice(0, 40), sub, raid, f: Math.min(6, ace.length ? fair.length - 1 : fair.length), types: fair, ace, dir: ord.bearing } }, (r) => {
+      this.s.radio.push(100); this.handleFate(r); r.withRoom = true; this.afterWarMission(m, ord.foe, r, null);
+    });
+  }
   // the hand written log goes into the pilot's log book
   saveLog(m, r) {
     if (!r.log) return;
@@ -759,6 +770,7 @@ export class CareerMode {
     const score = this.s.sorties + this.s.kills * 2;
     while ((this.s.rank || 0) < 6 && score >= promoteAt[(this.s.rank || 0) + 1]) { this.s.rank = (this.s.rank || 0) + 1; extra.push(`ELŐLÉPTETÉS: ${RANKS[this.s.rank]}${this.s.rank === 2 ? ' – mostantól te választod a kísérőidet' : this.s.rank === 3 ? ' – mostantól te választod a helyet, az időpontot és a gépet' : this.s.rank === 4 ? ' – pilótákat küldhetsz ki' : this.s.rank === 5 ? ' – politikai döntések' : ''}`); }
     this.save();
+    if (r.withRoom && (r.room || []).length) extra.push(`Veled repült a szobából: ${r.room.map((n) => String(n).replace(/[<>&"]/g, '')).join(', ')}.`);
     if (r.duel) this.duelOver(r, RIVALS[foe] ? foe : 'ru', extra);
     else if (r.rivalMet) {
       const side = RIVALS[foe] ? foe : 'ru', A = RIVALS[side], rv = this.rival(side); rv.met++;

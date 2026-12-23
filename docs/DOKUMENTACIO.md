@@ -1005,6 +1005,14 @@ Minden módban egyformán (az Arcade-ban is).
 * Szobában a gazda futtatja; az állapotüzenet (`st`) új mezője a `h`: az eltalált épületek bitjei, így mindenkinél ugyanaz ég. A `start` üzenet `place.tod` mezője
   a napszak, hogy mindenkinél egyszerre legyen éjjel. A menü saját helyszíne megmarad (`townKeep`).
 
+### 6.45 A háborús térkép küldetései haverokkal (`front.js`, `careermode.js`)
+
+* Ha a szoba nyitva van és te vagy a gazda, a térképen a légi csata és a bombázók / drónok / ejtőernyősök elfogása mellett megjelenik az **A szobával** gomb
+  (`roomKind`, `roomCan`, `roomFly`; a riadó ablakában is). A csapás-küldetések nem mennek közösen: a földi egységek nincsenek a hálózaton.
+* A küldetés egyetlen támadás a `FrontBattle`-ben (`opts.war` → `cleanScript`, a hálózatról jött adatot ellenőrizve). Vége: `end()`; a gazda háborúja kapja az
+  eredményt (`opts.onWar` → `afterWarMission`), a többiek az állapotüzenet `e` mezőjéből tudják meg, +120 KP-t kapnak, és visszakerülnek a szobába (`dogfightRoomBack`).
+* Ha valaki a szobában indít valamit, a nyitott térkép bezárul nálad is. Későn belépő is megkapja a futó küldetést (`room.match.war`).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1309,6 +1317,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 89 | Fővárosok védelme | Budapest, Varsó, Tajpej, Tokió a hadi térképen; bombázók és drónok a nevezetességek ellen, keresőfények, égő épületek |
 | 90 | Párbaj az ászokkal | nyolc ász sorban, szakaszos főellenfél-csata a hegyek között; a riválisok kihívása a hadi térképen; a legyőzött ász festése a tiéd |
 | 91 | Városvédelem haverokkal | hét város közös védelme a szobában, nappal vagy éjjel, tíz támadás a nevezetességek ellen |
+| 92 | Háborús küldetések haverokkal | légi csata és elfogás a szobával a hadi térképről, az eredmény a gazda háborújába számít |
 
 ---
 

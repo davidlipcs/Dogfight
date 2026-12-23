@@ -15,7 +15,7 @@ export const jetName = (k) => JET[k] || String(k).toUpperCase();
 const MONTHS = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
 export const warDate = (day) => { const d = new Date(Date.UTC(2027, 2, 1 + day)); return `${d.getUTCFullYear()}. ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}.`; };
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const NEWS_V = 5;
+const NEWS_V = 6;
 const pic = (t) => { const p = `war/m_${t}.jpg`; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`; };
 const SHORT = { baltic: 'Baltikum', poland: 'Lengyel határ', blacksea: 'Fekete-tenger', arctic: 'Északi-fok', hungary: 'Kárpátok', alaska: 'Bering-szoros', taiwan: 'Tajvani-szoros', scs: 'Dél-kínai-tenger', japan: 'Japán-tenger', siberia: 'Amur', atlantic: 'Izland', india: 'Himalája' };
 
@@ -250,6 +250,7 @@ export class WarUI {
     for (const x of el.querySelectorAll('[data-hs]')) x.onclick = () => { this.pick.hs = x.dataset.hs; this.card(); };
     for (const x of el.querySelectorAll('[data-tod]')) x.onclick = () => { this.pick.tod = x.dataset.tod; this.card(); };
     if (o && this.$('#wm-go')) this.$('#wm-go').onclick = () => this.start(o, true);
+    if (o && this.$('#wm-room')) this.$('#wm-room').onclick = () => { if (this.busy) return; const free = (cm.s.rank || 0) >= 3; this.sound('squelch', 0.4); cm.roomFly(o, { jet: free && !heavyOf(this.w.player)[this.pick.jet] ? this.pick.jet : null, tod: free ? this.pick.tod : null, order: this.isOrder(o) }); };
     if (o && this.$('#wm-full')) this.$('#wm-full').onclick = () => this.start(o, false);
     if (o && this.$('#wm-order')) this.$('#wm-order').onclick = () => this.sendCrew(o);
     void cm;
@@ -289,7 +290,8 @@ export class WarUI {
       <h4>Ajánlott gépek <small>(zöld)</small></h4><div class="wm-jets">${chips}</div>${big}
       ${free ? `<div class="wm-jets tod">${tods.map(([k, n]) => `<button type="button" data-tod="${k}" class="${(this.pick.tod || 'day') === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
       ${crew.length ? `<div class="wm-crew">${crew.map(([p, l]) => `<div><img src="${portraitUrl(p)}" alt=""><span><b>${esc(p.callsign)}</b>${l} · ${jetName(p.type)}</span></div>`).join('')}</div>` : ''}
-      <div class="wm-act"><button type="button" class="wm-go" id="wm-go">Küldetés indítása</button></div>
+      <div class="wm-act"><button type="button" class="wm-go" id="wm-go">${cm.roomCan(o) ? 'Indítás egyedül' : 'Küldetés indítása'}</button>${cm.roomCan(o) ? `<button type="button" class="wm-go wm-room" id="wm-room">👥 A szobával (${cm.roomCan(o)} pilóta)</button>` : ''}</div>
+      ${cm.roomCan(o) ? '' : cm.roomKind(o) ? '<p class="wm-tip">👥 Haverokkal is megy: nyiss szobát a főmenüben (Haverokkal), aztán gyere vissza ide.</p>' : ''}
       ${rank >= 4 ? '<button type="button" class="wm-full wm-send" id="wm-order">🎖 A pilótáim repüljék (nélkülem)</button>' : ''}
       ${quick && !navy ? '<button type="button" class="wm-full" id="wm-full">teljes felkészüléssel (felszerelés, séta, ellenőrzés)</button>' : navy ? '<p class="wm-tip">Indulás a hordozóról, katapulttal.</p>' : '<p class="wm-tip">Az első bevetésed: teljes felkészülés a felszereléstől a naplóig. Utána egyből a kifutóról is indulhatsz.</p>'}</div>`;
   }
@@ -342,12 +344,13 @@ export class WarUI {
     el.className = 'wm-alert'; el.hidden = false;
     el.innerHTML = `<div class="wm-box"><h2>🚨 RIADÓ!</h2><p>${r ? `<b>${r.n} db ${RAIDER_HU[r.type]}</b> közeledik, a célpontjuk: <b>${esc(t.name)}</b>${t.kind === 'airbase' ? ' légibázis' : ''}! ${isSwarm(r.type) ? 'Alacsonyan repülnek, a radar későn látta meg őket.' : 'Kísérővadászokkal jönnek.'}` : 'Azonosítatlan gépek közelednek a bázis felé!'}</p>
       <p>Fuss a gépedhez, és szállj fel, amilyen gyorsan csak tudsz. ${r ? 'Ha elkésel, <b>lebombázzák</b>.' : ''}</p><div class="wm-clock">Az ellenség távolsága: <b>…</b></div>
-      <div class="buttons"><button type="button" class="wm-go" id="wm-run">Futás a géphez!</button><button type="button" class="small" id="wm-stay">${r ? 'Nem szállok fel' : 'Kihagyom'}</button></div></div>`;
+      <div class="buttons"><button type="button" class="wm-go" id="wm-run">Futás a géphez!</button><button type="button" class="small" id="wm-stay">${r ? 'Nem szállok fel' : 'Kihagyom'}</button>${r && cm.roomCan({ type: 'intercept', raid: r.id }) ? '<button type="button" class="small" id="wm-aroom">👥 A szobával</button>' : ''}</div></div>`;
     this.sound('caution', 0.7); setTimeout(() => this.sound('caution', 0.7), 700);
     const t0 = performance.now(), km0 = r ? 118 : 90;
     const upd = () => { if (!this.root || el.hidden) { clearInterval(this.alertT); return; } const s = (performance.now() - t0) / 1000, km = Math.max(34, km0 - s * 0.7); this.$('.wm-clock b').textContent = `${Math.round(km)} km`; };
     clearInterval(this.alertT); this.alertT = setInterval(upd, 200); upd();
     this.$('#wm-run').onclick = () => { const late = Math.min(100, (performance.now() - t0) / 1000); clearInterval(this.alertT); el.hidden = true; cm.s.alert = null; cm.save(); cm.fireAlert({ ...a, late }); };
+    if (this.$('#wm-aroom')) this.$('#wm-aroom').onclick = () => { clearInterval(this.alertT); el.hidden = true; cm.s.alert = null; cm.save(); cm.roomFly({ type: 'intercept', raid: a.raid, front: a.front, foe: a.foe }, { tod: Math.random() < 0.7 ? 'day' : 'night' }); };
     this.$('#wm-stay').onclick = () => { clearInterval(this.alertT); el.hidden = true; cm.s.alert = null; cm.skipAlert(a); this.after(); };
   }
 
@@ -436,6 +439,7 @@ export class WarUI {
       <li>🛰 <b>AWACS-gépek</b> köröznek az ellenséges frontok mögött: lopakodj oda, és lődd le őket. A mi <b>E–3-asainkat</b> pedig te védheted meg.</li>
       <li>🚀 <b>Ballisztikusrakéta-indítók</b> készülnek a frontok mögött: üsd ki őket, mielőtt lőnek – és hazafelé egy <b>tartálygépről</b> tankolhatsz is.</li>
       <li>🏙 <b>Fővárosok</b> a térképen: Budapest, Varsó, Tajpej és Tokió felé bombázók és drónok indulnak. Védd meg az Országházat, a Lánchidat és a többi nevezetességet!</li>
+      <li>👥 <b>Haverokkal:</b> nyiss szobát a főmenüben, és a légi csatákat meg a bombázók elfogását együtt repülhetitek – az eredmény a te háborúdba számít.</li>
       <li>⚔ <b>Párbaj:</b> akit kétszer lelősz a riválisaid közül, az kihív – csak ti ketten, a hegyek között.</li>
       <li>🚁 A csatákban <b>harci helikopterek</b> is részt vesznek.</li>
       <li>💣 Csapásra főhadnagytól <b>bombázóval</b> is mehetsz (B–2, B–21, B–1B, B–52), és be is ülhetsz a pilótafülkéjébe.</li></ul>
@@ -447,6 +451,7 @@ export class WarUI {
     el.innerHTML = `<div class="wm-box"><h2>A hadi tábla</h2><p>Ez a háború élő térképe: a csapatok maguktól harcolnak, naponta mozog a front. <b>Te a bevetéseiddel billented el a mérleget.</b></p>
       <ul><li><b>Húzd</b> a térképet, <b>görgővel</b> közelíts, <b>jobb gombbal</b> forgasd (telefonon két ujjal).</li><li>Kattints egy <b>ellenséges figurára</b>: megtudod, mit lehet ott csinálni, és onnan indul a küldetés.</li>
       <li>Saját, harcban álló csapatra kattintva <b>támogathatod</b> őket. Szaggatott vonal: bombázók úton – elfoghatod vagy kísérheted őket.</li><li>A <b>★ PARANCS</b> a főparancsnokság kérése: több jutalom.</li><li>◆ <b>Hadművelet:</b> válassz egy hadszínteret a bal oldali listából, és indíts el egy háromlépéses műveletet.</li>
+      <li>👥 <b>Haverokkal:</b> ha nyitott szobád van (főmenü → Haverokkal), a küldetés kártyáján zöld „A szobával” gomb jelenik meg.</li>
       <li>Ha egy ország <b>harci kedve</b> elfogy, megadja magát.</li></ul><div class="buttons"><button type="button" class="primary" id="wm-ok">Értem</button></div></div>`;
     this.$('#wm-ok').onclick = () => { el.hidden = true; };
   }

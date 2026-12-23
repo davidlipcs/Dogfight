@@ -244,7 +244,7 @@ class Room {
       return;
     }
     if (m.t === 'bye') { this.dropGuest(id); return; }
-    if (m.t === 'start') this.match = { t: 'start', f: id, scen: m.scen, place: m.place };
+    if (m.t === 'start') this.match = { t: 'start', f: id, scen: m.scen, place: m.place, quick: m.quick, war: m.war };
     const dst = typeof m.dst === 'string' ? m.dst : null, out = JSON.stringify(m), quick = fast && FAST_TYPES.has(m.t);
     if (dst && dst !== 'p0') { const p = this.pipes.get(dst); if (p) { if (quick) p.sendFast(out); else p.send(out); } return; }
     if (!dst) for (const [pid, p] of this.pipes) if (pid !== id) { if (quick) p.sendFast(out); else p.send(out); }
@@ -342,7 +342,7 @@ class Room {
     if (!this.open) return;
     if (this.role === 'host') {
       o.f = 'p0';
-      if (o.t === 'start') this.match = { t: 'start', f: 'p0', scen: o.scen, place: o.place };
+      if (o.t === 'start') this.match = { t: 'start', f: 'p0', scen: o.scen, place: o.place, quick: o.quick, war: o.war };
       const s = JSON.stringify(o);
       if (o.dst) { const p = this.pipes.get(o.dst); if (p) { if (fast) p.sendFast(s); else p.send(s); } return; }
       for (const p of this.pipes.values()) { if (fast) p.sendFast(s); else p.send(s); }
