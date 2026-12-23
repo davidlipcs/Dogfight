@@ -6,6 +6,7 @@
 import { THREE, V } from './util.js';
 import { drawPattern, paintSeed } from './skinart.js';
 import { BOMBER_DESIGNS, buildBomber } from './bombers.js';
+import { deckEye, deckPanel } from './flightdeck.js';
 
 const DEG = Math.PI / 180;
 
@@ -293,8 +294,8 @@ export function procInfo(spec) {
     gearHeight: spec.gearHeight, flameScale: d.bomber && d.nozzles.length ? d.nozzles[0][3] / 0.36 * 0.86 : d.nozzles.length > 1 ? (d.nozzles[0][3] > 0.4 ? 1.15 : 0.55) : 0.7,
     tail, wingtips: [tip(-1), tip(1)],
     vapor: [V(-w.x0, w.root[0] - 0.5, w.z0 + 0.1), V(w.x0, w.root[0] - 0.5, w.z0 + 0.1), V(-w.x0 * 2, w.root[0] - 1.2, w.z0), V(w.x0 * 2, w.root[0] - 1.2, w.z0)],
-    strobes: d.bomber ? [V(0, 0, d.fus[1][2] + 0.4), V(0, 0, -d.fus[1][2] - 0.4)] : [], gun: V(...d.gun), cockpit: 'self', eye: d.bomber ? null : eye,
-    panel: V(0, ck.panelY, ck.panelZ), panelFov: 46,
+    strobes: d.bomber ? [V(0, 0, d.fus[1][2] + 0.4), V(0, 0, -d.fus[1][2] - 0.4)] : [], gun: V(...d.gun), cockpit: d.bomber ? 'deck' : 'self', eye: d.bomber ? deckEye(spec.model) : eye,
+    panel: (d.bomber && deckPanel(spec.model)) || V(0, ck.panelY, ck.panelZ), panelFov: d.bomber ? 54 : 46,
   };
 }
 

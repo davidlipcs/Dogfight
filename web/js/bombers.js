@@ -377,3 +377,32 @@ export function parkedBomber(key) {
   }
   return { geo: K.parked, mat: materials(null).paint, z: K.z };
 }
+// a bomber seen from above (nose up), for the displays: { px, half (metres from the middle to the edge), y0 (the middle), fill, line }:
+// two white pictures, `tint` gives them in a colour
+const VIEWS = new Map();
+export function topView(key, px = 320) {
+  if (VIEWS.has(key)) return VIEWS.get(key);
+  const K = kit(key), box = [1e9, -1e9, 1e9, -1e9], tris = [];
+  for (const [g] of K.S.parts) {
+    const p = g.attributes.position.array, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.length / 3;
+    for (let i = 0; i < n; i += 3) {
+      const t = []; for (let k = 0; k < 3; k++) { const j = (ix ? ix[i + k] : i + k) * 3; t.push(p[j], p[j + 1]); box[0] = Math.min(box[0], p[j]); box[1] = Math.max(box[1], p[j]); box[2] = Math.min(box[2], p[j + 1]); box[3] = Math.max(box[3], p[j + 1]); }
+      const a = (t[2] - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (t[3] - t[1]);
+      if (Math.abs(a) > 1e-5) tris.push(a > 0 ? t : [t[0], t[1], t[4], t[5], t[2], t[3]]);          // (all the same way round: they add up to one shape)
+    }
+  }
+  const half = Math.max(box[1] - box[0], box[3] - box[2]) / 2 * 1.04, y0 = (box[2] + box[3]) / 2, k = px / 2 / half;
+  const make = () => { const c = document.createElement('canvas'); c.width = c.height = px; return [c, c.getContext('2d')]; };
+  const [fill, f] = make(); f.fillStyle = '#fff'; f.beginPath();
+  for (const t of tris) { f.moveTo(px / 2 + t[0] * k, px / 2 - (t[1] - y0) * k); f.lineTo(px / 2 + t[2] * k, px / 2 - (t[3] - y0) * k); f.lineTo(px / 2 + t[4] * k, px / 2 - (t[5] - y0) * k); f.closePath(); }
+  f.fill();
+  const [line, l] = make(), w = px / 110;
+  for (let i = 0; i < 12; i++) l.drawImage(fill, Math.cos(i * PI / 6) * w, Math.sin(i * PI / 6) * w);
+  l.globalCompositeOperation = 'destination-out'; l.drawImage(fill, 0, 0); l.globalCompositeOperation = 'source-over';
+  const V = { px, half, y0, fill, line, cols: new Map(), tint(color, what = 'fill') {
+    const id = what + color; let c = this.cols.get(id);
+    if (!c) { const [e, x] = make(); x.drawImage(this[what], 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, px, px); this.cols.set(id, c = e); }
+    return c;
+  } };
+  VIEWS.set(key, V); return V;
+}

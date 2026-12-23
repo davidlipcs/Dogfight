@@ -17,7 +17,7 @@ import { Tutorial } from './tutorial.js';
 import { Sounds } from './audio.js';
 import { Career, ACHIEVEMENTS, killPoints, weaponLabel, isGun, formatTime } from './career.js';
 import { Voice } from './voice.js';
-import { TouchControls, touchDevice } from './touch.js';
+import { TouchControls, touchDevice, KEY_BUTTON } from './touch.js';
 import { Hangar } from './hangar.js';
 import { Research, KP_KILL, KP_GROUND, jetPrice } from './research.js';
 import { paintSkin, loadPaint } from './paint.js';
@@ -425,6 +425,7 @@ class Game {
     this.input.handlers.wheel = (s) => {
       const fc = this.photo ? this.photo.cam : this.replay && this.replay.cam === 'free' ? this.replay.freeCam : null;
       if (fc) { fc.zoom(s); if (this.photo) $('ph-fov').value = Math.round(fc.fov); return; }
+      if (!this.replay && this.pod.on) { this.pod.wheel(s); return; }                  // (the targeting camera: the wheel zooms, 3 changes the weapon)
       if (!this.replay) this.cycleWeapon(s);
     };
     this.input.handlers.mousedown = (e) => {
@@ -502,7 +503,7 @@ class Game {
     this.rec.reset();
     this.state = Game.freshState();
     this.hud.messages = []; this.hud.killfeed = [];
-    this.cam.cockpit = this.simMode && !(AIRCRAFT[this.opts.aircraft] || {}).heavy; this.cam.headYaw = 0; this.cam.headPitch = 0;
+    this.cam.cockpit = this.simMode; this.cam.headYaw = 0; this.cam.headPitch = 0;
     this.stick = { x: 0, y: 0, idle: 0 };
     this.player = null; this.wingman = null; this.killCam = null; this.followM = null; this.guide = null;
     if (this.race) { this.race.dispose(); this.race = null; }
@@ -525,7 +526,7 @@ class Game {
   agWanted() { return !this.opts.tutorial && (this.opts.agLoad || this.scenario === 'strike' || (this.scenario === 'test' && this.opts.testArm !== 'aa')); }
   // the optional guided flight (main menu -> Oktatás); no enemy waves while it runs
   startTutorial() {
-    $('tutorial').hidden = true;
+    $('tutorial').hidden = true; $('tutorial').classList.remove('lesson', 'mini');
     // the radio: everything open in free play; the career gives only the calls taught so far
     this.radio.unlocked = this.opts.radioUnlocked || null;
     this.radio.callsign = this.opts.callsign || 'VIPER 1-1';
@@ -643,7 +644,6 @@ class Game {
     ac.gun.belt = BELTS[this.opts.belt] || BELTS.mixed;            // the ammunition belt chosen in the menu
     if (this.agWanted()) { const ks = ac.weaponKeys(); ac.select(ks.find((k) => ac.missileSpec(k).guided && ac.missileSpec(k).ag === 'missile') || ks.find((k) => ac.missileSpec(k).guided) || ks.find((k) => ac.missileSpec(k).ag === 'bomb') || ks.find((k) => ac.missileSpec(k).ag) || ac.selected); }
     this.cam.eye = (this.models.types[spec.model].eye || V(0, spec.length * 0.3, 1.2)).clone(); this.bombRun.reset(); if (this.pod.on) this.pod.toggle(false);
-    if (spec.heavy) { this.cam.cockpit = false; this.cam.panelLook = false; }
     this.cam.panel = this.models.types[spec.model].panel.clone();
     this.cam.panelFov = this.models.types[spec.model].panelFov;
     if (air) ac.controls.throttle = 0.95;
@@ -1085,7 +1085,13 @@ class Game {
       this.hud.message(this.missileCam ? 'RAKÉTAKAMERA BE - a kilőtt rakétát követi (U = ki)' : 'RAKÉTAKAMERA KI', 'info', 2, 'mcam');
       return;
     }
-    if (k === '6' || ((k === 'v' || k === 'n') && this.player && this.player.spec.heavy)) { if (!this.state.paused && this.player && this.player.alive) this.pod.cycle(); return; }
+    if (k === '6') { if (!this.state.paused && this.player && this.player.alive) this.pod.cycle(); return; }
+    if (k === 'v' && this.player && this.player.spec.heavy && !this.simMode) {          // a bomber's views: outside, the targeting camera, the flight deck
+      if (this.state.paused || !this.player.alive) return;
+      if (this.pod.on) { this.pod.toggle(false); this.cam.cockpit = true; this.cam.panelLook = false; this.hud.message('PILÓTAFÜLKE (V: külső nézet)', 'info', 1.6, 'pod'); }
+      else if (this.cam.cockpit) { this.cam.cockpit = false; this.cam.panelLook = false; } else this.pod.toggle(true);
+      return;
+    }
     if (k === 'v') { if (this.pod.on) this.pod.toggle(false); this.cam.cockpit = !this.cam.cockpit; this.cam.panelLook = false; return; }
     if (k === 'n') {
       if (this.pod.on) this.pod.toggle(false);
@@ -3070,13 +3076,30 @@ async function boot() {
   // the task panel must show everything at once (the mouse is locked, so it cannot be scrolled): when the text is
   // longer than the screen, the whole panel shrinks until it fits
   const tp = $('tutorial');
+  // on a phone: the texts name its buttons instead of keys, a tap on TOVÁBB is Enter, a tap elsewhere folds the panel up to its
+  // task line (a mission's panel folds itself after a few seconds)
+  let foldT = 0;
+  const phonePanel = () => {
+    const g = window.game, big = g && g.player && g.player.spec.heavy;
+    for (const q of tp.querySelectorAll('kbd')) { const t = q.textContent, b = KEY_BUTTON[t]; if (!b) continue; if (t === 'Enter') q.dataset.enter = '1'; q.textContent = b === 'RAKÉTA' && big ? 'BOMBA' : b; }
+    if (!foldT && !tp.hidden && g && g.tutorial && !g.tutorial.steps) foldT = setTimeout(() => tp.classList.add('mini'), g.tutorial.mission ? 200 : 9000);
+  };
+  tp.addEventListener('click', (e) => {
+    const g = window.game, t = g && g.tutorial;
+    if (!t || !document.body.classList.contains('touch-play')) return;
+    if (e.target.closest('[data-enter]') || (t.steps && t.step && t.step.read)) { tp.classList.remove('mini'); if (t.enter) t.enter(); } else tp.classList.toggle('mini');
+  });
   let fitting = false;
   const fitPanel = () => {
+    if (tp.hidden) { clearTimeout(foldT); foldT = 0; }
     if (tp.hidden || fitting) return;
     fitting = true;
     let z = 1;
-    tp.style.zoom = '1'; tp.style.maxHeight = `${innerHeight - 72}px`;
-    while (tp.scrollHeight > tp.clientHeight + 1 && z > 0.55) { z = Math.round((z - 0.04) * 100) / 100; tp.style.zoom = String(z); tp.style.maxHeight = `${(innerHeight - 72) / z}px`; }
+    const ph = document.body.classList.contains('touch-play'), room = ph ? innerHeight * 0.7 : innerHeight - 72;
+    if (ph) phonePanel();
+    tp.style.zoom = '1'; tp.style.maxHeight = `${room}px`;
+    while (tp.scrollHeight > tp.clientHeight + 1 && z > (ph ? 0.8 : 0.55)) { z = Math.round((z - 0.04) * 100) / 100; tp.style.zoom = String(z); tp.style.maxHeight = `${room / z}px`; }
+    tp.style.setProperty('--pz', z);
     fitting = false;
   };
   let fitQueued = false;

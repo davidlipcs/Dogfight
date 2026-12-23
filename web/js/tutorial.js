@@ -6,6 +6,7 @@ import { Aircraft } from './sim.js';
 import { BANDITS, BANDIT_MISSILES } from './specs.js';
 import { steerTowards } from './ai.js';
 import { Missile } from './weapons.js';
+import { GroundForces } from './ground.js';
 
 const $ = (id) => document.getElementById(id);
 const k = (key) => `<kbd>${key}</kbd>`;
@@ -299,11 +300,47 @@ function lessons(spec) {
   return list;
 }
 
+// a heavy bomber flies another war: height, the targeting camera, a bomb for each target, the stick, flares
+function bomberLessons(spec, touch) {
+  const iron = (t) => t.player.stations.some((s) => s.spec.ag === 'bomb' && !s.spec.guided), guided = (t) => t.player.stations.some((s) => s.spec.ag && s.spec.guided);
+  const V_ = touch ? '<b>NÉZET</b>' : k('V'), DROP = touch ? '<b>BOMBA</b>' : k('Szóköz'), ZOOM = touch ? '<b>CÉL-KAMERA</b>' : 'görgő', NEXT = touch ? '<b>FEGYVER</b>' : k('3'), FL = touch ? '<b>FLARE</b>' : k('X');
+  return [
+    { title: `${spec.name}: így repül egy bombázó`, read: true,
+      html: `<p>Ez nem vadászgép: <b>magasan, egyenesen</b> repül a célig, ott mindent ledob, aztán hazafordul.</p>
+        <ul><li><b>Magasság = biztonság:</b> 7000 m fölött a gépágyúk nem érnek el, csak a nagy rakéták.</li>
+        <li><b>Lassan fordul</b> (${spec.gMax} G, ${spec.rollRate}°/s): a célra már 20 km-ről ráfordulsz.</li>
+        <li><b>A vadászokat a kíséret intézi</b>, te a célra figyelj.</li></ul>`,
+      task: touch ? 'Koppints ide, ha elolvastad.' : `Nyomd meg az ${k('Enter')}-t, ha elolvastad.` },
+    { title: 'Széles forduló', html: `<p>${touch ? 'Told oldalra a bal kart' : 'Vidd oldalra az egeret'}: a gép szépen bedől és fordul. Ne kapkodj, egy nagy gépnek idő kell.</p>`,
+      task: 'Fordulj legalább 40°-ot.',
+      setup: (t) => { t.flags.turned = 0; t.flags.lastHdg = null; },
+      check: (t) => { const f = t.player.forward, h = Math.atan2(f.x, f.y); if (t.flags.lastHdg !== null) { const d = h - t.flags.lastHdg; t.flags.turned += Math.atan2(Math.sin(d), Math.cos(d)); } t.flags.lastHdg = h; return Math.abs(t.flags.turned) >= 40 * DEG; },
+      status: (t) => `Eddig: ${Math.round(Math.abs(t.flags.turned) / DEG)}°` },
+    { title: 'Célzókamera', html: `<p>A ${V_} három nézetet vált: <b>külső → célzókamera → pilótafülke</b>. A kamera fekete-fehér hőképen mutatja a célt: ami meleg (harckocsi, gép), az világos. ${ZOOM} = közelítés.</p>`,
+      task: 'Kapcsold be a célzókamerát, és közelíts rá egyszer.',
+      setup: (t) => { t.range(17000); if (guided(t)) t.pick(true); }, check: (t) => t.game.pod.on && t.game.pod.zoom > 0, status: (t) => (t.game.pod.on ? 'Kamera BE – most közelíts' : 'Kapcsold be a kamerát') },
+    { when: guided, title: 'Minden bomba más célra', html: `<p>Előtted egy lőtér: 8 cél. Repülj feléjük. Ha a kamera alatt azt látod, hogy <b>OLDJ!</b>, <b>tartsd nyomva</b> a ${DROP} gombot: kinyílik a bombatér, és a bombák egymás után kimennek, mind <b>más célra</b>.</p>
+        <p>A kamera a helyükön marad, így látod a becsapódásokat.</p>`,
+      task: 'Semmisíts meg legalább 3 célt irányított bombákkal.',
+      setup: (t) => { t.range(17000); t.pick(true); t.flags.gk = 0; }, check: (t) => t.rangeStep(3), status: (t) => t.rangeStatus(3) },
+    { when: iron, title: 'Bombaszőnyeg', html: `<p>A sima bombát nem vezeti semmi: oda esik, ahová a kör mutat. ${NEXT} = válts <b>BOMBA</b> fegyverre. Repülj egyenesen a célok felett, és amikor a kör eléri az első célt, <b>tartsd nyomva</b> a ${DROP} gombot: sorban hullanak, és végigverik a területet.</p>`,
+      task: 'Találj el legalább 1 célt sima bombákkal.',
+      setup: (t) => { t.range(15000); t.pick(false); t.flags.gk = 0; }, check: (t) => t.rangeStep(1), status: (t) => t.rangeStatus(1) },
+    { title: 'Rakéta jön!', html: `<p>Egy vadász hátulról hőkövető rakétát indít. Kitérni nem tudsz, de a <b>flare</b> elcsalja: tartsd nyomva a ${FL} gombot, vedd vissza a gázt, és fordulj lassan oldalra.</p>`,
+      task: 'Szórj flare-t, amíg jön a rakéta.',
+      setup: (t) => { t.flags.fireIn = 3; t.flags.missile = null; t.flags.hit = false; t.flags.tries = 0; t.flags.fl = t.player.flares; }, check: (t, dt) => t.flareDrill(dt), status: (t) => t.missileStatus() },
+    { title: 'Kész vagy a bevetésre!', read: true, html: `<p>A <b>3. világháborúban</b> főhadnagytól a csapás-küldetések kártyáján ott a „Vagy bombázóval” sor. Egy második bombázó repül melletted, és <b>veled együtt</b> oldja ki a bombáit; vadászok kísérnek.</p>
+        <p><b>A recept:</b> magasan maradj, 20 km-ről fordulj rá, célzókamera, tartsd nyomva a ${DROP} gombot, aztán széles fordulóval haza.</p>`,
+      task: touch ? 'Koppints ide: vissza a főmenübe.' : `${k('Enter')} = az oktatás vége.` },
+  ];
+}
+
 export class Tutorial {
   constructor(game) {
     this.game = game; this.panel = $('tutorial'); this.spawned = []; this.deadTime = 0;
-    this.steps = lessons(game.player.spec);
-    this.panel.hidden = false;
+    const big = this.big = !!game.player.spec.heavy;
+    this.steps = big ? bomberLessons(game.player.spec, game.touchOn()).filter((s) => !s.when || s.when(this)) : lessons(game.player.spec);
+    this.panel.hidden = false; this.panel.classList.toggle('lesson', big);          // (stays readable beside the targeting camera)
     this.start(0);
   }
   get player() { return this.game.player; }
@@ -318,7 +355,8 @@ export class Tutorial {
     const p = this.player;
     p.invulnerable = true;
     // the lessons need both missile types on the jet
-    if (!p.stations.some((s) => s.key === 'AIM-9M') || !p.stations.some((s) => s.key === 'AIM-120A')) {
+    if (this.big) { if (p.stations.some((s) => !s.loaded)) p.rearm(); }
+    else if (!p.stations.some((s) => s.key === 'AIM-9M') || !p.stations.some((s) => s.key === 'AIM-120A')) {
       p.loadout = 'default'; p.rearm();
     }
     if (this.step.setup) this.step.setup(this);
@@ -330,12 +368,47 @@ export class Tutorial {
     const w = this.game.world;
     w.aircraft = w.aircraft.filter((a) => !this.spawned.includes(a));
     this.panel.hidden = true;
+    if (this.big) w.ground = null;
     this.player.invulnerable = false;
     this.game.tutorial = null;
     if (this.game.onTutorialEnd) this.game.onTutorialEnd();
   }
 
   // ------------------------------------------------------------------ helpers
+  // a bomber's targets: a range `dist` ahead of it, where there is land and still map (it does not shoot)
+  range(dist) {
+    const g = this.game, T = g.terrain, p = this.player, w = g.world, lim = T.half - 5000, h0 = Math.atan2(p.forward.x, p.forward.y), gf = w.ground = new GroundForces(T, 11, { skill: 0, passive: true }); gf.time = w.time;
+    let at = null;
+    for (const d of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 2.7, -2.7, Math.PI]) {
+      const x = p.pos.x + Math.sin(h0 + d) * dist, y = p.pos.y + Math.cos(h0 + d) * dist;
+      if (Math.abs(x) > lim || Math.abs(y) > lim) continue;
+      if (T.rawHeight(x, y) > 3) { at = [x, y]; break; } at = at || [x, y];
+    }
+    const s = this.site = gf.addRange(...(at || [0, 0])); gf.goals = new Set(s.units);
+    g.nav.zone = { x: s.x, y: s.y, r: 1500, engage: 1500, label: 'LŐTÉR' };
+  }
+  pick(guided) { const p = this.player, key = p.weaponKeys().find((q) => { const s = p.missileSpec(q); return s.ag && !!s.guided === guided; }); if (key) p.select(key); }
+  // the range: enough destroyed?  Out of bombs: a new load; flown past: a new range ahead
+  rangeStep(n) {
+    const f = this.flags, p = this.player, s = this.site, d = Math.hypot(p.pos.x - s.x, p.pos.y - s.y), air = this.game.world.missiles.some((m) => m.alive && m.shooter === p);
+    if (f.gk >= n) return true;
+    f.near = Math.min(f.near ?? 1e9, d);
+    if (!air && f.near < 7000 && d > f.near + 5000) { const gk = f.gk; p.rearm(); f.near = 1e9; this.range(17000); this.pick(this.step.when && /Minden/.test(this.step.title)); f.gk = gk; this.game.hud.message('Új lőtér előtted, tele a bombatér – próbáld újra', 'info', 4); }
+    return false;
+  }
+  rangeStatus(n) { const p = this.player, s = this.site, d = Math.hypot(p.pos.x - s.x, p.pos.y - s.y) / 1000; return `Lőtér: ${d.toFixed(1)} km · eltalálva: ${this.flags.gk || 0} / ${n} · bomba: ${p.missileCount(p.selected)}`; }
+  // a heat seeker from behind: flares while it comes are enough
+  flareDrill(dt) {
+    const f = this.flags, p = this.player, g = this.game;
+    if (!f.missile) {
+      f.fireIn -= dt; if (f.fireIn > 0) return false;
+      const ac = this.drone({ dist: -3400, side: 900, heading: 'away', speed: 270 }), m = new Missile(BANDIT_MISSILES['AIM-9M'], ac, ac.pos, ac.vel, norm(sub(p.pos, ac.pos)), ac.rnd, p);
+      m.estVel = p.vel.clone(); g.world.addMissile(m); f.missile = m; f.hit = false; f.tries++; f.fl = p.flares; return false;
+    }
+    if (f.missile.alive && !f.missile.defeated) return false;
+    if (p.flares < f.fl || f.tries >= 3) return true;
+    g.hud.message(`Nem szórtál flare-t – még egyszer: tartsd nyomva (${g.touchOn() ? 'FLARE' : 'X'})`, 'warn', 4); f.missile = null; f.fireIn = 3; return false;
+  }
   drone({ dist, heading = 'away', speed = 220, throttle = 0.9, weave = 0, side = 0, maxDist = 45000, hp = null }) {
     const p = this.player, g = this.game;
     const fwd = norm(V(p.forward.x, p.forward.y, 0), V(0, 1, 0)), right = V(fwd.y, -fwd.x, 0);
@@ -425,6 +498,7 @@ export class Tutorial {
     if (this.renderTime > 0.25) { this.renderTime = 0; this.renderStatus(); }
   }
   onEvent(kind, d) {
+    if (kind === 'groundkill' && d.killer === this.player) this.flags.gk = (this.flags.gk || 0) + 1;
     if (kind === 'shielded' && d.target === this.player) this.flags.hit = true;
     if (kind === 'kill' && d.killer === this.player && d.victim === this.flags.drone) this.flags.kill = d.weapon;
   }

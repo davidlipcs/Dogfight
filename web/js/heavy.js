@@ -83,13 +83,14 @@ export class TargetPod {
   fitted(p = this.g.player) { return !!p && (p.spec.heavy || p.stations.some((s) => s.spec.ag && s.spec.guided)); }
   // the key: on, nearer, nearer still, off
   cycle() { if (!this.on) return this.toggle(true); if (this.zoom < 2) { this.zoom++; this.g.hud.message(`CÉLZÓKAMERA ${['1×', '3×', '6×'][this.zoom]}`, 'info', 1, 'pod'); return true; } return this.toggle(false); }
+  wheel(s) { this.zoom = clamp(this.zoom + (s < 0 ? 1 : -1), 0, 2); }
   toggle(on = !this.on) {
     const g = this.g;
     if (on && !this.fitted()) { g.hud.message('Célzókamera: csak irányított bombákkal', 'info', 2, 'pod'); return false; }
     this.on = on; this.at = null; this.zoom = 0; if (on) { g.cam.cockpit = false; g.cam.panelLook = false; }
     this.look(on); if (!on) g.view.lodPoint = null;
     document.body.classList.toggle('pod-on', on);                    // (the briefing panel steps back)
-    g.hud.message(on ? `CÉLZÓKAMERA – ${g.player && g.player.spec.heavy ? 'V' : '6'}: közelítés, aztán vissza` : 'KÜLSŐ NÉZET', 'info', 1.8, 'pod');
+    g.hud.message(on ? `CÉLZÓKAMERA – ${g.touchOn() ? 'CÉLKAMERA gomb' : 'görgő vagy 6'}: közelítés${g.player && g.player.spec.heavy ? ' · V: pilótafülke' : ''}` : 'KÜLSŐ NÉZET', 'info', 1.8, 'pod');
     return true;
   }
   // black and white like a real one: the browser does it on the finished picture
@@ -150,7 +151,7 @@ export class TargetPod {
     for (const [q, e] of fly) { const s = h.project(cam, V(q.pos.x, q.pos.y, q.pos.z + 2)); if (s) { h.circle(s[0], s[1], 11 * u, W); h.text(`${e.n > 1 ? `${e.n}× · ` : ''}${Math.ceil(e.t)} s`, s[0] + 15 * u, s[1] + 4 * u, W, 11 * u + 2); } }
     if (t && t.deadAt === null && sp && sp.guided) { const s = h.project(cam, V(t.pos.x, t.pos.y, t.pos.z + 2)); if (s) { const r = 17 * u; h.poly([[s[0], s[1] - r], [s[0] + r, s[1]], [s[0], s[1] + r], [s[0] - r, s[1]]], W); if (p.agLock) h.circle(s[0], s[1], r * 1.45, W); } }
     const y0 = cy + 215 * u, reach = sp && sp.guided ? guidedReach(sp, p.pos.z - this.at.z, p.speed) : 0, flat = Math.hypot(this.at.x - p.pos.x, this.at.y - p.pos.y);
-    h.text('CÉLZÓKAMERA', cx - 250 * u, cy - 200 * u, W, 13 * u + 3); h.text(`${['1×', '3×', '6×'][this.zoom]} (${p.spec.heavy ? 'V' : '6'})`, cx + 250 * u, cy - 200 * u, W, 12 * u + 3, 'right');
+    h.text('CÉLZÓKAMERA', cx - 250 * u, cy - 200 * u, W, 13 * u + 3); h.text(`${['1×', '3×', '6×'][this.zoom]} (${h.touchLayout ? 'CÉLKAMERA' : 'görgő'})`, cx + 250 * u, cy - 200 * u, W, 12 * u + 3, 'right');
     h.text(`${fmtKm(this.d)} · ${Math.round(p.pos.z)} m · ${Math.round(p.speed * 3.6)} km/h`, cx - 250 * u, y0, W, 12 * u + 3);
     if (sp && sp.ag) h.text(`${sp.short} ×${p.missileCount(p.selected)}`, cx + 250 * u, y0, W, 12 * u + 3, 'right');
     let line = '';

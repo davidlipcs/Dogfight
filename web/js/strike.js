@@ -10,7 +10,8 @@ import { Mission } from './mission.js';
 import { AIPilot } from './ai.js';
 import { GroundForces } from './ground.js';
 import { pickSite, buildTarget, startBattle, SURFACE } from './sites.js';
-import { WingStriker, FlightStriker } from './strikeai.js';
+import { WingStriker, FlightStriker, WingBomber } from './strikeai.js';
+import { AG_WEAPONS, BANDITS } from './specs.js';
 
 export const STRIKE_KINDS = {
   army: ['Csapás a hadoszlopra', 'Harckocsik és teherautók az úton: ha megtámadod, megállnak és szétszóródnak. Számíts gépágyúkra.', 'A HADOSZLOP'],
@@ -31,12 +32,23 @@ export class StrikeMission extends Mission {
     this.area = { x: this.P.x, y: this.P.y, r: 12000, engage: 30000 };
     this.goal = this.site.units.filter((u) => u.team === 'red' && (GOAL[this.type] || ((q) => q.def.primary))(u));
     this.gf.goals = new Set(this.goal);                                    // (what a bomber's salvo takes first: heavy.js, ground.js pickTarget)
-    this.total = this.left = this.goal.length; this.need = Math.max(1, Math.ceil(this.total * NEED[this.type]));
+    this.total = this.left = this.goal.length; this.need = Math.max(1, Math.ceil(this.total * (NEED[this.type] + (m.heavy ? 0.1 : 0))));
     this.guards = this.site.units.filter((u) => u.team === 'red' && !this.goal.includes(u) && !u.def.primary);
     this.friends = this.site.units.filter((u) => u.team === 'blue' && u.kind === 'tank');
     this.firstHit = null; this.airT = null; this.inT = null; this.met = false; this.groundKills = [];
     g.radio.names.jtac = g.radio.names.jtac || 'JTAC';
+    if (m.heavy && m.pair !== false) this.secondBomber();
     this.render();
+  }
+  // bombers go in pairs: the second one of the same type keeps its place beside you (strikeai.js WingBomber)
+  secondBomber() {
+    const g = this.g, p = this.p, spec = BANDITS[p.spec.id]; if (!spec) return;
+    const hdg = Math.atan2(this.dir.x, this.dir.y), rt = V(this.dir.y, -this.dir.x, 0), b0 = Math.max(p.spec.wingSpan, p.spec.length), slot = V(b0 * 1.7, -b0 * 0.95, b0 * 0.2), up = p.onGround;
+    const at = up ? V(p.pos.x + this.dir.x * 4500 + rt.x * 900, p.pos.y + this.dir.y * 4500 + rt.y * 900, p.pos.z + 2200) : V(p.pos.x + rt.x * slot.x + this.dir.x * slot.y, p.pos.y + rt.y * slot.x + this.dir.y * slot.y, p.pos.z + slot.z);
+    const store = AG_WEAPONS[p.spec.id === 'b52' || p.spec.id === 'b1b' || p.spec.nation === 'usa' ? 'GBU-31' : 'GBU-54'] || AG_WEAPONS['GBU-54'];
+    const b = this.two = this.mk(spec, 'blue', at, hdg, `Kettes (${spec.short || spec.name})`);
+    new WingBomber(b, { lead: p, site: this.site, gf: this.gf, goal: () => this.goal, slot, bombs: 5, store, alt: at.z, onDrop: () => this.say('wing', 'Two, bombs away.', 200) });
+    this.blue.push(b); if (!g.wingman) g.wingman = null;
   }
   // the target goes up first: the fight is there.  (the map was built with a fitting place for it: world.js)
   fightAt(f, dir, lim) {
@@ -151,7 +163,7 @@ export class StrikeMission extends Mission {
     const def = this.guards.filter((u) => u.deadAt === null).length;
     this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${name}</h3><p>${what}</p>
       <div class="tut-task ${this.over || this.met ? 'done' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : this.met ? 'TELJESÍTVE' : 'FELADAT'}</b>${task}${this.friends.length ? ` · saját harckocsi: ${this.friends.filter((u) => u.deadAt === null).length} / ${this.friends.length}` : ''}</div>
-      <div class="tut-foot">Légvédelem: ${def}${reds ? ` · vadászok: ${reds}` : ''} · ${this.m.heavy ? '<kbd>V</kbd> célzókamera, <kbd>görgő</kbd> fegyver, <kbd>T</kbd> cél rögzítése, <kbd>Szóköz</kbd> tartva: sorozat – minden bomba más célra' : '<kbd>3</kbd> földi fegyver, <kbd>T</kbd> cél rögzítése, <kbd>6</kbd> célzókamera, <kbd>Szóköz</kbd> oldás'}</div>`;
+      <div class="tut-foot">${this.met && !B && !this.over ? '<kbd>Enter</kbd> = vége, irány haza · ' : ''}Légvédelem: ${def}${reds ? ` · vadászok: ${reds}` : ''} · ${this.m.heavy ? '<kbd>V</kbd> célzókamera, <kbd>görgő</kbd> fegyver, <kbd>T</kbd> cél rögzítése, <kbd>Szóköz</kbd> tartva: sorozat – minden bomba más célra' : '<kbd>3</kbd> földi fegyver, <kbd>T</kbd> cél rögzítése, <kbd>6</kbd> célzókamera, <kbd>Szóköz</kbd> oldás'}</div>`;
   }
 }
 void AIPilot;

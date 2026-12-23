@@ -38,6 +38,13 @@ const CSS = `
 #touch .t-warp { right: calc(env(safe-area-inset-right) + 62vmin); }
 #touch .t-ap { right: calc(env(safe-area-inset-right) + 74vmin); font-size: 2vmin; }
 #touch .t-pod { right: calc(env(safe-area-inset-right) + 86vmin); font-size: 2vmin; }
+body.touch-play #tutorial { top: calc(env(safe-area-inset-top) + 2vmin); left: calc(27vw / var(--pz, 1)); right: auto; width: calc(33vw / var(--pz, 1)); min-width: 250px; z-index: 6; pointer-events: auto; touch-action: pan-y; padding: 9px 11px; font-size: 12.5px; line-height: 1.32; background: rgba(14,20,26,.78); }
+body.touch-play #tutorial h3 { font-size: 16px; margin: 4px 0 5px; }
+body.touch-play #tutorial kbd[data-enter] { display: inline-block; font: 600 13px "Oswald", sans-serif; letter-spacing: .05em; padding: 5px 12px; color: #10161a; background: #ffc840; border-color: #ffc840; }
+body.touch-play #tutorial.mini > :not(.tut-task):not(.tut-foot:has([data-enter])) { display: none; } body.touch-play #tutorial.mini .tut-task { margin-top: 0; }
+body.touch-play #tutorial.mini { padding: 5px 7px; display: flex; align-items: center; gap: 8px; } body.touch-play #tutorial.mini .tut-task { flex: 1; padding: 5px 9px; }
+body.touch-play #tutorial.mini[hidden] { display: none; }
+body.touch-play #tutorial.mini .tut-foot { font-size: 0; margin: 0; white-space: nowrap; } body.touch-play #tutorial.mini .tut-foot kbd:not([data-enter]) { display: none; }
 #rotate-hint { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(5,9,12,.92); color: #dfe6ea;
   font: 600 20px "Oswald", sans-serif; text-align: center; padding: 24px; }
 @media (orientation: portrait) { body.touch-play #rotate-hint { display: grid; } }
@@ -50,6 +57,9 @@ const BUTTONS = [
   ['t-top t-ir', 'IR LOCK', 'tap', 'f'], ['t-top t-tvc', 'TVC', 'tap', 'Tab'],
   ['t-top t-pod', 'CÉL-<br>KAMERA', 'tap', '6'], ['t-top t-warp', '⏩ IDŐ', 'tap', '4'], ['t-top t-ap', 'ROBOT-<br>PILÓTA', 'tap', '5'],
 ];
+
+// the keys a text names, as the buttons a phone has (game.js puts them into the task panel)
+export const KEY_BUTTON = { Enter: 'TOVÁBB ▸', Esc: '❚❚', V: 'NÉZET', Space: 'RAKÉTA', 'Szóköz': 'RAKÉTA', X: 'FLARE', T: 'LOCK', F: 'IR LOCK', B: 'FÉK', G: 'FUTÓMŰ', 1: 'FEGYVER', 2: 'FEGYVER', 3: 'FEGYVER', 'görgő': 'FEGYVER', 4: '⏩ IDŐ', 5: 'ROBOTPILÓTA', 6: 'CÉL-KAMERA', Shift: 'GÁZ fel', Z: 'GÁZ le', Tab: 'TVC' };
 
 export class TouchControls {
   constructor(onTap) {

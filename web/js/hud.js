@@ -3,6 +3,8 @@ import { THREE, V, add, sub, mul, dot, len, norm, clamp, DEG, toLocal, xform, an
 import { IR, ARH } from './specs.js';
 import { STT, ACM, OFF, SEARCH, gunLead, launchZone, timeToImpact, flyoutTime, rcs, radarRange } from './weapons.js';
 import { impactPoint, roundOf, guidedReach } from './ground.js';
+import { isBomberModel, topView } from './bombers.js';
+import { layoutOf } from './damage.js';
 
 const GREEN = 'rgba(107,255,133,0.95)', DIM = 'rgba(107,255,133,0.5)', AMBER = '#ffc840', RED = '#ff4d40',
   WHITE = 'rgba(245,245,245,0.95)', ENEMY = 'rgba(255,84,72,0.95)', CYAN = 'rgba(115,217,255,0.95)';
@@ -770,10 +772,11 @@ export class HUD {
       else g.fillStyle = c ? `rgba(${c},${0.55 + 0.4 * pulse})` : `rgba(107,255,133,${0.1 + 0.5 * pulse})`;
       g.fill(); g.strokeStyle = c ? `rgba(${c},0.95)` : DIM; g.stroke();
     };
-    for (const n of ['wingL', 'wingR', 'stabL', 'stabR', 'nose', 'fuel', 'engine', 'engineL', 'engineR']) shape(n);
+    const big = isBomberModel(ac.spec.model) ? this.bigDiagram(ac, cx, cy, s, colOf, blink) : null;
+    if (!big) for (const n of ['wingL', 'wingR', 'stabL', 'stabR', 'nose', 'fuel', 'engine', 'engineL', 'engineR']) shape(n);
     // the fin: a bar on the centreline at the tail
     const fin = parts.fin;
-    if (fin) {
+    if (fin && !big) {
       const [x1, y1] = P([0, 0.52]), [x2, y2] = P([0, 0.98]), c = colOf(fin);
       g.lineWidth = 4 * u + 1; g.lineCap = 'round';
       g.strokeStyle = fin.lost ? 'rgba(255,64,48,0.35)' : fin.fire ? (blink ? 'rgb(255,90,30)' : 'rgb(255,200,60)') : c ? `rgb(${c})` : 'rgba(107,255,133,0.55)';
@@ -783,13 +786,13 @@ export class HUD {
     // the pilot: a helmet in the canopy
     const pl = parts.pilot;
     if (pl) {
-      const [x, y] = P(DIAG_MID.pilot), c = colOf(pl);
+      const [x, y] = P(big ? big.pilot : DIAG_MID.pilot), c = colOf(pl);
       g.beginPath(); g.arc(x, y, 5 * u + 1, 0, Math.PI * 2);
       g.fillStyle = pl.hp <= 0 ? 'rgba(255,64,48,0.9)' : c ? `rgb(${c})` : 'rgba(107,255,133,0.6)'; g.fill();
     }
     // crosses on what is dead, drops on what leaks
     for (const [name, p] of Object.entries(parts)) {
-      const [x, y] = P(DIAG_MID[name] || [0, 0]), k = 6 * u + 1;
+      const [x, y] = P((big ? big[name] : DIAG_MID[name]) || [0, 0]), k = 6 * u + 1;
       if (p.hp <= 0 && !p.lost) { g.strokeStyle = WHITE; g.beginPath(); g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x + k, y - k); g.lineTo(x - k, y + k); g.stroke(); }
       if (p.leak > 0.05) {
         const dx = name === 'wingL' ? -10 * u : 10 * u;
@@ -798,6 +801,26 @@ export class HUD {
       }
     }
     g.restore();
+  }
+  // a heavy bomber's own outline (bombers.js topView), the parts of damage.js painted into it; gives back where each part's middle is
+  bigDiagram(ac, cx, cy, s, colOf, blink) {
+    const T = topView(ac.spec.model), g = this.g, L = layoutOf(ac.spec), k = s / T.half, x0 = cx - s, y0 = cy - s, D = 2 * s, Y = (y) => cy - (y - T.y0) * k, X = (x) => cx + x * k, top = cy - s * 1.1, bot = cy + s * 1.1;
+    { const a = g.globalAlpha; g.globalAlpha = a * 0.13; g.drawImage(T.tint('rgb(107,255,133)'), x0, y0, D, D); g.globalAlpha = a; }
+    const yT = Y(L.yTail), yC = Y(L.cockpit[0]), fw = Math.max(L.fusW, 1.6) * k, tw = L.wxT * 0.55 * k;
+    // (behind yTail: a tailplane of its own near the body, or the whole back edge of a flying wing or a delta)
+    const own = !/^(b2|b21|h20|vulcan)$/.test(ac.spec.model), sw = own ? L.span * (ac.spec.model === 'tornado' ? 0.32 : 0.23) * k : s * 1.1;
+    const R = { nose: [X(0) - fw, top, 2 * fw, yC - top], fuel: [X(0) - fw, yC, 2 * fw, yT - yC], engine: [X(0) - tw, yT, 2 * tw, bot - yT], engineL: [X(0) - tw, yT, tw, bot - yT], engineR: [X(0), yT, tw, bot - yT],
+      wingL: [cx - s * 1.1, top, s * 1.1 - fw, yT - top], wingR: [cx + fw, top, s * 1.1 - fw, yT - top], stabL: [cx - sw, yT, sw - tw, bot - yT], stabR: [cx + tw, yT, sw - tw, bot - yT] };
+    const tip = own ? { wingL: [cx - s * 1.1, yT, s * 1.1 - sw, bot - yT], wingR: [cx + sw, yT, s * 1.1 - sw, bot - yT] } : {};          // (swept wings reach back past it)
+    for (const [n, r] of Object.entries(R)) {
+      const p = ac.dm.parts[n]; if (!p) continue;
+      const c = colOf(p), pulse = this.dmgPulse[n] || 0; if (!p.lost && !p.fire && !c && pulse <= 0) continue;
+      g.save(); g.beginPath(); g.rect(...r); if (tip[n]) g.rect(...tip[n]); g.clip(); g.globalAlpha *= p.lost ? 0.35 : p.fire ? 0.9 : c ? 0.6 + 0.4 * pulse : 0.5 * pulse;
+      g.drawImage(T.tint(p.lost ? 'rgb(255,64,48)' : p.fire ? (blink ? 'rgb(255,90,30)' : 'rgb(255,200,60)') : c ? `rgb(${c})` : 'rgb(190,255,200)'), x0, y0, D, D); g.restore();
+    }
+    g.drawImage(T.tint('rgb(107,255,133)', 'line'), x0, y0, D, D);
+    const q = (x, y) => [x / T.half, -(y - T.y0) / T.half], S = L.span / 2, yt = L.yTail - 0.12 * L.len;
+    return { pilot: q(0, (L.cockpit[0] + L.cockpit[1]) / 2), nose: q(0, L.cockpit[1] + 1), fuel: q(0, (L.yTail + L.cockpit[0]) / 2), engine: q(0, yt), engineL: q(-L.wxT * 0.4, yt), engineR: q(L.wxT * 0.4, yt), wingL: q(-S * 0.45, (L.yTail + L.yNose) / 2 - 0.12 * L.len), wingR: q(S * 0.45, (L.yTail + L.yNose) / 2 - 0.12 * L.len), stabL: q(-L.span * 0.1, yt), stabR: q(L.span * 0.1, yt), fin: q(0, L.yTail - 0.2 * L.len) };
   }
   radarScope(ac) {
     const r = ac.radar, sp = r.spec, u = this.u, size = 200 * u, hw = size / 2;
@@ -948,7 +971,7 @@ export class HUD {
   overlay(game) {
     const u = this.u, fs = 12 * u + 3;
     this.text(`${game.missionLine || `HULLÁM ${game.wave}`}   LELŐVE ${game.kills}   HALÁL ${game.deaths}`, 20 * u, 22 * u, WHITE, fs);
-    const hint = this.cockpit ? 'H = súgó   Esc = menü   N = kijelzők nézése   J / K / L = lapozás' : (this.player && this.player.spec.heavy ? 'H = súgó   Esc = menü   V = célzókamera   Szóköz (tartsd) = bombasorozat' : 'H = súgó   Esc = menü   V = kabin   N = kijelzők');
+    const hint = this.touchLayout ? '' : this.cockpit ? 'H = súgó   Esc = menü   N = kijelzők nézése   J / K / L = lapozás' : (this.player && this.player.spec.heavy ? 'H = súgó   Esc = menü   V = célzókamera   Szóköz (tartsd) = bombasorozat' : 'H = súgó   Esc = menü   V = kabin   N = kijelzők');
     this.text(hint, 20 * u, 42 * u, DIM, 11 * u + 2);
     // F-16: where the extreme mode is (it has no menu entry, only the key)
     const p = this.player;

@@ -852,6 +852,16 @@ Minden módban egyformán (az Arcade-ban is).
   kijjebb megy, a `view.lodPoint` miatt a távoli cél is ki van rajzolva. Vadászgépen is működik irányított bombákkal.
 * **A háborúban** (`warui.js`, `warmissions.js` `HEAVY_US`): csapás-küldetésre főhadnagytól vihető B–2A, B–21A, B–1B vagy B–52H, szárazföldi
   bázisról, két-három vadász kíséretében, a levegőben kezdve (`airborne`) vagy felszállással. Több célpont és több védő vár.
+* **Pilótafülke** (`flightdeck.js`): a <kbd>V</kbd> sorrendje külső nézet → célzókamera → pilótafülke. A modern gépekben hat élő kijelző van
+  (`mfd.js` `LAYOUTS.deck`), a B–52, Tu–95, Tu–22M3 és Vulcan kerek műszereket kap (`deckdials`); a gázkarok, a kormány és a másodpilóta
+  is ott van. <kbd>N</kbd>: lenézés a műszerekre.
+* **Kötelék** (`strikeai.js` `WingBomber`, `strike.js` `secondBomber`): a háborús csapáson egy második, ugyanolyan bombázó tartja melletted a
+  helyét, és az első bombád után ő is old, mindig olyan célra, amelyikre még nem megy bomba. Bombázóval 10 %-kal több célt kell elpusztítani.
+* **Sziluett** (`bombers.js` `topView`): a sérülésjelző és a fegyver-kijelző a bombázó valódi felülnézetét rajzolja, a sérült részek színesek.
+* **Bombázó-oktatás** (`tutorial.js` `bomberLessons`): ha bombázó van kiválasztva, az Oktatás gomb ezt indítja (forduló, célzókamera, irányított
+  bombák, bombaszőnyeg, flare).
+* **Feladat-panel telefonon** (`touch.js`, `game.js` `phonePanel`): középen felül, a gombok nevét írja a billentyűk helyett, a TOVÁBB gomb az
+  <kbd>Enter</kbd>, máshová koppintva összecsukódik.
 * A Tu–95 és a Tu–22M3 farok-lövésze magától lő. A külső kamera a gép méretéhez igazodik (`viewScale`).
 
 ---
@@ -969,6 +979,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/sites.js` | a célterületek helye (`pickSite`) és felépítése (`buildTarget`), saját légvédelem (`homeDefence`, `carrierGroup`) |
 | `js/strikeai.js` | bombázni tudó robotpilóták (`WingStriker`, `FlightStriker`) és a nehézbombázó pilótája (`BomberPilot`) |
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
+| `js/flightdeck.js` | a bombázók pilótafülkéje: műszerfal, ablakkeret, gázkarok, kormány, másodpilóta |
 | `js/heavy.js` | a játékos bombázója: sorozatdobás (`BombRun`), célzókamera (`TargetPod`), farok-lövész |
 | `js/bombers2.js` | újabb bombázók alakja: B–2A, B–21A, H–20 (csupaszárny-felület), Tu–160M, Vulcan B.2, Tornado IDS |
 | `js/groundmodels.js` | földi egységek, hajók, épületek, bombák modelljei és kirajzolása (`GroundView`, `storeModel`) |
@@ -1121,6 +1132,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 71 | Hadi tábla 2.0 (2/3): küldetések | minden küldetés a valódi helyen, valódi terepen: harckocsicsata támogatása, hadoszlop, légibázis, gyár, hajókötelék, légvédelem, bombázók elfogása és kísérése; irányított fegyverek; légvédelem mindkét oldalon; 5 nehézbombázó-modell; küldetéskártya-képek (6.29) | – |
 | 72 | Hadi tábla 2.0 (3/3) és új bombázók | sodródó felhők és csatazaj a térképen; a parancsnok elküldheti a pilótáit maga helyett; időjárás a frontokon; füstös csatatér a légiharc alatt; összesítés, tíz kitüntetés, új háborúvége-képernyő; hat új bombázó: B–2A Spirit, B–21A Raider, Tu–160M, H–20, Avro Vulcan, Tornado IDS |
 | 73 | Vezethető bombázók | 11 bombázó repülhető (B–2A, B–21A, B–1B, B–52H, Tu–160M, Tu–95MS, Tu–22M3, H–6K, H–20, Vulcan, Tornado): sorozatdobás, minden irányított bomba más célra, robotrepülők, bunkerromboló, nyíló bombatér; célzókamera hőképpel; a háború csapásain bombázóval is, vadászkísérettel |
+| 74 | Bombázó-kötelék és pilótafülke | belső nézet mind a 11 bombázóhoz, második bombázó az oldaladon, saját körvonal a sérülésjelzőn, bombázó-oktatás; javítva: telefonon az oktatás az első lépésnél elakadt |
 
 ---
 

@@ -137,5 +137,61 @@ export class BomberPilot {
     for (let i = 0; i < n; i++) { G.n = (G.n || 0) + 1; const v = norm(add(add(dir, G.err), V(g(s), g(s), g(s)))); world.bullets.push({ pos: add(mz, mul(v, 1)), vel: add(ac.vel, mul(v, TAIL_GUN.muzzle)), age: 0, owner: ac, alive: true, tracer: G.n % 2 === 0, spec: TAIL_GUN, belt: BELTS.mixed }); }
   }
 }
+// the second bomber of your pair: it keeps its place beside you, lets go when you do (each bomb to a target that has none
+// yet), and turns for home with you.  o: { lead, site, gf, goal(), slot: V(right, forward, up), bombs, store, onDrop(ac, spec) }
+export class WingBomber extends BomberPilot {
+  constructor(ac, o) { super(ac, { target: V(o.site.x, o.site.y, 0), exit: V(0, 0, 0), alt: ac.pos.z, ...o }); this.bombs = o.bombs ?? 4; this.cool = 0; this.go = false; this.n = 0; }
+  get dropping() { return this.go && this.bombs > 0; }
+  get eta() { return null; }
+  think(world) {
+    const ac = this.ac, l = this.o.lead;
+    for (const m of world.missiles) if (m.alive && m.shooter && m.shooter.team !== ac.team && (m.guidedTarget === ac || m.intended === ac) && len(sub(m.pos, ac.pos)) < (m.spec.guidance === IR ? 3200 : 6000)) { ac.dispense(world); break; }
+    // it lets go when your first bomb is on its way (or you are nearly over the target and have none left)
+    if (!this.go && l && l.alive && !l.onGround) this.go = world.missiles.some((m) => m.alive && m.gt && m.shooter === l) || (Math.hypot(l.pos.x - this.o.site.x, l.pos.y - this.o.site.y) < 6500 && !l.stations.some((s) => s.loaded && s.spec.ag));
+  }
+  choose(world) {
+    const busy = new Map(), G = this.o.goal && this.o.goal(), ac = this.ac; let best = null, bs = 1e18;
+    for (const m of world.missiles) if (m.gt && m.alive) busy.set(m.gt, (busy.get(m.gt) || 0) + 1);
+    for (const u of this.o.site.units) {
+      if (u.deadAt !== null || u.team === ac.team || (busy.get(u) || 0) >= (u.def.hp > 500 ? 2 : 1)) continue;
+      const s = Math.hypot(u.pos.x - this.o.site.x, u.pos.y - this.o.site.y) + (G && !G.includes(u) ? 2500 : 0) + this.rnd() * 500;
+      if (s < bs) { bs = s; best = u; }
+    }
+    return best;
+  }
+  fly(dt, world) {
+    const ac = this.ac, c = ac.controls, l = this.o.lead, terr = world.terrain, fwd = norm(V(ac.vel.x, ac.vel.y, 0)), S = this.o.slot;
+    let aim, want = 225, z = this.o.alt;
+    if (l && l.alive && !l.onGround) {
+      const lf = norm(V(l.vel.x, l.vel.y, 0), fwd), rt = V(lf.y, -lf.x, 0), slot = add(add(l.pos, mul(rt, S.x)), mul(lf, S.y)), e = sub(slot, ac.pos), along = e.x * lf.x + e.y * lf.y;
+      aim = sub(add(slot, mul(lf, 1500 + clamp(along, 0, 3000))), ac.pos); want = l.speed + clamp(along * 0.045, -40, 55); z = l.pos.z + S.z;
+      const r = sub(ac.pos, l.pos), dr = len(r); if (dr < Math.hypot(S.x, S.y) * 0.62) { aim = add(aim, mul(norm(r), 2500)); z += 40; }          // (you came too close: it opens the gap)
+    } else {                                                          // you are still on the ground (or gone): a wide circle over the field
+      const f = terr.airfield || { x: 0, y: 0 }, r = V(ac.pos.x - f.x, ac.pos.y - f.y, 0), d = len(r) || 1, k = clamp((d - 6000) / 3000, -1, 1);
+      aim = V(-r.y / d - r.x / d * k, r.x / d - r.y / d * k, 0); z = Math.max(2600, terr.height(ac.pos.x, ac.pos.y) + 2000); want = 190;
+    }
+    z = Math.max(z, terr.height(ac.pos.x + ac.vel.x * 10, ac.pos.y + ac.vel.y * 10) + 500);
+    let dir = norm(V(aim.x, aim.y, 0), fwd);
+    const a = clamp(Math.atan2(fwd.x * dir.y - fwd.y * dir.x, dot(fwd, dir)), -0.45, 0.45), ca = Math.cos(a), sa = Math.sin(a);
+    dir = V(fwd.x * ca - fwd.y * sa, fwd.x * sa + fwd.y * ca, clamp((z - ac.pos.z) / 1300, -0.16, 0.14));
+    steerTowards(ac.fm, norm(dir), c, 0.9, 0.6);
+    c.throttle = clamp(0.72 + (want - ac.speed) * 0.05, 0.12, 1); c.airbrake = ac.speed > want + 22; ac.trigger = false;
+    // the bombs
+    this.cool -= dt;
+    if (this.go && this.bombs > 0 && this.cool <= 0) {
+      const u = this.choose(world), sp = this.o.store;
+      if (!u) this.bombs = 0;
+      else {
+        const dx = u.pos.x - ac.pos.x, dy = u.pos.y - ac.pos.y, d = Math.hypot(dx, dy), off = Math.acos(clamp((dx * fwd.x + dy * fwd.y) / Math.max(1, d), -1, 1));
+        if (d < guidedReach(sp, ac.pos.z - u.pos.z, ac.speed) * 0.92 && off < 40 * DEG && (ac.doors || 0) > 0.85) {
+          world.addOrdnance(new Ordnance(sp, ac, sub(ac.pos, mul(ac.fm.up, 2.4)), sub(ac.vel, mul(ac.fm.up, sp.eject || 3)), ac.forward, u)); this.bombs--; this.n++; this.cool = 0.7;
+          if (this.o.onDrop && this.n === 1) this.o.onDrop(ac, sp);
+        } else this.cool = 0.2;
+      }
+    }
+    ac.doors = clamp((ac.doors || 0) + (this.dropping ? dt / 1.2 : -dt / 2), 0, 1);
+    if (ac.spec.gunTail) this.tailGun(dt, world);
+  }
+}
 // interceptors that want the bombers more than their escort: their distance counts less
 export const hunterOf = (pilot, k = 0.4) => { pilot.prefer = (e) => (e.spec.bomber ? k : 1); return pilot; };

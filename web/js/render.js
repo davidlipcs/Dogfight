@@ -14,6 +14,7 @@ import { Sky, SkyEnvironment, FOG, CLOUD, cloudPuffMaterial, cloudPuffAtlas } fr
 import { VolumeClouds, CLOUD_SHADOW } from './vclouds.js';
 import { Post } from './post.js';
 import { GroundView, storeModel, STORE_MODELS } from './groundmodels.js';
+import { buildDeck } from './flightdeck.js';
 import { WeatherFx, weatherTime, visibility, WEATHER } from './weather.js';
 import { decalCanvas, DECAL_ASPECT } from './paint.js';
 
@@ -243,7 +244,7 @@ export class Models {
     this.types = {};
     for (const spec of Object.values(specs)) if (!this.types[spec.model]) this.types[spec.model] = this.glb[spec.model] ? this.typeInfo(spec) : procInfo(spec);   // first spec per model
     // the crew seats for the damage model (damage.js: a round through the cockpit hits the pilot)
-    for (const [m, t] of Object.entries(this.types)) if (t && t.eye) CREW[m] = { eye: [t.eye.x, t.eye.y, t.eye.z], rear: t.eyeRear ? [t.eyeRear.x, t.eyeRear.y, t.eyeRear.z] : null };
+    for (const [m, t] of Object.entries(this.types)) if (t && t.eye && t.cockpit !== 'deck') CREW[m] = { eye: [t.eye.x, t.eye.y, t.eye.z], rear: t.eyeRear ? [t.eyeRear.x, t.eyeRear.y, t.eyeRear.z] : null };
     this.skinCache = {};
     this.decalCache = {}; this.decalMats = {};      // paint.js decals: where they sit on each model, their pictures
   }
@@ -1625,7 +1626,7 @@ export class SceneView {
     });
     this.scene.add(root);
     v = { root, outside, stores, flames, strobes, lamps, type, trail: 0, phase: Math.random() * 1.2, layer: 0 };
-    if (type.eye) {                                    // the crew under the canopy (seen from outside): the player in his own
+    if (type.eye && type.cockpit !== 'deck') {         // the crew under the canopy (seen from outside): the player in his own
       const env = this.models.env;                     // outfit and full detail, the others (and the back seaters) lighter
       v.pilot = buildPilot(ac.isPlayer ? ac.outfit : null, { env, low: !ac.isPlayer });
       v.pilot.position.copy(type.eye).add(type.cockpit === 'legacy' ? V(0, 1.12, -0.12) : V(0, -0.03, -0.04));      // the old F-16 model's eye is a little behind its seat
@@ -1643,6 +1644,9 @@ export class SceneView {
   // cockpit view; Super Hornet: its own model, cockpit included.  v.screens: the displays (mfd.js draws them).
   addInside(ac, v) {
     if (v.type.cockpit === 'self') { v.inside = null; v.screens = this.models.modelScreens(v.outside); return; }
+    if (v.type.cockpit === 'deck') {                                     // a bomber's flight deck (flightdeck.js): its own model, the outside one is hidden
+      const D = v.deck = buildDeck(v.type.key, this.models.env); v.inside = D.group; v.screens = this.models.modelScreens(D.group); D.group.visible = false; v.root.add(D.group); return;
+    }
     const inside = this.models.cockpitAircraft(ac.livery);
     v.screens = {};
     for (const [k, m] of Object.entries(inside.userData.screens)) v.screens[k] = [m];
@@ -1695,6 +1699,7 @@ export class SceneView {
       if (v.pilot) v.pilot.visible = !inside && crewed;
       if (v.crew) v.crew.visible = crewed;                             // the back seater: the player sees him looking back
       if (v.inside) v.inside.visible = inside;
+      if (v.deck && inside) v.deck.set(ac.controls, ac.fm.engine);
       v.root.position.copy(ac.pos); v.root.quaternion.copy(ac.quat);
       if (ac.dm && ac.dm.version !== v.dmv) this.syncDamage(ac, v);
       updateCut(v);

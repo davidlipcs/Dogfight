@@ -6,6 +6,7 @@ import { THREE, V, sub, len, norm, dot, clamp, DEG, toLocal, headingDeg, angleBe
 import { isa } from './flight.js';
 import { IR, ARH } from './specs.js';
 import { STT, ACM, OFF, launchZone } from './weapons.js';
+import { isBomberModel, topView } from './bombers.js';
 
 const C = {
   bg: '#020805', g: '#52ff73', gd: '#2c9c47', gdd: '#14451f', w: '#eaffea', a: '#ffc23a', r: '#ff4b3b', c: '#62d9ff',
@@ -113,14 +114,25 @@ Object.assign(LAYOUTS, {
     screen_dials_eng: { w: 448, h: 448, pages: ['dials'], dials: ['rpm', 'egt', 'fuel', 'g'], analog: true },
   },
 });
+// the bombers' flight decks (flightdeck.js): six displays, or an old panel of round dials
+LAYOUTS.deck = {
+  screen_d1: { w: 512, h: 512, pages: ['pfd'] }, screen_d2: { w: 512, h: 512, pages: ['sa', 'eng'], key: 'J' }, screen_d4: { w: 512, h: 512, pages: ['radar', 'rwr'], key: 'K' }, screen_d3: { w: 512, h: 512, pages: ['sms', 'eng'], key: 'L' },
+  screen_d5: { w: 256, h: 256, pages: ['sa'] }, screen_d6: { w: 256, h: 256, pages: ['pfd'] },
+};
+LAYOUTS.deckdials = {
+  screen_dials: { w: 512, h: 256, pages: ['dials'], dials: ['asi', 'adi', 'alt'], analog: true }, screen_dials_eng: { w: 512, h: 256, pages: ['dials'], dials: ['rpm', 'egt', 'fuel'], analog: true }, screen_dials2: { w: 512, h: 256, pages: ['dials'], dials: ['asi', 'adi', 'alt'], analog: true },
+  screen_vsd: { w: 384, h: 384, pages: ['radar', 'sa'], key: 'K' }, screen_sms: { w: 384, h: 384, pages: ['sms', 'eng'], key: 'J' }, screen_tews: { w: 256, h: 256, pages: ['rwrmini'] },
+};
 LAYOUTS.foxhound = { ...LAYOUTS.fulcrum, screen_rear_radar: { w: 448, h: 448, pages: ['radar'] } };
 const MODEL_LAYOUT = { f16: 'viper', fa18: 'fa18', f15: 'f15', f15a: 'eagle_old', f22: 'f22', f35: 'panoramic', su35: 'flanker',
   su57: 'felon', mig29: 'fulcrum', mig31: 'foxhound', gripen: 'gripen', typhoon: 'typhoon', rafale: 'rafale', j20: 'j20',
-  t38: 'trainer', t45: 'trainer', t6: 'texan' };
+  t38: 'trainer', t45: 'trainer', t6: 'texan',
+  b2: 'deck', b21: 'deck', h20: 'deck', b1b: 'deck', tu160: 'deck', h6: 'deck', tornado: 'deck', b52: 'deckdials', tu95: 'deckdials', tu22m: 'deckdials', vulcan: 'deckdials' };
 // the jets' engines and radar warning receivers (the ENG and RWR pages' titles)
 const ENGINE = { f16: 'F110-GE-129', fa18: 'F414-GE-400', f15: 'F110-GE-129', f15a: 'F100-PW-229', f22: 'F119-PW-100',
   f35: 'F135-PW-100', su35: 'AL-41F1S', su57: 'AL-41F1', mig29: 'RD-33', mig31: 'D-30F6', gripen: 'RM12', typhoon: 'EJ200',
-  rafale: 'M88-2', j20: 'WS-10C', t38: 'J85-GE-5', t45: 'F405-RR-401', t6: 'PT6A-68' };
+  rafale: 'M88-2', j20: 'WS-10C', t38: 'J85-GE-5', t45: 'F405-RR-401', t6: 'PT6A-68',
+  b2: 'F118-GE-100', b21: 'PW9000', b1b: 'F101-GE-102', b52: 'TF33-P-103', tu160: 'NK-32', tu95: 'NK-12MP', tu22m: 'NK-25', h6: 'D-30KP-2', h20: 'WS-10', vulcan: 'OLYMPUS 301', tornado: 'RB199' };
 const RWR_NAME = { f16: 'ALR-56M', fa18: 'ALR-67', f15: 'ALQ-250', f15a: 'ALR-56C', f22: 'ALR-94', f35: 'ASQ-239', su35: 'L150',
   su57: 'L150', mig29: 'SPO-15', mig31: 'SPO-15', gripen: 'EWS-39', typhoon: 'DASS', rafale: 'SPECTRA', j20: 'RWR', t38: 'RWR', t45: 'RWR' };
 // the analog instruments: black faces, white marks
@@ -386,6 +398,7 @@ export class CockpitDisplays {
     this.text(g, 'SMS', 14, 26, C.g, 30);
     this.box(g, W - 196, 8, 184, 36, C.g, 2.5);
     this.text(g, 'MASTER ARM', W - 104, 27, C.w, 22, 'center');
+    if (isBomberModel(sp.model)) return this.smsBig(g, W, H, ac);
     // planform from the spec's dimensions, stations at their real spanwise positions
     const span = sp.wingSpan, sx = (W - 60) / span, cx = W / 2, cy = 190;
     const half = span / 2 * sx, lenPx = Math.min(sp.length * sx * 0.62, 230);
@@ -425,6 +438,26 @@ export class CockpitDisplays {
     rows.forEach(([t, c], i) => this.text(g, t, 18, 318 + i * 30, c, 23));
   }
 
+  // a heavy bomber: seen from above, a box for each store in its bays (full, or empty when it has gone), the load by name
+  smsBig(g, W, H, ac) {
+    const T = topView(ac.spec.model), S = 268, x0 = W / 2 - S / 2, y0 = 34, k = S / 2 / T.half, sel = ac.selected, open = (ac.doors || 0) > 0.5;
+    g.drawImage(T.tint(C.gd, 'line'), x0, y0, S, S);
+    const groups = new Map(); for (const s of ac.stations) { const e = groups.get(s.key) || { n: 0, all: 0, spec: s.spec, m: [] }; const N = s.spec.rounds || 1, left = s.loaded ? (s.rounds ?? N) || N : 0; e.all += N; e.n += left; for (let i = 0; i < N; i++) e.m.push({ mount: s.mount, loaded: i < left }); groups.set(s.key, e); }
+    // each rack is a column of small boxes at its place
+    for (const [key, e] of groups) {
+      const at = new Map(); for (const s of e.m) { const id = `${s.mount.x.toFixed(1)},${(s.mount.y / 6).toFixed(0)}`; if (!at.has(id)) at.set(id, []); at.get(id).push(s); }
+      for (const L of at.values()) {
+        const m = L[0].mount, bx = W / 2 + m.x * k * 1.6, by = y0 + S / 2 - (m.y - T.y0) * k, rows = Math.ceil(L.length / 3), w = 6, h = Math.min(9, 60 / rows);
+        L.forEach((s, i) => { const x = bx + ((i % 3) - 1) * (w + 2) - w / 2, y = by + (Math.floor(i / 3) - rows / 2) * (h + 2); if (s.loaded) { g.fillStyle = key === sel ? C.w : C.g; g.fillRect(x, y, w, h); } else { g.strokeStyle = C.gdd; g.lineWidth = 1; g.strokeRect(x, y, w, h); } });
+      }
+    }
+    this.text(g, open ? 'BOMBATÉR NYITVA' : 'BOMBATÉR ZÁRVA', 14, 58, open ? C.a : C.gd, 19);
+    const rows = []; for (const [key, e] of groups) rows.push([`${key === sel ? '>' : ' '} ${(e.spec.short || e.spec.name).padEnd(9)} ${e.n} / ${e.all}`, key === sel ? C.w : e.n ? C.g : C.gdd]);
+    if (ac.gun.ammo) rows.push([`  ${ac.spec.gun.name}  ${ac.gun.ammo} RDS`, C.g]);
+    rows.push([`  FLARE ${ac.flares}   CHAFF ${ac.chaff}`, ac.flares ? C.g : C.a]);
+    const s = ac.selectedSpec; if (s && s.ag) rows.push([`  ${s.guided ? `${s.short}: GPS / LÉZER` : 'SOROZAT: CCIP'}`, C.w]);
+    rows.forEach(([t, c], i) => this.text(g, t, 18, 328 + i * 30, c, 23));
+  }
   // ---------------------------------------------------- engines, fuel, performance
   eng(g, W, H, ac, world, info) {
     const fm = ac.fm, sp = ac.spec, n = sp.engines || 1, e = fm.engine;
