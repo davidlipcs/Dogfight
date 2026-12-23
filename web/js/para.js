@@ -38,7 +38,7 @@ export class Troops {
 }
 
 // flies like a bomber, but over the field the men go out of it
-class DropPilot extends BomberPilot {
+export class DropPilot extends BomberPilot {
   constructor(ac, o) { super(ac, { ...o, hold: true }); this.left = 22; }
   get eta() { return this.phase !== 'in' ? null : Math.max(0, (Math.hypot(this.o.target.x - this.ac.pos.x, this.o.target.y - this.ac.pos.y) - 1100) / Math.max(90, this.ac.speed)); }
   think(world) {

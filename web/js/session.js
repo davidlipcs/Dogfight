@@ -19,8 +19,8 @@ import { room, NetPilot, snapshot } from './net.js';
 import { paintSkin } from './paint.js';
 
 // the matches a room plays together, and how far apart the jets start side by side (m)
-export const NET_SCENS = new Set(['waves', 'pvp', 'race', 'canyon', 'tube', 'free']);
-export const NET_SIDE = { race: 40, canyon: 25, tube: 35, free: 90, waves: 120 };
+export const NET_SCENS = new Set(['waves', 'front', 'pvp', 'race', 'canyon', 'tube', 'free']);
+export const NET_SIDE = { race: 40, canyon: 25, tube: 35, free: 90, waves: 120, front: 120 };
 const MAX_GUN_DAMAGE = 40;                       // the most one packet may hurt a jet
 
 // what comes from the other machines is not trusted: a malformed or absurd packet is dropped
@@ -58,7 +58,7 @@ export class NetSession {
     return room.open && NET_SCENS.has(g.scenario) && !o.tutorial && !o.benchmark && !o.activity && !o.lobby;
   }
   get host() { return room.role === 'host'; }
-  get coop() { return this.game.scenario === 'waves'; }
+  get coop() { return this.game.scenario === 'waves' || this.game.scenario === 'front'; }
   get pvp() { return this.game.scenario === 'pvp'; }
   get guest() { return this.active && this.coop && !this.host; }       // co-op guest: the enemies come from the host
   myTeam() { const me = room.me; return me ? me.tm : 0; }
@@ -177,6 +177,7 @@ export class NetSession {
   onState(m, from) {
     if (!this.active || this.host || from !== 'p0' || !m) return;
     const g = this.game, st = g.state;
+    if (g.front) { if (isNum(m.wave, 0, 1e4)) g.front.fromHost(m); return; }          // (front.js: the stage and the base's strength)
     if (this.coop && isNum(m.wave, 0, 1e4)) {
       const was = st.waveActive, wave = m.wave;
       st.wave = wave; st.waveActive = !!m.active;
@@ -288,7 +289,7 @@ export class NetSession {
         }
         room.sendFast({ t: 'en', list });
       }
-      if (T.st <= 0) { T.st = 1; room.send({ t: 'st', wave: g.state.wave, active: !!g.state.waveActive }); }
+      if (T.st <= 0) { T.st = 1; room.send({ t: 'st', wave: g.state.wave, active: !!g.state.waveActive, ...(g.front ? g.front.state() : null) }); }
     }
     if (this.host && this.pvp && T.st <= 0) { T.st = 1; room.send({ t: 'st', sc: this.score }); }
     // the ghosts: falling wrecks keep following their packets, firing guns show tracers

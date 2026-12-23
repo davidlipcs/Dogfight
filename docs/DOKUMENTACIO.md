@@ -914,6 +914,17 @@ Minden módban egyformán (az Arcade-ban is).
 * Rivális ász a csendes-óceáni frontokon is van: a Jáde Tigris (`RIVALS.cn`, J–20). Az állása a `rival2` mezőben van, az Eredmények fülön látszik.
 * Javítva (`mission.js`): ha az utolsó két ellenség egyszerre esett ki, a küldetés véget ért az épp érkező erősítés előtt.
 
+### 6.36 Frontcsata (`front.js`)
+
+* Új játékmód (`scenario: 'front'`), egyedül vagy szobában: tíz támadás egymás után a bázis ellen (`STAGES`): vadászok, drónraj, bombázók, légideszant,
+  a Fekete Kobra, robotrepülők, helikopterek, kínai csapás, minden irányból, végső roham két ásszal. A bázisnak közös életereje van (`hp`), minden átjutott
+  támadó csökkenti (`HURT`); 0%-nál elölről indul, a tizedik után új, nehezebb kör jön (+300 KP).
+* Indítás: főmenü → Egyedi küldetés → Frontcsata, a teljes menü „Küldetés” sora, vagy a szoba ablakában a „Frontcsata” gomb.
+* Szobában a nyitó gépe futtatja (ugyanúgy, mint a közös hullámokat); a többiek az `st` üzenetből kapják a szakaszt és a bázis állapotát (`state`, `fromHost`).
+  Több pilótánál több támadó jön. A felső sáv (`#frontbar`) mutatja, hányan jönnek, és mikor ér ide az első.
+* A drónok lelövése kevesebb pontot és KP-t ad (a KP ötöde), hogy ne lehessen velük gyűjtögetni.
+* Szobapróba helyben: két lap egy böngészőben, a PeerJS helyén egy `BroadcastChannel`-es pótlással (a teszt `window.Peer`-t ad meg az oldal előtt).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1031,6 +1042,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/front.js` | Frontcsata: tíz támadás a bázis ellen, egyedül vagy szobában |
 | `js/guard.js` | a saját AWACS (E–3) védelme |
 | `js/single.js` | egyedi küldetések karrier nélkül |
 | `js/ops.js` | hadműveletek: háromlépéses küldetéssorok |
@@ -1198,6 +1210,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 78 | Hadműveletek | frontonként indítható háromlépéses hadművelet (Kapunyitás, Páncélököl, Tengerzár, Mélységi csapás) nagy csapással a végén, éremmel; légiriadó-sziréna a bázis közelében |
 | 79 | Egyedi küldetés | a háború 13 küldetése a főmenüből, karrier nélkül, csillagokkal; újdonság-ablak a térképen; javítva: a csapás-küldetés nem lépett tovább a hazaútra, ha maradt célpont |
 | 80 | AWACS védelme, Jáde Tigris | E–3 Sentry modell, új védő küldetés hullámokkal, kínai rivális ász, riválisok az Eredmények között; javítva: túl korán véget érő légi csata |
+| 81 | Frontcsata | közös bázisvédelem tíz támadással, egyedül vagy haverokkal; bázis-életerő sáv; szobapróba két lappal |
 
 ---
 

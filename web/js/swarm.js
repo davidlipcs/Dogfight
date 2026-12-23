@@ -10,7 +10,7 @@ export const SWARM = { geran: 1, kh101: 1, cj20: 1 };
 const WAR = AG_WEAPONS['Mk 82'];
 
 // flies a line over the ground to its target; o: { target, agl, speed, wobble, onHit(ac) }
-class SwarmPilot {
+export class SwarmPilot {
   constructor(ac, o) {
     this.ac = ac; this.o = o; this.t = Math.random() * 9; ac.pilot = this; ac.passive = true;
     if (ac.radar.on) ac.radar.togglePower();

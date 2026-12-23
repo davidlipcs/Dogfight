@@ -318,8 +318,14 @@
   #story-screen { z-index: 20; background: linear-gradient(90deg, rgba(5,9,12,.94) 0, rgba(5,9,12,.9) 560px, rgba(5,9,12,0) 62%); place-items: safe center start; padding-left: max(16px, 3vw); }
   #story-screen.solid { background: rgba(5,9,12,.96); place-items: safe center; padding-left: 16px; }
   #story-screen .st-card { width: min(560px, 100%); background: transparent; border: 0; box-shadow: none; }
+  #frontbar { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 6; pointer-events: none; display: grid; gap: 2px; min-width: 300px; padding: 4px 12px 5px; white-space: nowrap; background: rgba(8,14,18,.62); border: 1px solid rgba(255,255,255,.14); border-radius: 6px; font: 600 14px var(--display); color: #e6eef2; text-align: center; } #frontbar[hidden] { display: none; }
+  #frontbar b { letter-spacing: .03em; } #frontbar span { margin-left: 8px; font: 500 12.5px var(--body); color: #b9c6ce; } #frontbar span b { color: #ffd76a; } #frontbar .fb { display: grid; grid-template-columns: auto 1fr 40px; gap: 8px; align-items: center; } #frontbar small { font: 600 12px var(--display); color: #b9c6ce; }
+  #frontbar i { height: 9px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; } #frontbar u { display: block; height: 100%; background: #46c463; transition: width .5s; } #frontbar .mid u { background: #e79a22; } #frontbar .low u { background: #d8402f; } #frontbar.alarm { border-color: #d8402f; }
+  @media (max-height: 460px) { #frontbar { left: 47%; min-width: 210px; padding: 3px 9px 4px; font-size: 12px; } #frontbar span { font-size: 11px; } #frontbar i { height: 6px; } }
   .sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 10px; margin-top: 12px; } .sm-grid button { position: relative; display: grid; gap: 2px; text-align: left; padding: 92px 11px 9px; overflow: hidden; background: #0e171e; border: 1px solid #33424d; border-radius: 7px; cursor: pointer; color: #dfe8ee; } .sm-grid button:hover, .sm-grid button:focus-visible { border-color: #ffc840; }
   .sm-grid img { position: absolute; left: 0; top: 0; width: 100%; height: 88px; object-fit: cover; } .sm-grid b { font: 600 16px var(--display); letter-spacing: .02em; } .sm-grid small { text-transform: none; letter-spacing: 0; font-family: var(--body, inherit); font-weight: 400; font-size: 12.5px; color: #a9b8c1; min-height: 32px; } .sm-grid .st-stars i { font-size: 15px; }
+  .sm-front { position: relative; display: grid; gap: 3px; width: 100%; margin-top: 12px; padding: 14px 16px 14px 236px; min-height: 84px; align-content: center; text-align: left; overflow: hidden; background: #14202a; border: 1px solid #ffc840; border-radius: 7px; color: #e6eef2; cursor: pointer; } .sm-front img { position: absolute; left: 0; top: 0; width: 220px; height: 100%; object-fit: cover; } .sm-front b { font: 600 20px var(--display); } .sm-front small { text-transform: none; letter-spacing: 0; font: 400 13px var(--body); color: #a9b8c1; }
+  @media (max-width: 620px) { .sm-front { padding-left: 128px; } .sm-front img { width: 114px; } }
   .sm-hero { position: relative; height: 150px; margin: 6px 0 8px; border-radius: 7px; overflow: hidden; } .sm-hero img { width: 100%; height: 100%; object-fit: cover; } .sm-hero h1 { position: absolute; left: 14px; bottom: 6px; margin: 0; text-shadow: 0 2px 8px #000; }
   .sm-goals { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 3px; font-size: 13.5px; color: #a9b8c1; } .sm-goals .got { color: #ffd76a; } .sm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } .sm-chips button { padding: 6px 11px; font: 600 13px var(--display); color: #cfdae1; background: rgba(255,255,255,.05); border: 1px solid #3a4b57; border-radius: 5px; cursor: pointer; } .sm-chips .on { color: #ffd76a; border-color: #ffc840; background: rgba(255,200,64,.12); }
   .sm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 18px; } .sm-card h3 { margin: 9px 0 2px; font-size: 14px; color: #90a2ad; } .sm-card p { margin: 4px 0; } .sm-foot { position: sticky; bottom: -1px; padding: 10px 0 4px; background: linear-gradient(transparent, #0f171d 30%); } @media (max-height: 520px) { .sm-foot { position: static; } .sm-hero { height: 84px; } .sm-hero h1 { font-size: 26px; } }
@@ -675,6 +681,7 @@
           <input type="radio" name="scen" id="s-waves" value="waves" checked><label for="s-waves">Hullámok</label>
           <input type="radio" name="scen" id="s-duel" value="duel"><label for="s-duel">Párbaj 1v1</label>
           <input type="radio" name="scen" id="s-surv" value="survival"><label for="s-surv">Túlélés</label>
+          <input type="radio" name="scen" id="s-front" value="front"><label for="s-front">Frontcsata 👥</label>
           <input type="radio" name="scen" id="s-strike" value="strike"><label for="s-strike">Csapásmérés</label>
           <input type="radio" name="scen" id="s-test" value="test"><label for="s-test">Tesztrepülés</label>
           <input type="radio" name="scen" id="s-race" value="race"><label for="s-race">Gyűrűverseny</label>
@@ -943,6 +950,7 @@
     <div class="hint" id="mp-attr"></div>
   </div>
 </div>
+<div id="frontbar" hidden></div>
 <div id="quick" class="screen dim" hidden>
   <div class="card">
     <div class="eyebrow">Légiharc a böngészőben · ingyen · telepítés nélkül</div>
@@ -979,7 +987,7 @@
       <div id="nd-members"></div>
       <div id="nd-startwrap" hidden>
         <div class="hint">Ha bent vannak a haverok, indítsd (mindenki egyszerre kerül a levegőbe):</div>
-        <div class="buttons"><button type="button" class="primary" id="nd-coop">▶ Együtt az ellenség ellen</button><button type="button" id="nd-pvp">⚔ Egymás ellen (két csapat)</button></div>
+        <div class="buttons"><button type="button" class="primary" id="nd-coop">▶ Együtt az ellenség ellen</button><button type="button" class="primary" id="nd-front">🛡 Frontcsata: védjétek a bázist!</button><button type="button" id="nd-pvp">⚔ Egymás ellen (két csapat)</button></div>
       </div>
     </div>
     <div id="nd-joinwrap" hidden>

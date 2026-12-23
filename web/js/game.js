@@ -35,6 +35,7 @@ import { Carrier, DECK_Z } from './carrier.js';
 import { buildWorld, PLACES } from './world.js';
 import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
+import { FrontBattle } from './front.js';
 import { SingleMissions } from './single.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
@@ -508,6 +509,7 @@ class Game {
     this.stick = { x: 0, y: 0, idle: 0 };
     this.player = null; this.wingman = null; this.killCam = null; this.followM = null; this.guide = null;
     if (this.race) { this.race.dispose(); this.race = null; }
+    if (this.front) { this.front.dispose(); this.front = null; }
     this.net.reset(); this.myFin = null; this.versusShown = null;
     this.bt = { charge: 1, active: 0 };
     this.warp.reset(); this.transit = null;
@@ -520,6 +522,7 @@ class Game {
     this.setupGround();
     this.spawnPlayer();
     this.startTutorial();
+    if (this.scenario === 'front') this.front = new FrontBattle(this);          // (front.js: the attacks on the base)
     if (!this.opts.activity) this.base.build();         // the buildings stand at every base
   }
   get scenario() { return this.opts.tutorial ? 'waves' : this.opts.scenario || 'waves'; }
@@ -991,7 +994,7 @@ class Game {
     this.state.paused = true; this.showOverlay(null);
     if (document.pointerLockElement) document.exitPointerLock();
     this.career.save();
-    const names = { waves: this.net.active ? 'Közös harc' : 'Hullámok', survival: 'Túlélés', duel: 'Párbaj 1v1', pvp: 'Csapatharc', strike: 'Csapásmérés', race: 'Gyűrűverseny', canyon: 'Kanyonfutam', tube: 'Alagútfutam', free: 'Közös repülés' };
+    const names = { waves: this.net.active ? 'Közös harc' : 'Hullámok', survival: 'Túlélés', front: 'Frontcsata', duel: 'Párbaj 1v1', pvp: 'Csapatharc', strike: 'Csapásmérés', race: 'Gyűrűverseny', canyon: 'Kanyonfutam', tube: 'Alagútfutam', free: 'Közös repülés' };
     showSummary({ st: this.stats, xp0: this.stats.xp0, xp1: this.career.data.xp || 0, score: this.state.score, mode: names[this.scenario] || 'Szabad játék', onContinue, onAgain });
   }
   // n enemies in a line across the combat zone (back: metres further away, for reinforcements)
@@ -1913,10 +1916,10 @@ class Game {
       d = { ...d, weapon: WEAPON_CLASS[d.weapon] || d.weapon };          // IRIS-T, R-73... count as AIM-9M etc.
       if (this.tutorial || this.opts.benchmark || this.scenario === 'test') return;
       st.streak++;
-      const pts = killPoints(d.weapon, this.opts.difficulty, st.streak);
+      const cheap = !!d.victim.spec.drone, kp = cheap ? Math.round(KP_KILL * 0.2) : KP_KILL, pts = Math.round(killPoints(d.weapon, this.opts.difficulty, st.streak) * (cheap ? 0.4 : 1));          // (a drone is worth less)
       this.addScore(pts);
-      this.research.add(KP_KILL);                                  // research points: ~10 kills buy a new jet
-      this.hud.popup(`+${pts} ${weaponLabel(d.weapon)}${st.streak > 1 ? ` ×${st.streak}` : ''} · +${KP_KILL} KP`);
+      this.research.add(kp);                                  // research points: ~10 kills buy a new jet
+      this.hud.popup(`+${pts} ${weaponLabel(d.weapon)}${st.streak > 1 ? ` ×${st.streak}` : ''} · +${kp} KP`);
       // what made it special (arcade.js): each feat its own name and points
       const v = d.victim, fs = feats(this.featContext(d, v));
       let extra = 0;
@@ -2166,6 +2169,7 @@ class Game {
       const s = this.net.score, t = this.net.myTeam(), mates = room.others.filter((m) => m.tm === t).length, foes = room.others.length - mates;
       return `CSAPATHARC · a csapatod ${s[t]} : ${s[1 - t]} az ellenfél · ${mates + 1} vs ${foes}${foes ? '' : ' (még nincs ellenfél a szobában)'}`;
     }
+    if (this.front) return `${this.front.line()}${this.net.active ? ` · ${room.members.size} pilóta` : ''}`;
     if (this.scenario === 'waves' && this.net.active) {
       return `KÖZÖS HARC · ${st.wave ? `${st.wave}. hullám` : 'az első hullám hamarosan'} · ${room.members.size} pilóta${this.net.host ? '' : ' (a hullámokat a szoba nyitója indítja)'}`;
     }
@@ -2291,13 +2295,14 @@ class Game {
   }
   gameFlow(dt) {
     const st = this.state, p = this.player;
+    if (this.front) this.front.step(dt);                       // (the base is attacked while you are down, too)
     if (!p.alive) return;
     // the match's numbers (arcade.js): time in the air, gun rounds fired
     if (!p.onGround && !p.ejected) this.stats.t += dt;
     const ammo = p.gun.ammo;
     if (this.lastAmmo !== undefined && this.lastAmmoOf === p && ammo < this.lastAmmo) this.stats.gunShots += this.lastAmmo - ammo;
     this.lastAmmo = ammo; this.lastAmmoOf = p;
-    if (!this.tutorial) this.waveExtras();
+    if (!this.tutorial && !this.front) this.waveExtras();
     const field = this.terrain.airfield;
     const airborne = !p.onGround && p.pos.z - this.terrain.height(p.pos.x, p.pos.y) > 150;
     if ((st.subBanner === TAKEOFF_HINT || st.subBanner === TAKEOFF_HINT_NOAB) && airborne) {
@@ -2307,7 +2312,7 @@ class Game {
     if (this.scenario === 'test') { this.testStep(dt); return; }
     if (this.scenario === 'race' || this.scenario === 'canyon' || this.scenario === 'tube' || this.scenario === 'free') return;
     // the waves: a team fight has none, in a room's co-op fight the host runs them (session.js)
-    const waves = this.scenario !== 'pvp' && !this.net.guest;
+    const waves = this.scenario !== 'pvp' && this.scenario !== 'front' && !this.net.guest;
     // reinforcements: the rest of a big wave comes in groups, when the first ones are thinned out (or after a while)
     if (waves && !this.tutorial && st.waveActive && st.reserve > 0) {
       st.reserveT += dt;
@@ -2552,6 +2557,7 @@ async function boot() {
     try { localStorage.setItem(MENU_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ }
   };
   const SCEN_HINT = { waves: 'egyre nagyobb hullámok, a bázison újratölthetsz – szobában a barátaiddal együtt harcoltok', pvp: 'barátok egymás ellen, A és B csapatban, a harci zóna két oldaláról – ehhez szoba kell (Barátokkal)', canyon: 'alacsony repülés a völgyben, célpont a végén, meredek kihúzás a gerincen át – 2:15 alatt (Grand Canyon)', tube: 'üvegrács-alagút úttal, 3 kör, a körök és a legjobb idő mérve – a barátaiddal egymás ellen is', free: 'szabad repülés ellenség nélkül – a barátaiddal együtt, formációban', duel: '1 ellenfél szemből - minden kör tele géppel, a levegőben indul',
+    front: 'a 3. világháború támadásai a bázisod ellen: drónraj, bombázók, ejtőernyősök, ászok – védd meg egyedül vagy a szobában a barátaiddal!',
     survival: 'egy életed van, a hullámok gyorsan jönnek - meddig bírod?',
     strike: 'bombák és rakéták: tankoszlop, hangárok, a légvédelem (rakéta, gépágyú) visszalő – a kör a HUD-on mutatja, hová csapódik; 3: bomba/rakéta',
     test: 'bármelyik gép, végtelen lőszer, céldrónok és lőtér – próbáld ki a fegyvereket, a sérülés ki is kapcsolható' };
@@ -3001,6 +3007,8 @@ async function boot() {
   // the room window's own start buttons: everybody in the room goes up together (the first screen of a friend
   // who came by the invite link has them too)
   $('nd-coop').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { ...QUICK, enemies: 2 + Math.min(4, room.members.size) }); });
+  const playFront = () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { ...QUICK, scenario: 'front' }); };
+  $('nd-front').addEventListener('click', playFront); single.onFront = playFront;
   $('nd-pvp').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { scenario: 'pvp', airStart: true, carrierStart: false, mode: 'arcade', quick: true }); });
   const goLobby = async () => {
     let game = window.game;

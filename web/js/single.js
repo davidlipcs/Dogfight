@@ -42,7 +42,9 @@ export class SingleMissions extends CareerMode {
   list() {
     this.kind = null; const sum = KINDS.reduce((n, k) => n + (this.best[k.key] || 0), 0);
     this.frame(`<h1>Egyedi küldetés</h1><p class="hint">A 3. világháború küldetései karrier nélkül: válassz egyet, és pár másodperc múlva a levegőben vagy. Összesen ${sum} / ${KINDS.length * 3} ★ · minden új csillag ${KP} KP.</p>
+      <button type="button" class="sm-front" id="sm-front"><img src="${pic('drop')}" alt=""><b>🛡 Frontcsata</b><small>Tíz támadás egymás után a bázisod ellen: drónraj, bombázók, ejtőernyősök, ászok. Haverokkal is megy: nyiss szobát, és indítsd ott!</small></button>
       <div class="sm-grid">${KINDS.map((k, i) => `<button type="button" data-k="${i}"><img src="${pic(k.pic)}" alt="" onerror="this.remove()"><b>${k.icon} ${k.name}</b><small>${k.text}</small>${this.row(this.best[k.key] || 0)}</button>`).join('')}</div>`, 'Egyedi küldetés');
+    $('sm-front').onclick = () => { this.root.hidden = true; if (this.onFront) this.onFront(); };
     for (const x of this.root.querySelectorAll('[data-k]')) x.onclick = () => this.card(KINDS[Number(x.dataset.k)]);
   }
   card(k) {
