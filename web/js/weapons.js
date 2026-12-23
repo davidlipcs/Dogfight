@@ -148,6 +148,7 @@ export class Radar {
   // (a target with spec.notchScale - the player's F-22 - is lost in a wider beaming window)
   inNotch(t) { return Math.abs(radialSpeed(t.vel, this.owner.pos, t.pos)) < this.spec.notchSpeed * ((t.spec && t.spec.notchScale) || 1); }
   canDetect(t, world, maxRange) {
+    if (t.cloak) return false;
     if (t === this.owner || !t.alive) return false;
     const d = len(sub(t.pos, this.owner.pos)), k = this.owner.dm ? this.owner.dm.radarRange : 1;    // a shot-up nose sees less
     if (k <= 0 || d > maxRange * k || d > radarRange(this.spec.searchRange * k, rcs(t, this.owner.pos)) || this.inNotch(t)) return false;

@@ -58,7 +58,10 @@ export const EMBLEMS = [
   ['bolt', 'Villám'], ['spade', 'Pikk ász'], ['wolf', 'Farkas'],
   // the rewards of the hard daily tasks (challenges.js): every client can draw them, the editor locks them
   ['wings', 'Pilótaszárny'], ['eagle', 'Sas'], ['crown', 'Korona'], ['target', 'Mesterlövész'],
+  // left by the aces you have beaten in a duel (duel.js)
+  ['hammer', 'Pöröly'], ['tiger', 'Tigris'], ['dragon', 'Sárkány'], ['ghost', 'Kísértet'], ['cobra', 'Kobra'],
 ];
+export const ACE_EMBLEMS = { hammer: 'hammer', tiger: 'tiger', dragon: 'dragon', ghost: 'ghost', cobra: 'cobra' };
 const FINISH = { matte: [null, 0.78], satin: [null, 0.5], gloss: [null, 0.26], metal: [0.85, 0.3] };
 
 export const DEFAULT_PAINT = { on: false, base: 0x5b6340, finish: 'matte', pattern: 'camo', pc: 0x2f3a24, pc2: 0x5a4a35, pc3: 0x5a4a35,
@@ -151,13 +154,30 @@ export function decalCanvas(kind, value, color, chars = 3) {
     g.lineTo(26, 108); g.lineTo(-26, 108); g.lineTo(-8, 40);
     g.bezierCurveTo(-20, 60, -60, 72, -80, 40); g.bezierCurveTo(-110, -10, -60, -50, 0, -112); g.closePath();
     g.lineWidth = 10; g.strokeStyle = rim(color); g.stroke(); g.fillStyle = C; g.fill();
-  } else if (kind === 'wolf') {                           // a howling wolf's head, side view
-    g.beginPath();
-    g.moveTo(-70, 100); g.lineTo(-62, 20); g.lineTo(-74, -40); g.lineTo(-40, -10); g.lineTo(-30, -70); g.lineTo(-6, -24);
-    g.lineTo(40, -60); g.lineTo(96, -96); g.lineTo(84, -66); g.lineTo(104, -54); g.lineTo(52, -16); g.lineTo(30, 30);
-    g.lineTo(40, 100); g.closePath();
-    g.lineWidth = 10; g.strokeStyle = rim(color); g.stroke(); g.fillStyle = C; g.fill();
-    g.fillStyle = 'rgba(15,18,20,0.95)'; g.beginPath(); g.ellipse(14, -36, 9, 5, -0.6, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'wolf') {                           // a wolf's head from the front
+    g.fillStyle = C; g.strokeStyle = rim(color); g.lineWidth = 9; g.beginPath(); g.moveTo(0, -58); g.lineTo(28, -66); g.lineTo(66, -118); g.lineTo(80, -50); g.lineTo(108, 6); g.lineTo(80, 8); g.lineTo(88, 38); g.lineTo(58, 38); g.lineTo(34, 84); g.lineTo(0, 116); g.lineTo(-34, 84); g.lineTo(-58, 38); g.lineTo(-88, 38); g.lineTo(-80, 8); g.lineTo(-108, 6); g.lineTo(-80, -50); g.lineTo(-66, -118); g.lineTo(-28, -66); g.closePath(); g.stroke(); g.fill();
+    const dk = 'rgba(14,17,20,0.95)', poly = (f, P) => { g.fillStyle = f; for (const s of [-1, 1]) { g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](s * x, y)); g.closePath(); g.fill(); } }; poly('rgba(14,17,20,0.5)', [[40, -62], [62, -98], [68, -50]]); poly('rgba(14,17,20,0.32)', [[0, -52], [12, -8], [30, 30], [20, 66], [0, 50]]); poly(dk, [[16, -12], [54, -34], [48, -10], [26, 2]]); poly(dk, [[0, 62], [18, 58], [10, 76], [0, 82]]); poly('rgba(14,17,20,0.4)', [[60, -20], [92, 0], [62, 4]]); g.fillStyle = C; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 38, -16, 4.5, 0, 6.3); g.fill(); }
+  } else if (kind === 'hammer') {                         // a war hammer over a burst
+    g.fillStyle = C; g.strokeStyle = rim(color); g.lineWidth = 9; g.save(); g.rotate(0.62);
+    g.beginPath(); g.moveTo(-9, -40); g.lineTo(9, -40); g.lineTo(13, 116); g.lineTo(-13, 116); g.closePath(); g.stroke(); g.fill();
+    g.beginPath(); g.moveTo(-66, -96); g.lineTo(50, -96); g.lineTo(74, -80); g.lineTo(74, -50); g.lineTo(50, -34); g.lineTo(-66, -34); g.lineTo(-74, -44); g.lineTo(-74, -86); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = 'rgba(15,18,20,0.55)'; g.fillRect(-52, -96, 9, 62); g.fillRect(36, -96, 9, 62); g.restore();
+    g.strokeStyle = C; g.lineWidth = 9; g.lineCap = 'round'; for (const [a, r0, r1] of [[2.5, 88, 116], [2.9, 84, 118], [3.3, 88, 114]]) { g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 - 30); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1 - 30); g.stroke(); }
+  } else if (kind === 'tiger') {                          // a tiger's face
+    g.fillStyle = C; g.strokeStyle = rim(color); g.lineWidth = 9; g.beginPath(); g.moveTo(0, -76); g.bezierCurveTo(26, -84, 46, -82, 58, -74); g.bezierCurveTo(74, -112, 106, -96, 94, -48); g.bezierCurveTo(112, 0, 92, 60, 44, 84); g.bezierCurveTo(26, 112, -26, 112, -44, 84); g.bezierCurveTo(-92, 60, -112, 0, -94, -48); g.bezierCurveTo(-106, -96, -74, -112, -58, -74); g.bezierCurveTo(-46, -82, -26, -84, 0, -76); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = 'rgba(12,14,16,0.95)'; const poly = (P) => { g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); g.fill(); };
+    for (const s of [-1, 1]) { poly([[s * 14, -14], [s * 58, -30], [s * 46, -4], [s * 22, 2]]); poly([[s * 100, -20], [s * 62, -8], [s * 98, 4]]); poly([[s * 98, 22], [s * 58, 24], [s * 84, 46]]); poly([[s * 68, 66], [s * 44, 46], [s * 50, 80]]); poly([[s * 10, -76], [s * 5, -34], [s * 24, -78]]); poly([[s * 40, -78], [s * 26, -42], [s * 56, -70]]); }
+    poly([[-18, 34], [18, 34], [4, 52], [-4, 52]]); g.lineWidth = 6; g.strokeStyle = 'rgba(12,14,16,0.95)'; g.beginPath(); g.moveTo(0, 50); g.lineTo(0, 66); g.quadraticCurveTo(-18, 82, -32, 68); g.moveTo(0, 66); g.quadraticCurveTo(18, 82, 32, 68); g.stroke();
+    g.fillStyle = C; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 40, -13, 5, 0, 6.3); g.fill(); }
+  } else if (kind === 'dragon') {                         // a dragon's head with horns, side view, breathing fire
+    g.fillStyle = C; g.strokeStyle = rim(color); g.lineWidth = 9; g.beginPath(); g.moveTo(-84, 112); g.bezierCurveTo(-96, 40, -70, 0, -56, -22); g.lineTo(-104, -70); g.lineTo(-40, -56); g.lineTo(-62, -112); g.lineTo(-2, -58); g.bezierCurveTo(30, -58, 46, -44, 60, -30); g.lineTo(104, -22); g.lineTo(108, 2); g.lineTo(66, 10); g.lineTo(98, 24); g.lineTo(88, 40); g.bezierCurveTo(50, 36, 26, 34, 10, 44); g.bezierCurveTo(-8, 64, 4, 92, 18, 112); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = 'rgba(12,14,16,0.95)'; g.beginPath(); g.moveTo(18, -26); g.lineTo(50, -16); g.lineTo(26, -8); g.closePath(); g.fill(); g.beginPath(); g.arc(92, -12, 4, 0, 6.3); g.fill(); g.lineWidth = 6; g.strokeStyle = 'rgba(12,14,16,0.8)'; g.beginPath(); g.moveTo(104, 4); g.lineTo(40, 16); g.stroke(); for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(-74 + k * 4, 88 - k * 28); g.quadraticCurveTo(-40, 80 - k * 26, -26 + k * 6, 92 - k * 28); g.stroke(); }
+  } else if (kind === 'ghost') {                          // a ghost with narrow eyes
+    g.fillStyle = C; g.strokeStyle = rim(color); g.lineWidth = 9; g.beginPath(); g.moveTo(-72, 106); g.lineTo(-72, -20); g.bezierCurveTo(-72, -132, 72, -132, 72, -20); g.lineTo(72, 106); g.quadraticCurveTo(56, 70, 38, 90); g.quadraticCurveTo(20, 116, 0, 88); g.quadraticCurveTo(-20, 116, -38, 90); g.quadraticCurveTo(-56, 70, -72, 106); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = 'rgba(12,14,16,0.95)'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 10, -14); g.lineTo(s * 50, -44); g.lineTo(s * 46, -4); g.quadraticCurveTo(s * 26, 8, s * 10, -14); g.fill(); } g.beginPath(); g.ellipse(0, 34, 12, 20, 0, 0, 6.3); g.fill();
+  } else if (kind === 'cobra') {                          // a cobra with its hood spread
+    g.fillStyle = C; g.strokeStyle = rim(color); g.lineWidth = 9; g.beginPath(); g.moveTo(0, -116); g.bezierCurveTo(30, -116, 36, -96, 40, -78); g.bezierCurveTo(104, -60, 100, 14, 48, 52); g.bezierCurveTo(34, 64, 34, 76, 60, 84); g.bezierCurveTo(96, 96, 84, 116, 0, 116); g.bezierCurveTo(-84, 116, -96, 96, -60, 84); g.bezierCurveTo(-34, 76, -34, 64, -48, 52); g.bezierCurveTo(-100, 14, -104, -60, -40, -78); g.bezierCurveTo(-36, -96, -30, -116, 0, -116); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = 'rgba(12,14,16,0.95)'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 8, -84); g.lineTo(s * 28, -94); g.lineTo(s * 24, -78); g.closePath(); g.fill(); g.beginPath(); g.moveTo(s * 44, -50); g.bezierCurveTo(s * 80, -40, s * 74, 8, s * 42, 34); g.bezierCurveTo(s * 56, 4, s * 58, -26, s * 44, -50); g.fill(); g.beginPath(); g.moveTo(s * 7, -62); g.lineTo(s * 11, -44); g.lineTo(s * 14, -62); g.closePath(); g.fill(); } for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(0, -28 + k * 19, 22 - k * 1.6, 4, 0, 0, 6.3); g.fill(); }
   } else if (kind === 'wings') {                          // pilot's wings: a shield with a star between two wings
     g.scale(1, 1.3); g.lineWidth = 8; g.strokeStyle = rim(color); g.fillStyle = C;
     for (const s of [-1, 1]) {

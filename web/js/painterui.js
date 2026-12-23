@@ -4,7 +4,7 @@
 // backdrop is opaque, so that corner is never seen.
 import { ACE_PAINTS } from './aces.js';
 import { THREE } from './util.js';
-import { PAINT_PATTERNS, PAINT_PRESETS, REAL_PRESETS, REWARD_PRESETS, PAINT_FINISH, PAINT_WEAR, SCHEME_KIND, EMBLEMS, DEFAULT_PAINT, cleanPaint, loadPaint, savePaint, paintSkin } from './paint.js';
+import { PAINT_PATTERNS, PAINT_PRESETS, REAL_PRESETS, REWARD_PRESETS, PAINT_FINISH, PAINT_WEAR, SCHEME_KIND, EMBLEMS, ACE_EMBLEMS, DEFAULT_PAINT, cleanPaint, loadPaint, savePaint, paintSkin } from './paint.js';
 import { schemeTile } from './jetpaint.js';
 import { taskStore, LOCKED_EMBLEMS } from './challenges.js';
 import { drawPattern, paintSeed } from './skinart.js';
@@ -76,8 +76,8 @@ export class PainterUI {
     const p = this.p, f = $('pt-form');
     const sel = (id, list, v) => `<select id="${id}">${list.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
     const tasks = taskStore();
-    const emblemSel = `<select id="pt-emblem">${EMBLEMS.map(([k, t]) => { const lock = LOCKED_EMBLEMS.includes(k) && !tasks.unlocked(k);
-      return `<option value="${k}"${k === p.emblem ? ' selected' : ''}${lock ? ' disabled' : ''}>${lock ? `🔒 ${t} (feladat-jutalom)` : t}</option>`; }).join('')}</select>`;
+    const emblemSel = `<select id="pt-emblem">${EMBLEMS.map(([k, t]) => { const ace = ACE_EMBLEMS[k], lock = ace ? !tasks.unlocked(`ace:${ace}`) && !(k === 'tiger' && tasks.unlocked('ace:jade')) : LOCKED_EMBLEMS.includes(k) && !tasks.unlocked(k);
+      return `<option value="${k}"${k === p.emblem ? ' selected' : ''}${lock ? ' disabled' : ''}>${lock ? `🔒 ${t} (${ace ? 'párbaj' : 'feladat'}-jutalom)` : t}</option>`; }).join('')}</select>`;
     const seg = (name, list, v) => `<div class="seg">${list.map(([k, t]) => `<input type="radio" name="${name}" id="${name}-${k}" value="${k}"${k === v ? ' checked' : ''}><label for="${name}-${k}">${t}</label>`).join('')}</div>`;
     f.innerHTML = `
       <label class="pt-on"><input type="checkbox" id="pt-on"${p.on ? ' checked' : ''}> Saját festés használata <span class="hint">(kikapcsolva a hangárban választott festés látszik)</span></label>

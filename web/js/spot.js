@@ -63,6 +63,7 @@ export class Spotter {
   }
   // null (unknown), or how we know about it: 'eye', 'radar', 'wing'
   known(t, time) {
+    if (t.cloak) return null;                           // (the Ghost, for a few seconds: duel.js)
     if (this.rule.all) return 'eye';
     const s = this.seen.get(t);
     return s && time - s.t <= this.rule.memory ? s.src : null;

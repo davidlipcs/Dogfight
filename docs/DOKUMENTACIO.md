@@ -1048,6 +1048,18 @@ A nevezetességek és a házak Blenderben készülnek, kódból.
   között, a Diadalíven vagy a Tower Bridge tornyai között átrepülve KP jár (meccsenként egyszer), és megvan a „Hídbújó” érem.
   A folyómeder 8 m-rel mélyebb a partnál (`carveRivers`), ezért van hely a hidak alatt.
 
+### 6.48 A párbaj újratöltve (`duel.js`, `duelintro.js`, `tools/blender/build_aces.py`)
+
+- **Bemutatkozó jelenet** (`duelintro.js`): nyolc másodperc, három beállítás (az ász a saját festésével, te, majd ketten szemben),
+  portréval és a harcstílusával; bármelyik gomb átugorja. A kamerát a `cam.walker` helyén adja.
+- **Portrék:** Blenderben (`build_aces.py`), saját sisakfestéssel és emblémával → `web/assets/war/ace_<id>.jpg`. Az emblémák a
+  `paint.js decalCanvas`-ból jönnek, a gép farkán is ott vannak, és győzelem után a festésszerkesztőben is használhatók.
+- **Nyolc harcstílus** (`DuelPilot mv_…`): frontális roham, támadás a mélyből, lovagi szünet, orsótánc, csapás a Napból, köddé
+  válás (`cloak`: a HUD és a radar sem látja), csúszó orsó két rakétával, dupla kobra. Az elsőnél kiírja, mi az ellenszere.
+- **Veszélyesebb ászok:** régen szinte sosem lőttek, mert az irányításuk 10–15 fokkal lemaradt a forduló célról. A `track` előretart
+  annyival, amennyit a célvonal elfordul; rövid sorozatokat lőnek, és három tartalék hőkövetőjük van. A találataik a nehézségtől
+  függően 26–85%-ot sebeznek. Minden szakasz elején 7 másodpercig alig sebezhetők, így nincs vége egyetlen sorozattól.
+
 ## 7. A modellek (Blender)
 
 ![F/A-18E elölről (Blender-render)](../models/fa18/previews/fa18_front.png)
@@ -1164,6 +1176,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
 | `js/duel.js` | párbaj az ászokkal: a nyolc ász, a párbaj szakaszai, a völgyrepülés |
+| `js/duelintro.js` | a párbaj előtti rövid film |
 | `js/city.js` | fővárosok védelme: célpontok, légvédelem, találatok, a városok szavai |
 | `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (rajzolás, éjszakai fények, Budapest) |
 | `js/citypack.js` | a Blenderben készült városi modellek betöltése, közös anyaguk (éjszakai ablakok, díszkivilágítás, korom) |
@@ -1357,6 +1370,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 92 | Háborús küldetések haverokkal | légi csata és elfogás a szobával a hadi térképről, az eredmény a gazda háborújába számít |
 | 93 | Városok Blenderben | 74 nevezetesség újraépítve, körülöttük igazi városok: bérházak, sorházak, felhőkarcolók, parkok, éjjel világító ablakok |
 | 94 | A város a háborúban | rombolás, tűzfény, sziréna, elsötétítés, vegyes támadás, átrepülés a hidak alatt |
+| 95 | A párbaj újratöltve | bemutatkozó jelenet, nyolc portré és embléma, nyolc harcstílus, tényleg lövő ászok |
 
 ---
 
