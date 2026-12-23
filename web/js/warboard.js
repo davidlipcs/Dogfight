@@ -250,6 +250,10 @@ function news(w, kind, text, at = null, side = null) {
   w.log.unshift({ day: w.day, text }); if (w.log.length > 80) w.log.length = 80;
   return n;
 }
+// for the operations (ops.js): a line in the news; a blow at a unit; who has nothing left goes
+export const opNews = (w, kind, text, at, side) => news(w, kind, text, at, side);
+export function cutUnit(w, u, d) { u.hp -= d; if (u.kind !== 'army' && u.kind !== 'fleet') u.hp = Math.max(4, u.hp); if (u.kind === 'sam' && u.hp <= 30) u.off = true; }
+export function gone(w) { const b = w.board; for (const u of b.units.filter((x) => (x.kind === 'army' || x.kind === 'fleet') && x.hp <= 0)) destroyed(w, u); b.units = b.units.filter((x) => (x.kind !== 'army' && x.kind !== 'fleet') || x.hp > 0); }
 export function morale(w, side, d) { const P = w.powers[side]; if (P && !P.out) P.morale = clamp((P.morale ?? 100) + d, 0, 100); }
 
 // ------------------------------------------------------------------ a day of the war

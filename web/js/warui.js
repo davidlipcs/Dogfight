@@ -4,6 +4,7 @@
 import { POWERS, FRONTS, seenFleet, totalFleet, trustOf, alliedWith, atWar, budgetOf, COST } from './campaign.js';
 import { FLAGS, boardOf, unitOf, optionsFor, enemiesAt, openFront, balanceOf, landShare, sideRel, REL_HU, KIND_HU, ADJ, FRONT_IN, RAIDER_HU, isSwarm, isDrop, strengthWord, working, distDeg, pickOrder, orderStale } from './warboard.js';
 import { WarMap, FRONT_VIEW } from './warmap.js';
+import { OPS, OP_KP, OP_DAYS, opsFor, opStep, isStep, startOp, dropOp, stepName } from './ops.js';
 import { MISSIONS, textOf, contextOf, threatOf, isStrike, weatherOf, SKY_HU, HEAVY_US, HEAVY_RANK, heavyRec } from './warmissions.js';
 import { portraitUrl, RANKS, STATUS_HU, rating } from './roster.js';
 
@@ -30,7 +31,7 @@ export class WarUI {
     const root = this.root = document.createElement('div');
     root.className = 'wm'; root.id = 'warmap';
     root.innerHTML = `<div class="wm-view"></div><div class="wm-vig"></div>
-      <header class="wm-top"></header><aside class="wm-fronts"></aside><section class="wm-card" hidden></section><div class="wm-sheet" hidden></div>
+      <header class="wm-top"></header><aside class="wm-fronts"></aside><button type="button" class="wm-op" hidden></button><section class="wm-card" hidden></section><div class="wm-sheet" hidden></div>
       <footer class="wm-foot"><div class="wm-news" title="Napló"></div><nav class="wm-tabs">
         <button type="button" data-tab="map" class="on"><i>🗺</i>Világtérkép</button><button type="button" data-tab="air"><i>✈</i>Légierő</button><button type="button" data-tab="crew"><i>👥</i>Legénység</button>
         <button type="button" data-tab="pol"><i>🤝</i>Politika</button><button type="button" data-tab="res"><i>🏅</i>Eredmények</button></nav></footer>
@@ -99,7 +100,7 @@ export class WarUI {
     if (!this.root) return;
     m.refresh();
   }
-  renderAll() { this.top(); this.fronts(); this.news(); if (this.sel) this.card(); }
+  renderAll() { this.top(); this.fronts(); this.news(); this.opChip(); if (this.sel) this.card(); }
   showErr(t) { this.toastBar(t, 'bad'); }
   toastBar(t, cls = '') { const d = document.createElement('div'); d.className = `wm-toast ${cls}`; d.textContent = t; this.root.appendChild(d); setTimeout(() => d.remove(), 3200); }
   // guns in the distance: one dull thump of the battle on the screen
@@ -176,6 +177,19 @@ export class WarUI {
     show(); if (L.length > 1) this.newsT = setInterval(show, 5200);
   }
 
+  // the operation that runs: its steps in a line under the top bar, a click goes to the next target
+  opChip() {
+    const el = this.$('.wm-op'), op = this.b.op; el.hidden = !op; if (!op) return;
+    el.innerHTML = `<b>◆ ${OPS[op.key].name}</b>${op.steps.map((s, i) => `<span class="${i < op.i ? 'ok' : i === op.i ? 'cur' : ''}">${i < op.i ? '✔' : `${i + 1}.`} ${stepName(s)}${i === op.i && s.unit ? `: ${esc(s.name)}` : ''}</span>`).join('')}<small>még ${Math.max(1, op.until - this.w.day)} nap</small>`;
+    const s = opStep(this.b); el.onclick = () => { if (!this.busy) this.select(s.unit ? { unit: s.unit } : { front: s.front }, { fly: true }); };
+  }
+  opsHtml(f) {
+    const b = this.b, w = this.w, op = b.op, list = (o, i) => `<ol class="wm-steps">${o.steps.map((s, k) => `<li class="${k < i ? 'ok' : k === i ? 'cur' : ''}"><b>${stepName(s)}</b> ${s.unit ? esc(s.name) : 'légi fölény'}</li>`).join('')}</ol>`;
+    if (op && op.front === f.id) return `<h4>Hadművelet folyamatban</h4><div class="wm-ops"><div class="on"><h5>${OPS[op.key].icon} ${OPS[op.key].name}</h5>${list(op, op.i)}<p>Határidő: ${Math.max(1, op.until - w.day)} nap${op.fails ? ' · <em>még egy próba van</em>' : ''}</p><button type="button" class="small" id="wm-opx">Lefújom</button></div></div>`;
+    if (op) return '';
+    const L = opsFor(w, f.id, (o) => this.cm.s.branch !== 'navy' || this.navyOk(o)); if (!L.length) return '';
+    return `<h4>Hadműveletek <small>(három küldetés, nagy csapás a végén · +${OP_KP} KP)</small></h4><div class="wm-ops">${L.map((o, i) => `<div><h5>${OPS[o.key].icon} ${OPS[o.key].name}</h5><p>${OPS[o.key].why}</p>${list(o, -1)}<button type="button" class="wm-opgo" data-op="${i}">Hadművelet indítása</button></div>`).join('')}</div>`;
+  }
   // ------------------------------------------------------------------ choosing something on the map
   onPick(sel) { if (this.busy) return; this.sound('rclick', 0.4); this.select(sel, { fly: !!(sel && (sel.front || this.map.view.dist > 60)) }); }
   select(sel, o = {}) {
@@ -220,9 +234,12 @@ export class WarUI {
     if (O.length > 1) html += `<div class="wm-opts">${O.map((x, i) => `<button type="button" data-i="${i}" class="${x === o ? 'on' : ''}">${MISSIONS[x.type].icon} ${MISSIONS[x.type].name}</button>`).join('')}</div>`;
     if (o) html += this.missionHtml(o);
     else html += `<p class="wm-none">${this.noMission(u, r, f, rel)}</p>`;
+    if (f && openFront(w, f)) html += this.opsHtml(f);
     if (f) html += this.targetsHtml(f);
     const keepY = el.scrollTop; el.innerHTML = html; el.scrollTop = keepY;                  // (a choice on the card must not jump back to its top)
     this.$('.wm-cx').onclick = () => this.select(null);
+    for (const x of el.querySelectorAll('[data-op]')) x.onclick = () => { const L = opsFor(w, f.id, (q) => this.cm.s.branch !== 'navy' || this.navyOk(q)), q = L[Number(x.dataset.op)]; if (!q) return; startOp(w, q); this.cm.save(); this.sound('medal', 0.5); this.map.refresh(); this.renderAll(); this.toastBar(`„${OPS[q.key].name}” hadművelet elindult – lépésenként ${OP_DAYS} napotok van`, 'good'); const s = opStep(b); this.select(s.unit ? { unit: s.unit } : { front: s.front }, { fly: true }); };
+    { const x = this.$('#wm-opx'); if (x) x.onclick = () => { dropOp(w, null); this.cm.save(); this.map.refresh(); this.renderAll(); }; }
     for (const x of el.querySelectorAll('[data-i]')) x.onclick = () => { this.opt = Number(x.dataset.i); this.card(); };
     for (const x of el.querySelectorAll('[data-u]')) x.onclick = () => this.select({ unit: Number(x.dataset.u) }, { fly: true });
     for (const x of el.querySelectorAll('[data-r]')) x.onclick = () => this.select({ raid: Number(x.dataset.r) }, { fly: true });
@@ -262,7 +279,7 @@ export class WarUI {
     const tods = [['day', '☀ nappal'], ['overcast', '☁ borult'], ['sunset', '🌅 alkony'], ['night', '🌙 éjjel']];
     const crew = [plan.leadId ? [cm.pilot(plan.leadId), 'Vezér'] : null, ...(plan.wingIds || []).map((id) => [cm.pilot(id), 'Kísérő'])].filter((x) => x && x[0]);
     const quick = !!s.fullSorties || navy, kp = Math.round(80 * (order ? 1.5 : 1));
-    return `<div class="wm-mis"><h4 class="wm-mt">${M.icon} ${M.name}${order ? '<b class="wm-ord">★ PARANCS</b>' : ''}</h4><p>${esc(M.desc(c))}</p>
+    return `<div class="wm-mis"><h4 class="wm-mt">${M.icon} ${M.name}${order ? '<b class="wm-ord">★ PARANCS</b>' : ''}${isStep(this.b, o) ? `<b class="wm-ord op">◆ HADMŰVELET ${this.b.op.i + 1}/${this.b.op.steps.length}</b>` : ''}</h4><p>${esc(M.desc(c))}</p>
       <h4>Küldetés céljai</h4><ul class="wm-goals">${M.goals.map((g, i) => `<li class="${i < had ? 'got' : ''}"><i>★</i>${g}</li>`).join('')}</ul>
       <div class="wm-row"><span>Veszély</span><b class="wm-dan">${'▮'.repeat(t)}<u>${'▮'.repeat(5 - t)}</u></b><span>Jutalom</span><b>${kp} KP / ★${order ? ' <em>(parancs)</em>' : ''}</b></div>
       <p class="wm-line wm-sky">${SKY_HU[weatherOf(w, o.front)][0]} ${SKY_HU[weatherOf(w, o.front)][1]} a célterület felett${{ rain: ' – rosszabb látás, csúszós pálya', storm: ' – villámok, erős szél, rossz látás', fog: ' – a radarodra lesz szükséged' }[weatherOf(w, o.front)] || ''}</p>

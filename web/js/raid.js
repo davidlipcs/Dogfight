@@ -127,6 +127,8 @@ export class RaidMission extends Mission {
     if (!this.launched) return false;
     if (this.phase === 'ingress' && this.bombs.some((a) => len(sub(a.pos, p.pos)) < 14000)) this.phase = 'merge';
     const act = this.active();
+    // near the base you hear its siren when they are nearly there
+    if (!this.own && !this.wail) { const e = this.eta(); if (e !== null && e < 50 && Math.hypot(p.pos.x - this.home.x, p.pos.y - this.home.y) < 9000) { this.wail = true; if (g.tutorial && g.tutorial.siren) g.tutorial.siren(); } }
     // the escort stays with its bombers until somebody comes near
     if (!this.own && this.bombs.length) {
       const q = (act[0] || this.bombs.find((a) => a.alive) || {}).pos;

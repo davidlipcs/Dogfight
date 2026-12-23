@@ -886,6 +886,16 @@ Minden módban egyformán (az Arcade-ban is).
   az ellenség tankjai mögé, és irányított rakétával (`ATGM`) lövi a mieinket; főhadnagytól két saját AH–64E segít. Magasabb rangnál a
   hadoszlop fölött is járőröznek. Sínen repülnek, mint a drónok. A gépi vadászok nem vadásznak rájuk (`ai.js`): a légvédelem fölé csalnák őket.
 
+### 6.33 Hadműveletek (`ops.js`)
+
+* Egy front kártyáján (a hadszínterek listájából) három egymásra épülő küldetés indítható közös céllal: **Kapunyitás** (AWACS vagy légi csata →
+  légvédelem → bázis), **Páncélököl** (légi csata → csapatok → csapattámogatás), **Tengerzár** (légi csata → flotta → partvédelem),
+  **Mélységi csapás** (AWACS → gyár → bombázóbázis). A célpontok valódi egységek a térképről; csak az jelenik meg, amihez van célpont.
+* Egyszerre egy hadművelet fut (`board.op`), lépésenként 9 nap; ha a célt más pusztítja el, a lépés kész; két kudarc vagy lejárt idő: bukás.
+  A következő célt kék ◆ jelöli, a lépések a felső sávban látszanak.
+* A végén (`finish`): a front ellenséges támogatása 12 napra −0,4, a miénk +0,3, saját offenzíva 7 napig, és a hadművelet külön csapása
+  (kiütött bázis, −32 % csapatok, −48 % flotta, vagy −45 % gyárak); +500 KP és hadműveleti érem. A pilótáid által repült küldetés is számít.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1003,6 +1013,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/ops.js` | hadműveletek: háromlépéses küldetéssorok |
 | `js/para.js` | légideszant elfogása (`ParaMission`), ejtőernyősök (`Troops`) |
 | `js/helo.js` | harci helikopterek pilótája (`HeloPilot`) |
 | `js/hunt.js` | AWACS-vadászat (`HuntMission`) |
@@ -1164,6 +1175,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 75 | Szebb talaj műholdkép nélkül | ha a műholdkép nem tölthető be (blokkolt hálózat, offline), a táj szántóföldekkel, utakkal, falvakkal, erdőkkel, sivataggal festve látszik; ha betöltődik, nem kell előre kifesteni, így gyorsabb az indulás; lágyabb felhőárnyék |
 | 76 | Drónraj és AWACS-vadászat | két új háborús küldetés: Geran–2 drónok és robotrepülők a bázisod ellen, illetve lopakodás az ellenség radargépéhez; öt új gépmodell, térképi figurák, kártyaképek, három kitüntetés |
 | 77 | Légideszant és harci helikopterek | Il–76 / Y–20 szállítógépek ejtőernyősökkel (ha leérnek, ellenséges csapat a hátunkban), Ka–52 / Z–10 helikopterek a csatákban, saját Apache-ok; két kitüntetés |
+| 78 | Hadműveletek | frontonként indítható háromlépéses hadművelet (Kapunyitás, Páncélököl, Tengerzár, Mélységi csapás) nagy csapással a végén, éremmel; légiriadó-sziréna a bázis közelében |
 
 ---
 

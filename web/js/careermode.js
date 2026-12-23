@@ -13,6 +13,7 @@ import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
 import { FLAGS, RAIDER, isSwarm, isDrop, watched, pickRaider, boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
 import { WarUI } from './warui.js';
+import { OPS, OP_KP, opDay, opSortie } from './ops.js';
 import { MISSIONS, isStrike, starsOf, threatOf, weatherOf, textOf, swarmGoals } from './warmissions.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, COST } from './campaign.js';
@@ -570,7 +571,7 @@ export class CareerMode {
   // kept (this.replay) for the map to play when it is seen next.
   passDays(n) {
     const w = this.war, b = boardOf(w), from = new Map(b.units.map((u) => [u.id, { lon: u.lon, lat: u.lat, hp: u.hp }])), top = b.news[0] || null, news = [];
-    for (let i = 0; i < n; i++) { simulateDay(w); stepBoard(w); if (w.day % 4 === 0) aiDiplomacy(w); if (this.roster) restDay(this.roster); }
+    for (let i = 0; i < n; i++) { simulateDay(w); stepBoard(w); opDay(w); if (w.day % 4 === 0) aiDiplomacy(w); if (this.roster) restDay(this.roster); }
     for (const x of b.news) { if (x === top) break; news.unshift(x); }
     const p = this.replay;
     this.replay = { from: p ? p.from : from, news: (p ? p.news : []).concat(news), days: (p ? p.days : 0) + n, fx: p ? p.fx : null };
@@ -704,7 +705,8 @@ export class CareerMode {
     // the board: what the sortie did there (the map shows it when it opens again), the stars, the reward
     const eff = applySortie(w, m, r), st = starsOf(W.type || 'air', r), b = w.board, sk = `${W.type || 'air'}:${m.front}`;
     b.stars[sk] = Math.max(b.stars[sk] || 0, st.n);
-    const kp = Math.round(80 * st.n * (W.order ? 1.5 : 1));
+    const op = opSortie(w, { ...W, front: m.front }, !!r.won); if (op) { eff.lines.push(...op.lines); if (op.fx) Object.assign(eff.fx, op.fx, { dmg: 60 }); }          // (a step of an operation: ops.js)
+    const kp = Math.round(80 * st.n * (W.order ? 1.5 : 1)) + (op && op.done ? OP_KP : 0);
     if (kp && window.game && window.game.research) window.game.research.add(kp);
     this.replay = { from: null, news: [], days: 0, fx: eff.fx };
     applyMission(w, { losses, front: m.front, won: r.won, trust, trustWhy: 'közös harc a fronton', intel: 0.02 });
@@ -755,6 +757,7 @@ export class CareerMode {
     if (this.s.mate) { const mp = this.pilot(this.s.mate.id); if (mp && mp.status === 'ready' && !(flight && [flight.leadId, ...(flight.wingIds || [])].includes(mp.id)) && Math.random() < 0.4) this.s.mate.kills++; }
     for (const l of trustLines) extra.push(l);
     if (r.scramble && r.scrambleSec != null) extra.push(r.scrambleSec <= 150 ? `Riadó → felszállás: ${r.scrambleSec} s – gyors reakció!` : `Riadó → felszállás: ${r.scrambleSec} s – lassú volt.`);
+    if (op && op.done) { this.s.ops = (this.s.ops || 0) + 1; this.award(`Hadműveleti érem: ${op.name}`); extra.push(`HADMŰVELETI ÉREM: „${op.name}” (+${OP_KP} KP)`); this.addNews(`Fordulat a háborúban: sikerült a „${op.name}” hadművelet`); }
     this.tallyUp(m, r, st, extra);
     const fates = flight ? this.flightFates(flight, r) : '';
     this.save();
@@ -800,7 +803,7 @@ export class CareerMode {
     }
     const n = raid ? raid.n : 3, r = { won, status: 'ok', targets: 10, destroyed: Math.round(frac * 10), bombers: n, bombersThrough: won ? Math.floor(R() * 0.45 * n) : Math.ceil((0.5 + R() * 0.5) * n), bombersLost: won ? (R() < 0.3 ? 1 : 0) : Math.ceil(R() * n) };
     if (o.type === 'escort') r.bombersThrough = n - r.bombersLost;
-    const eff = applySortie(w, { war: o, front: o.front, foe }, r);
+    const eff = applySortie(w, { war: o, front: o.front, foe }, r); { const op = opSortie(w, o, won); if (op) eff.lines.push(...op.lines); }
     applyMission(w, { losses, front: o.front, won });
     this.passDays(1); this.replay.fx = eff.fx; this.save();
     return { won, lines: eff.lines, pilots: out };
