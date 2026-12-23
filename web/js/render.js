@@ -1617,11 +1617,11 @@ export class SceneView {
       root.add(flame);
       return flame;
     });
-    const lamps = type.nav.map(([p, col]) => {
+    const dark = !!ac.spec.drone, lamps = (dark ? [] : type.nav).map(([p, col]) => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false }));
       s.position.copy(p); s.scale.set(0.8, 0.8, 1); root.add(s); return s;
     });
-    const strobes = type.strobes.map((p) => {
+    const strobes = (dark ? [] : type.strobes).map((p) => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false }));
       s.position.copy(p); s.scale.set(1.3, 1.3, 1); root.add(s); return s;
     });

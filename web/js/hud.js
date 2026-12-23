@@ -381,7 +381,7 @@ export class HUD {
         const nm = t.ace ? `★ ${t.ace.name.toUpperCase()}` : t.name.split(' (')[0].toUpperCase();
         this.text(`${nm}${t.bounty ? `  ·  VÉRDÍJ ${t.bounty}` : ''}`, p[0], p[1] - 46 * u, AMBER, 12 * u + 3, 'center', 'Oswald, Impact, sans-serif');
       }
-      else if (t.raider || (t.spec && t.spec.bomber)) this.text(t.dropped || t.turned ? 'BOMBÁZÓ – hazafelé' : 'BOMBÁZÓ → BÁZIS', p[0], p[1] - 46 * u, RED, 11 * u + 3, 'center', 'Oswald, Impact, sans-serif');
+      else if (t.raider || (t.spec && t.spec.bomber)) this.text(t.spec.awacs ? 'AWACS' : t.spec.drone ? (t.spec.id === 'geran' ? 'DRÓN' : 'ROBOTREPÜLŐ') : t.dropped || t.turned ? 'BOMBÁZÓ – hazafelé' : 'BOMBÁZÓ → BÁZIS', p[0], p[1] - 46 * u, RED, 11 * u + 3, 'center', 'Oswald, Impact, sans-serif');
       if (t === this.lockTarget(ac, ac.selectedSpec)) continue;      // drawn by the lock box
       const tri = [[p[0] - 8 * u, p[1] - 20 * u], [p[0] + 8 * u, p[1] - 20 * u], [p[0], p[1] - 10 * u]];
       if (src === 'eye') this.poly(tri, ENEMY);

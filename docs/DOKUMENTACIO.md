@@ -864,6 +864,18 @@ Minden módban egyformán (az Arcade-ban is).
   <kbd>Enter</kbd>, máshová koppintva összecsukódik.
 * A Tu–95 és a Tu–22M3 farok-lövésze magától lő. A külső kamera a gép méretéhez igazodik (`viewScale`).
 
+### 6.31 Drónraj, robotrepülők, AWACS-vadászat (`swarm.js`, `hunt.js`, `special.js`)
+
+* **Rajtámadás** (`warboard.js` `raidDay`, `isSwarm`): Oroszország 12–16 Geran–2 drónt vagy 7–9 H–101-et, Kína CJ–20 robotrepülőket küld a
+  front közelében lévő bázisok, gyárak, csapatok ellen. A térképen külön figura és kártya, saját bázisnál riadó.
+* **Küldetés** (`SwarmMission`, a `RaidMission` változata): a támadók maguk a bombák. Sínen repülnek (`SwarmPilot`: nincs repülésmodell, követik a
+  terepet: a drón 340 m-en 52 m/s-mal, a robotrepülő 95 m-en 215 m/s-mal), a cél fölött lebuknak. 10 drón fölött a maradék robotrepülőként
+  indul, úgy időzítve, hogy együtt érjenek oda. A bázis légvédelme is lövi őket. A drón nem számít légi győzelemnek; győzelem, ha legfeljebb
+  40 % jut át.
+* **AWACS** (`HuntMission`): a térképen hat ellenséges légtérellenőrző gép (`kind: 'awacs'`: A–50, KJ–2000), amíg él, kis előnyt ad a frontján, és a
+  légi csatákba eggyel több vadászt hoz (`watched`). Küldetés: 38 km-re a bázistól köröz kísérőkkel; 1200 m fölött 78 km-ről meglát (lopakodót
+  12 km-ről), alacsonyan csak 22 km-ről. Riasztás után a leghosszabb úton menekül. Lelövése: 10 napig gyengébb ellenség, 18 nap múlva jön új.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -979,6 +991,9 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/sites.js` | a célterületek helye (`pickSite`) és felépítése (`buildTarget`), saját légvédelem (`homeDefence`, `carrierGroup`) |
 | `js/strikeai.js` | bombázni tudó robotpilóták (`WingStriker`, `FlightStriker`) és a nehézbombázó pilótája (`BomberPilot`) |
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
+| `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000 alakja |
+| `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/hunt.js` | AWACS-vadászat (`HuntMission`) |
 | `js/landpaint.js` | festett talaj, ahol nincs műholdkép: szántóföldek, utak, falvak, erdők, sivatag, hó |
 | `js/flightdeck.js` | a bombázók pilótafülkéje: műszerfal, ablakkeret, gázkarok, kormány, másodpilóta |
 | `js/heavy.js` | a játékos bombázója: sorozatdobás (`BombRun`), célzókamera (`TargetPod`), farok-lövész |
@@ -1135,6 +1150,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 73 | Vezethető bombázók | 11 bombázó repülhető (B–2A, B–21A, B–1B, B–52H, Tu–160M, Tu–95MS, Tu–22M3, H–6K, H–20, Vulcan, Tornado): sorozatdobás, minden irányított bomba más célra, robotrepülők, bunkerromboló, nyíló bombatér; célzókamera hőképpel; a háború csapásain bombázóval is, vadászkísérettel |
 | 74 | Bombázó-kötelék és pilótafülke | belső nézet mind a 11 bombázóhoz, második bombázó az oldaladon, saját körvonal a sérülésjelzőn, bombázó-oktatás; javítva: telefonon az oktatás az első lépésnél elakadt |
 | 75 | Szebb talaj műholdkép nélkül | ha a műholdkép nem tölthető be (blokkolt hálózat, offline), a táj szántóföldekkel, utakkal, falvakkal, erdőkkel, sivataggal festve látszik; ha betöltődik, nem kell előre kifesteni, így gyorsabb az indulás; lágyabb felhőárnyék |
+| 76 | Drónraj és AWACS-vadászat | két új háborús küldetés: Geran–2 drónok és robotrepülők a bázisod ellen, illetve lopakodás az ellenség radargépéhez; öt új gépmodell, térképi figurák, kártyaképek, három kitüntetés |
 
 ---
 

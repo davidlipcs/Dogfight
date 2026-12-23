@@ -6,6 +6,7 @@
 // Frame: +Y forward, +Z up, +X right, metres, the origin at the centre of gravity.
 import { THREE } from './util.js';
 import { DESIGNS2, shapes2 } from './bombers2.js';
+import { DESIGNS3, shapes3 } from './special.js';
 
 const PI = Math.PI, DEG = PI / 180;
 // what the game needs to know of each: `fus` (nose and tail), `wing` (tips, for the lights), engines' outlets, wheels
@@ -30,7 +31,7 @@ export const BOMBER_DESIGNS = {
     fus: [[21.5, 0.03, 0.03, -0.5], [12, 1.35, 1.5, 0.1], [0, 1.8, 1.45, 0], [-22.8, 0.2, 0.3, 0.4]], canopy: [[17.4, 14.4], 0.8, 0.4], seats: [0.4],
     wing: { root: [1.0, -7.0], tip: [-9.4, -11.6], x0: 5.6, x1: 18.0, z0: 0.0, z1: 0.0, thick: 0.1 }, vtails: [], nozzles: [[-4.1, -13.4, -1.3, 0.66], [-2.55, -13.4, -1.3, 0.66], [2.55, -13.4, -1.3, 0.66], [4.1, -13.4, -1.3, 0.66]], gun: [0, -22, 0.4],
     gear: [[0, 12.4, -1.2, 1.5, 0.45, -95, 2], [-2.3, -3.6, -1.6, 1.15, 0.6, 95, 4], [2.3, -3.6, -1.6, 1.15, 0.6, 95, 4]] },
-  ...DESIGNS2,
+  ...DESIGNS2, ...DESIGNS3,
 };
 export const isBomberModel = (k) => !!BOMBER_DESIGNS[k];
 
@@ -223,7 +224,7 @@ function b1b(d) {
   P.push([patch(F, 16.7, 15.5, 40, 140, 0.03, 4, 14), 'glass', GLASS], [patch(F, 15.3, 14.6, 34, 56, 0.03), 'glass', GLASS], [patch(F, 15.3, 14.6, 124, 146, 0.03), 'glass', GLASS], [patch(F, 21.45, 18.6, 0, 360, 0.02, 8, 24), 'paint', 0x3a3f44]);
   return { parts: P, body: F, props: [] };
 }
-const SHAPES = { tu95, tu22m, h6, b52, b1b, ...shapes2({ loft, patch, wing, fin, tube, disc, boxAt, missile, DARK, GLASS, HOT, RADOME }) };
+const SHAPES = { tu95, tu22m, h6, b52, b1b, ...shapes2({ loft, patch, wing, fin, tube, disc, boxAt, missile, DARK, GLASS, HOT, RADOME }), ...shapes3({ loft, patch, wing, fin, tube, disc, boxAt, DARK, GLASS }) };
 
 // ------------------------------------------------------------------ putting it together
 // a faint skin: panel lines, rivet rows, oil and soot streaks along the flow; it multiplies the paint

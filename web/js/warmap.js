@@ -315,7 +315,7 @@ export class WarMap {
   raidK(r) { return clamp(Math.hypot(dlon(r.lon, r.from.lon), r.lat - r.from.lat) / Math.max(0.01, Math.hypot(dlon(r.to.lon, r.from.lon), r.to.lat - r.from.lat)), 0.06, 0.95); }
   // the size of a miniature follows the zoom, so it stays about as big on the screen; close ones step aside
   get figScale() { return clamp(this.view.dist * 0.0165, 0.24, 2.1); }
-  shown(t) { const d = this.view.dist; return d < 75 || t.u.kind === 'army' || t.u.kind === 'fleet' || (t.u.kind === 'airbase' && d < 130) || (this.sel && this.sel.unit === t.id); }
+  shown(t) { const d = this.view.dist; return d < (t.u.kind === 'awacs' ? 60 : 75) || t.u.kind === 'army' || t.u.kind === 'fleet' || (t.u.kind === 'airbase' && d < 130) || (this.sel && this.sel.unit === t.id); }
   spread() {
     const s = this.figScale, T = [...this.tok.values()].filter((t) => this.shown(t)), min = 2.05 * s;
     for (const t of T) { t.ox = t.oz = 0; t.k = Math.max(0.3, Math.cos(t.lat * Math.PI / 180)); }
@@ -346,7 +346,7 @@ export class WarMap {
       const [x, y, z] = this.xyz(t), pop = t.pop < 1 ? 0.2 + 0.8 * ease(t.pop) : 1, f = s * pop * (this.hov && this.hov.unit === t.id ? 1.08 : 1), lift = (t.lift || 0) * s;
       c.copy(this.colour(t.u.side)); if (t.u.hp <= 30 && (t.u.kind === 'airbase' || t.u.kind === 'sam' || t.u.kind === 'factory')) c.multiplyScalar(0.35);
       m.compose(p.set(x, y + 0.01 + lift, z), q.identity(), sc.set(f, f, f)); this.stands.setMatrixAt(k, m); this.stands.setColorAt(k, c);
-      const o = this.kinds[t.kind]; m.compose(p.set(x, y + 0.155 * f + lift, z), q.setFromAxisAngle(up, t.rot), sc.set(f * 0.98, f * 0.98, f * 0.98)); o.setMatrixAt(n[t.kind], m); o.setColorAt(n[t.kind], c); n[t.kind]++;
+      const o = this.kinds[t.kind]; m.compose(p.set(x, y + (t.kind === 'awacs' ? 0.78 : 0.155) * f + lift, z), q.setFromAxisAngle(up, t.rot), sc.set(f * 0.98, f * 0.98, f * 0.98)); o.setMatrixAt(n[t.kind], m); o.setColorAt(n[t.kind], c); n[t.kind]++;
       // the bar under it
       const w = 1.7 * f, hp = clamp(t.hp / 100, 0.02, 1), by = y + 0.1 * f + lift, off = 1.32 * f;
       p.set(0, -off * 0.62, off * 0.9).applyQuaternion(bills); p.y = Math.max(p.y, 0); const ox = p.x, oy = p.y, oz = p.z;
@@ -380,7 +380,7 @@ export class WarMap {
     for (const e of this.labels.values()) e.keep = false;
     if (this.o.frontMark) for (const f of FRONTS) { const v = FRONT_VIEW[f.id], html = this.o.frontMark(f); if (html) this.mark(`f:${f.id}`, 'wm-front', html, () => [v[0], 1.6, -v[1]], { click: () => this.o.onPick({ front: f.id }), show: () => this.view.dist > 62 }); }
     if (b.order && !b.order.done) { const o = b.order; this.mark('order', 'wm-order', '<i>★</i><b>PARANCS</b>', () => this.orderAt(o), { click: () => this.o.onPick(o.unit ? { unit: o.unit } : o.raid ? { raid: o.raid } : { front: o.front }) }); }
-    for (const r of b.raids) { const own = r.tside === w.player, rel = sideRel(w, r.side); this.mark(`r:${r.id}`, `wm-raid ${rel}${own ? ' own' : ''}`, `<b>${own ? '⚠ ' : ''}${{ tu95: 'Tu–95', tu22m: 'Tu–22M3', tu160: 'Tu–160', h6: 'H–6K', h20: 'H–20', b52: 'B–52', b1b: 'B–1B', b2: 'B–2', b21: 'B–21', tornado: 'Tornado', vulcan: 'Vulcan', strike: 'Csapásmérők' }[r.type]}</b>`, () => (r.at ? [r.at[0], r.at[2] + 1.6 * this.figScale, -r.at[1]] : null), { click: () => this.o.onPick({ raid: r.id }), show: () => this.view.dist < 95 || own }); }
+    for (const r of b.raids) { const own = r.tside === w.player, rel = sideRel(w, r.side); this.mark(`r:${r.id}`, `wm-raid ${rel}${own ? ' own' : ''}`, `<b>${own ? '⚠ ' : ''}${{ tu95: 'Tu–95', tu22m: 'Tu–22M3', tu160: 'Tu–160', h6: 'H–6K', h20: 'H–20', b52: 'B–52', b1b: 'B–1B', b2: 'B–2', b21: 'B–21', tornado: 'Tornado', vulcan: 'Vulcan', strike: 'Csapásmérők', geran: 'Drónraj', kh101: 'Robotrepülők', cj20: 'Robotrepülők' }[r.type]}</b>`, () => (r.at ? [r.at[0], r.at[2] + 1.6 * this.figScale, -r.at[1]] : null), { click: () => this.o.onPick({ raid: r.id }), show: () => this.view.dist < 95 || own }); }
     for (const [id, e] of [...this.labels]) if (!e.keep && !id.startsWith('n:') && id !== 'tip') this.unmark(id);
   }
   orderAt(o) {

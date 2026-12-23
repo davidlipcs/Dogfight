@@ -177,6 +177,14 @@ function bomber(kind) {
     P.push(body([[-1.0, 0.03], [-0.7, 0.08], [0, 0.12], [0.8, 0.12], [1.06, 0.08], [1.18, 0]], W)); P.push(box(0.1, 0.05, 0.09, GLASS, 0.88, 0.11, 0, 0, -0.2));
     P.push(slabY([[0.62, -0.1], [0.5, -0.36], [0.14, -0.62], [-0.06, -0.9], [-0.56, -1.26], [-0.84, -1.26], [-0.76, -0.1], [-0.76, 0.1], [-0.84, 1.26], [-0.56, 1.26], [-0.06, 0.9], [0.14, 0.62], [0.5, 0.36], [0.62, 0.1]], 0.06, W, 0)); finS(-0.42, 0.46, -0.78, 0.24, 0.44, 0.08);
     nac(-0.1, 0.01, 0.22, 1.3, 0.07);
+  } else if (kind === 'awacs') {                    // high on its stand: a four engined jet with the radar on its back
+    P.push(cyl(0.022, 0.022, 0.62, [0.6, 0.62, 0.64], 0, -0.3, 0, 8)); P.push(body([[-1.2, 0.03], [-0.85, 0.09], [-0.2, 0.14], [0.8, 0.14], [1.05, 0.1], [1.18, 0]], W)); P.push(box(0.1, 0.05, 0.14, GLASS, 0.98, 0.09, 0, 0, -0.3));
+    swept(0.36, 0.5, -0.36, 0.14, 0.1, 1.24, 0.13, 0.05); swept(-0.98, 0.24, -1.2, 0.12, 0.02, 0.44, 0.52, 0.5); finS(-0.7, 0.44, -1.0, 0.24, 0.46, 0.08); nac(0.34, 0.03, 0.32, 0.34, 0.055); nac(0.16, 0.02, 0.54, 0.34, 0.055);
+    P.push(cyl(0.3, 0.3, 0.055, D, -0.38, 0.34, 0, 26)); P.push(cyl(0.26, 0.26, 0.075, W, -0.38, 0.34, 0, 26)); P.push(box(0.12, 0.2, 0.1, L, -0.38, 0.2, 0));
+  } else if (kind === 'geran') {                  // a swarm: seven little deltas
+    for (const [x, z] of [[0.9, 0], [0.35, 0.55], [0.35, -0.55], [-0.2, 0], [-0.2, 1.05], [-0.2, -1.05], [-0.8, 0.5]]) { P.push(slabY([[x + 0.3, 0], [x - 0.2, 0.3], [x - 0.26, 0.3], [x - 0.24, -0.3], [x - 0.2, -0.3]].map(([a, b]) => [a, z + b]), 0.05, W, 0)); P.push(body([[-0.3, 0.02], [-0.1, 0.05], [0.12, 0.05], [0.32, 0]], L, x, 0.02, z, 8)); }
+  } else if (kind === 'kh101' || kind === 'cj20') {
+    for (const [x, z] of [[0.55, 0], [-0.05, 0.6], [-0.05, -0.6]]) { P.push(body([[-0.6, 0.05], [-0.5, 0.09], [0.4, 0.09], [0.6, 0.05], [0.68, 0]], W, x, 0, z, 10)); P.push(box(0.14, 0.02, 0.62, L, x, 0.02, z)); P.push(box(0.1, 0.02, 0.3, L, x - 0.5, 0.02, z)); P.push(box(0.1, 0.14, 0.02, L, x - 0.5, 0.1, z)); }
   } else if (kind === 'strike' || kind === 'tornado') {
     return merge([jetParts(W, 0.62, 0.45, 0, 0), jetParts(W, 0.62, -0.15, 0, 0.52), jetParts(W, 0.62, -0.15, 0, -0.52), jetParts(W, 0.62, -0.75, 0, 1.04)]);
   } else {                                        // tu95: four pairs of propellers on swept wings
@@ -191,4 +199,4 @@ function bomber(kind) {
 export function stand() {
   return merge([cyl(1.12, 1.06, 0.1, K, 0, 0.05, 0, 40), cyl(1.075, 1.03, 0.05, W, 0, 0.115, 0, 40), cyl(0.95, 0.95, 0.02, 0.5, 0, 0.142, 0, 40)]);
 }
-export const FIGURES = { army: tank, fleet: warship, carrier, airbase, sam, factory, tu95: () => bomber('tu95'), tu22m: () => bomber('tu22m'), h6: () => bomber('h6'), b52: () => bomber('b52'), b1b: () => bomber('b1b'), b2: () => bomber('b2'), b21: () => bomber('b21'), h20: () => bomber('h20'), tu160: () => bomber('tu160'), vulcan: () => bomber('vulcan'), tornado: () => bomber('tornado'), strike: () => bomber('strike') };
+export const FIGURES = { army: tank, fleet: warship, carrier, airbase, sam, factory, tu95: () => bomber('tu95'), tu22m: () => bomber('tu22m'), h6: () => bomber('h6'), b52: () => bomber('b52'), b1b: () => bomber('b1b'), b2: () => bomber('b2'), awacs: () => bomber('awacs'), geran: () => bomber('geran'), kh101: () => bomber('kh101'), cj20: () => bomber('cj20'), b21: () => bomber('b21'), h20: () => bomber('h20'), tu160: () => bomber('tu160'), vulcan: () => bomber('vulcan'), tornado: () => bomber('tornado'), strike: () => bomber('strike') };
