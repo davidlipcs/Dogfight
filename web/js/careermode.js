@@ -668,19 +668,19 @@ export class CareerMode {
     const raid = o.raid ? b.raids.find((q) => q.id === o.raid) : null;
     // a strike's target has fighters over it (none for a beginner's first ones, more at a base), a raid its escort
     const guard = strike ? Math.min(3, (rank < 1 ? (Math.random() < 0.4 ? 1 : 0) : rank < 3 ? 1 + R(2) : 2 + R(2)) + (o.type === 'airbase' && rank >= 1 ? 1 : 0) + (heavy ? 1 : 0)) : 0;
-    const red = o.type === 'intercept' && raid && isSwarm(raid.type) ? (rank >= 3 ? jets(1) : []) : o.type === 'intercept' && raid && raid.type === 'hunters' ? jets([3, 4, 5, 6, 7, 8, 8][rank]) : o.type === 'intercept' ? jets(rank >= 3 ? 3 : rank >= 1 ? 2 : 1) : o.type === 'escort' ? jets(3 + Math.min(3, rank)) : o.type === 'awacs' ? jets(rank < 1 ? 1 : rank < 3 ? 2 : 3) : strike ? (guard ? jets(guard) : []) : jets(nRed + (watched(b, o.front, foe) ? 1 : 0));          // (their radar plane sends one more)
+    const red = o.type === 'tank' ? [] : o.type === 'intercept' && raid && isSwarm(raid.type) ? (rank >= 3 ? jets(1) : []) : o.type === 'intercept' && raid && raid.type === 'hunters' ? jets([3, 4, 5, 6, 7, 8, 8][rank]) : o.type === 'intercept' ? jets(rank >= 3 ? 3 : rank >= 1 ? 2 : 1) : o.type === 'escort' ? jets(3 + Math.min(3, rank)) : o.type === 'awacs' ? jets(rank < 1 ? 1 : rank < 3 ? 2 : 3) : strike ? (guard ? jets(guard) : []) : jets(nRed + (watched(b, o.front, foe) ? 1 : 0));          // (their radar plane sends one more)
     // the Cobra comes back (a Russian front, from the second day): last in the list, so he may come with the reinforcements
     const rv = RIVALS[foe] ? this.rival(foe) : null, withRival = o.type === 'air' && !!rv && !rv.out && w.day >= 2 && Math.random() < (rv.met ? 0.3 : 0.55);
     if (withRival) red.push(this.rivalGroup(undefined, foe));
     // the plan changes in the air now and then (mission.js twists), and the way home is not always quiet
     const twist = o.type !== 'air' || x.scramble ? null : Math.random() < 0.42 ? (Math.random() < 0.5 ? 'bombers' : 'csar') : null;
     const rtbIncident = Math.random() < 0.22 ? ['fire', 'bird', 'leak'][R(3)] : null;
-    const blue = [], nBlue = heavy ? 2 + (guard >= 3 ? 1 : 0) : strike ? (rank >= 1 ? 1 : 0) + (guard >= 3 ? 1 : 0) : o.type === 'escort' ? 1 + (rank >= 2 ? 1 : 0) : o.type === 'awacs' ? (rank >= 1 ? 1 : 0) : raid && raid.type === 'hunters' ? 1 + (rank >= 2 ? 1 : 0) + (rank >= 4 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
+    const blue = [], nBlue = o.type === 'tank' ? 0 : heavy ? 2 + (guard >= 3 ? 1 : 0) : strike ? (rank >= 1 ? 1 : 0) + (guard >= 3 ? 1 : 0) : o.type === 'escort' ? 1 + (rank >= 2 ? 1 : 0) : o.type === 'awacs' ? (rank >= 1 ? 1 : 0) : raid && raid.type === 'hunters' ? 1 + (rank >= 2 ? 1 : 0) + (rank >= 4 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
     for (const t of pickTypes(w.powers.us.fleet, nBlue)) blue.push({ type: t === 'f22' && Math.random() < 0.5 ? 'f15' : t, n: 1, power: 'us', label: 'USAF' });
     for (const id of Object.keys(POWERS)) if (id !== 'us' && alliedWith(w, 'us', id) && f.sides.includes(id)) for (const t of pickTypes(w.powers[id].fleet, trustOf(w, 'us', id) >= 85 ? 4 : trustOf(w, 'us', id) >= 70 ? 3 : 2)) blue.push({ type: t, n: 1, power: id, label: POWERS[id].short });
     const role = rank < 1 ? 'wing' : 'lead';
     return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: this.bearingOf(o) + (strike || o.type === 'escort' || o.type === 'awacs' ? 0 : (Math.random() - 0.5) * 0.7), raid: raid ? { type: raid.type, n: raid.n } : null,
-      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : o.type === 'awacs' ? 'hunt' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival, heavy,
+      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : o.type === 'awacs' ? 'hunt' : o.type === 'tank' ? 'tank' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival, heavy,
       scramble: !!x.scramble, flight: x.flight || this.planFlight(role) };
   }
   missionOf(ord, o, x = {}) {
@@ -774,7 +774,7 @@ export class CareerMode {
     T.drones += r.dronesMine || 0; if (r.awacs) T.awacs++; if (r.dronesDown) extra.push(`${r.dronesDown} ${m.raid && m.raid.type === 'geran' ? 'drónt' : 'robotrepülőt'} lőttetek le, ebből ${r.dronesMine || 0} a tiéd${r.bombersThrough ? ` – ${r.bombersThrough} átjutott` : ''}.`);
     if (r.won && m.strike) T.strikes++;
     if (r.won && m.strike === 'cas') T.cas++;
-    if (m.kind === 'raid' && r.won && !r.bombersThrough) T.shield++; if (r.guard) { T.guards = (T.guards || 0) + 1; extra.push(`Az E–3 ${Math.round(r.guard * 100)}% épségben tért vissza${r.fled ? ` – ${r.fled} támadó üzemanyag híján visszafordult` : ''}.`); }
+    if (m.kind === 'raid' && r.won && !r.bombersThrough) T.shield++; if (r.tanked) { T.tanked = (T.tanked || 0) + 1; extra.push('Hazafelé a levegőben tankoltál a KC–135-ösről.'); if (!this.s.awards.includes('Égi töltőállomás (légi utántöltés)')) { this.award('Égi töltőállomás (légi utántöltés)'); extra.push('KITÜNTETÉS: Égi töltőállomás (légi utántöltés)'); } } if (r.guard) { T.guards = (T.guards || 0) + 1; extra.push(`Az E–3 ${Math.round(r.guard * 100)}% épségben tért vissza${r.fled ? ` – ${r.fled} támadó üzemanyag híján visszafordult` : ''}.`); }
     if (st.n === 3) T.three++;
     const give = (ok, name) => { if (ok && !this.s.awards.includes(name)) { this.award(name); extra.push(`KITÜNTETÉS: ${name}`); } };
     give(T.armour >= 10, 'Tankvadász (10 páncélos)'); give(T.armour >= 40, 'Páncélosok réme (40 páncélos)'); give(T.ships >= 3, 'Hajóvadász (3 hajó)'); give(n('flattop') > 0, 'Hordozó-gyilkos');

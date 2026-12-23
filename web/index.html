@@ -318,6 +318,9 @@
   #story-screen { z-index: 20; background: linear-gradient(90deg, rgba(5,9,12,.94) 0, rgba(5,9,12,.9) 560px, rgba(5,9,12,0) 62%); place-items: safe center start; padding-left: max(16px, 3vw); }
   #story-screen.solid { background: rgba(5,9,12,.96); place-items: safe center; padding-left: 16px; }
   #story-screen .st-card { width: min(560px, 100%); background: transparent; border: 0; box-shadow: none; }
+  #pdl { position: fixed; left: 68%; bottom: 33%; transform: translateX(-50%); z-index: 6; pointer-events: none; display: grid; grid-template-columns: auto auto; gap: 14px; align-items: center; padding: 9px 16px 9px 10px; background: rgba(8,14,18,.62); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; color: #e6eef2; white-space: nowrap; } #pdl[hidden] { display: none; } #pdl b { font: 600 17px var(--display); } #pdl span { display: block; min-width: 150px; font: 500 13.5px var(--body); color: #ffd76a; }
+  #pdl .b { position: relative; width: 74px; height: 74px; border: 1px solid #6c8390; border-radius: 5px; background: linear-gradient(#6c8390 0 0) center / 1px 100% no-repeat, linear-gradient(#6c8390 0 0) center / 100% 1px no-repeat; } #pdl .b i { position: absolute; width: 13px; height: 13px; margin: -6.5px; border-radius: 50%; background: #ffb23a; transition: left .12s, top .12s; } #pdl .b u { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -13px; border: 1px solid #54d27a; border-radius: 50%; } #pdl.on .b i { background: #54d27a; } #pdl.on { border-color: #54d27a; } #pdl.on span { color: #bfe9cc; }
+  @media (max-height: 460px) { #pdl { left: 50%; bottom: 3%; padding: 5px 11px 5px 7px; } #pdl .b { width: 52px; height: 52px; } #pdl b { font-size: 14px; } #pdl span { font-size: 12px; min-width: 120px; } }
   #frontbar { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 6; pointer-events: none; display: grid; gap: 2px; min-width: 300px; padding: 4px 12px 5px; white-space: nowrap; background: rgba(8,14,18,.62); border: 1px solid rgba(255,255,255,.14); border-radius: 6px; font: 600 14px var(--display); color: #e6eef2; text-align: center; } #frontbar[hidden] { display: none; }
   #frontbar b { letter-spacing: .03em; } #frontbar span { margin-left: 8px; font: 500 12.5px var(--body); color: #b9c6ce; } #frontbar span b { color: #ffd76a; } #frontbar .fb { display: grid; grid-template-columns: auto 1fr 40px; gap: 8px; align-items: center; } #frontbar small { font: 600 12px var(--display); color: #b9c6ce; }
   #frontbar i { height: 9px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; } #frontbar u { display: block; height: 100%; background: #46c463; transition: width .5s; } #frontbar .mid u { background: #e79a22; } #frontbar .low u { background: #d8402f; } #frontbar.alarm { border-color: #d8402f; }
@@ -951,6 +954,7 @@
   </div>
 </div>
 <div id="frontbar" hidden></div>
+<div id="pdl" hidden></div>
 <div id="quick" class="screen dim" hidden>
   <div class="card">
     <div class="eyebrow">Légiharc a böngészőben · ingyen · telepítés nélkül</div>

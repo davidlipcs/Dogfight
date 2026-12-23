@@ -925,6 +925,15 @@ Minden módban egyformán (az Arcade-ban is).
 * A drónok lelövése kevesebb pontot és KP-t ad (a KP ötöde), hogy ne lehessen velük gyűjtögetni.
 * Szobapróba helyben: két lap egy böngészőben, a PeerJS helyén egy `BroadcastChannel`-es pótlással (a teszt `window.Peer`-t ad meg az oldal előtt).
 
+### 6.37 Légi utántöltés (`tanker.js`)
+
+* KC–135R tartálygép (`special.js` `sentry(d, false)`) mozgó töltőrúddal. Egyenesen repül 205 m/s-mal (`TankerPilot`), a térkép szélén fordul.
+* `Refuel`: a kapcsolódás menete távol → közelítés → rúd előtt → töltés (`state`). Segítség: 1600 m-en belül a gáz magától tartja a tempót, 70 m-en belül lágyan
+  a jó helyre húz, és a célzás lassan a tartálygép irányába áll. Kapcsolódás 2,6 m-en belül, leválás 7 m felett; a tele tartály kb. 35 másodperc.
+* `#pdl`: irányjelző pont, távolság és üzemanyag. Ha nekirepülsz a tartálygépnek, lezuhansz.
+* Hol van: Egyedi küldetés → Légi utántöltés; a karrierben a távoli bevetések (gyár, AWACS, légibázis, kísérés) után hazafelé előtted repül a TEXACO,
+  a tankolás választható (`sortie.js` `offerFuel`), az elsőért kitüntetés jár.
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1042,6 +1051,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/tanker.js` | légi utántöltés: tartálygép, töltőrúd, kapcsolódás-segítő |
 | `js/front.js` | Frontcsata: tíz támadás a bázis ellen, egyedül vagy szobában |
 | `js/guard.js` | a saját AWACS (E–3) védelme |
 | `js/single.js` | egyedi küldetések karrier nélkül |
@@ -1211,6 +1221,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 79 | Egyedi küldetés | a háború 13 küldetése a főmenüből, karrier nélkül, csillagokkal; újdonság-ablak a térképen; javítva: a csapás-küldetés nem lépett tovább a hazaútra, ha maradt célpont |
 | 80 | AWACS védelme, Jáde Tigris | E–3 Sentry modell, új védő küldetés hullámokkal, kínai rivális ász, riválisok az Eredmények között; javítva: túl korán véget érő légi csata |
 | 81 | Frontcsata | közös bázisvédelem tíz támadással, egyedül vagy haverokkal; bázis-életerő sáv; szobapróba két lappal |
+| 82 | Légi utántöltés | KC–135R töltőrúddal, egyedi küldetés, hazaúton választható a karrierben |
 
 ---
 

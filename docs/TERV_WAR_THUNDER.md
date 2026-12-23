@@ -117,3 +117,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.10 Egyedi küldetés | kész | `single.js`: háborús küldetések a főmenüből |
 | 7.11 AWACS védelme, második rivális | kész | `guard.js`, `aces.js` `RIVALS` |
 | 7.12 Frontcsata | kész | `front.js`, `session.js`: háborús bázisvédelem szobában is |
+| 7.13 Légi utántöltés | kész | `tanker.js` |

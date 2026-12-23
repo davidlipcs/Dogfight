@@ -23,6 +23,8 @@ DESIGNS3.y20 = { ...DESIGNS3.a50, name: 'Y–20', nation: 'cn', paint: 0x6d757a,
 DESIGNS3.e3 = { ...DESIGNS3.a50, name: 'E–3 Sentry', nation: 'us', paint: 0x8f979c, accent: 0x6d767b, fus: [[22.6, 0.1, 0.1, -0.5], [15, 1.88, 2.1, 0], [0, 1.88, 2.1, 0], [-23.8, 0.3, 0.4, 1.3]], canopy: [[20.6, 18.6], 0.8, 0.5],
   wing: { root: [8.2, -3.4], tip: [-7.6, -10.4], x0: 1.5, x1: 22.2, z0: -1.1, z1: 1.3, thick: 0.11 }, nozzles: [[-14.2, -3.4, -0.9, 0.42], [-8.3, 0.9, -1.55, 0.42], [8.3, 0.9, -1.55, 0.42], [14.2, -3.4, -0.9, 0.42]], gun: [0, -23, 1],
   gear: [[0, 14.8, -1.9, 1.7, 0.48, 95, 2], [-3.3, -1.2, -1.6, 2.0, 0.58, 95, 4], [3.3, -1.2, -1.6, 2.0, 0.58, 95, 4]] };
+// the KC-135R: the same family, a little smaller, four big fans, the boom under the tail (tanker.js)
+DESIGNS3.kc135 = { ...DESIGNS3.e3, name: 'KC–135R Stratotanker', paint: 0x858d91, accent: 0x646d72 };
 DESIGNS3.kj2000 = { ...DESIGNS3.a50, name: 'KJ–2000', nation: 'cn', paint: 0x8a9194, accent: 0x666e72 };
 
 export function shapes3({ loft, patch, wing, fin, tube, disc, boxAt, DARK, GLASS }) {
@@ -73,8 +75,8 @@ export function shapes3({ loft, patch, wing, fin, tube, disc, boxAt, DARK, GLASS
       const s = m ? -1 : 1;
       P.push([wing([[1.2, 9.6, -3.5, WZ(1.2), 0.1], [3.2, 7.2, -3.5, WZ(3.2), 0.12], [8.3, 3.3, -3.7, WZ(8.3), 0.11], [14.2, -1.3, -6.5, WZ(14.2), 0.1], [21.2, -6.7, -9.9, WZ(21.2), 0.09], [22.2, -7.9, -10.3, WZ(22.2), 0.05]], m), 'paint', d.paint]);
       for (const [x, y] of [[8.3, 3.3], [14.2, -1.3]]) {
-        const z = WZ(x) - 1.12, N = loft([[2.3, 0.6, 0.6, 0], [2.0, 0.7, 0.7, 0], [0.6, 0.76, 0.76, 0], [-0.9, 0.66, 0.66, 0], [-2.7, 0.42, 0.42, 0]], 22, 14); N.translate(s * x, y + 0.9, z);
-        P.push([N, 'paint', d.paint], [disc(0.58, s * x, y + 3.22, z, 22), 'dark', DARK], [tube(0.4, 0.33, 0.6, s * x, y - 2.0, z, 18, true), 'metal', 0x5b544b], [disc(0.34, s * x, y - 1.95, z, 16), 'dark', DARK], [boxAt(0.2, 4.6, 0.72, s * x, y - 0.3, z + 0.86), 'paint', d.accent]);
+        const q = dome ? 1 : 1.42, z = WZ(x) - (dome ? 1.12 : 1.42), N = loft([[2.3, 0.6 * q, 0.6 * q, 0], [2.0, 0.7 * q, 0.7 * q, 0], [0.6, 0.76 * q, 0.76 * q, 0], [-0.9, 0.66 * q, 0.66 * q, 0], [-2.7, 0.42 * q, 0.42 * q, 0]], 22, 14); N.translate(s * x, y + 0.9, z);
+        P.push([N, 'paint', d.paint], [disc(0.58 * q, s * x, y + 3.22, z, 22), 'dark', DARK], [tube(0.4 * q, 0.33 * q, 0.6, s * x, y - 2.0, z, 18, true), 'metal', 0x5b544b], [disc(0.34 * q, s * x, y - 1.95, z, 16), 'dark', DARK], [boxAt(0.2, 4.6, 0.72, s * x, y - 0.3, z + 0.86), 'paint', d.accent]);
       }
       for (const x of [5.2, 10.6, 16.4]) P.push([boxAt(0.18, 1.6, 0.28, s * x, (x < 8.3 ? -3.7 : -3.7 - (x - 8.3) * 0.475) - 0.1, WZ(x) - 0.2), 'paint', d.accent]);
       P.push([wing([[0.2, -16.8, -21.4, 0.95, 0.1], [2.4, -18.2, -22.0, 1.1, 0.09], [6.97, -21.4, -23.4, 1.45, 0.07]], m, 0), 'paint', d.paint]);
@@ -88,6 +90,7 @@ export function shapes3({ loft, patch, wing, fin, tube, disc, boxAt, DARK, GLASS
       const S = (r, k) => { const G = new THREE.SphereGeometry(1, 56, 20); G.rotateX(PI / 2); G.scale(r, r, k); return G; }, R = S(4.57, 0.92); R.translate(0, -7.4, 5.75); P.push([R, 'paint', 0x33383c]);
       const M = S(4.6, 0.945), q = M.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, Math.max(-0.95, Math.min(0.95, q.getX(i)))); M.computeVertexNormals(); M.rotateZ(PI / 2 * 0.0); M.translate(0, -7.4, 5.75); P.push([M, 'paint', 0xb4babd]);
     }
+    if (!dome) P.push([loft([[2.9, 0.05, 0.05, 0.16], [1.6, 0.44, 0.42, 0.06], [-0.6, 0.5, 0.46, 0], [-2.2, 0.34, 0.34, 0.16], [-3.0, 0.08, 0.1, 0.34]], 18, 14).translate(0, -15.6, -1.02), 'paint', d.accent], [boxAt(0.62, 0.5, 0.2, 0, -14.5, -1.42), 'dark', DARK], [boxAt(0.62, 5.2, 0.05, -0.95, 4.5, -2.17), 'paint', 0xb7a14a], [boxAt(0.62, 5.2, 0.05, 0.95, 4.5, -2.17), 'paint', 0xb7a14a]);          // the boom's root, the operator's window, the guide lights on the belly
     for (const [a, b] of [[34, 62], [64, 89], [91, 116], [118, 146]]) P.push([patch(F, 20.5, 19.3, a, b, 0.03, 4, 6), 'glass', GLASS]);
     P.push([boxAt(0.08, 1.1, 0.42, 0, 12.4, 2.32), 'paint', d.accent], [boxAt(0.08, 0.9, 0.36, 0, 6.5, 2.3), 'paint', d.accent], [boxAt(0.08, 1.1, 0.44, 0, 9, -2.32), 'paint', d.accent], [patch(F, 22.65, 21.2, 0, 360, 0.012, 6, 28), 'dark', 0x3b4145]);
     return { parts: P, body: F, props: [], marks: [-1, 1].flatMap((s) => [1, 0].map((u) => ({ p: [s * 16.2, -5.6, WZ(16.2) + (u ? 0.26 : -0.26)], s: 1.6, up: !!u }))).concat([-1, 1].map((s) => ({ p: [s * 1.9, -3.6, 0.35], s: 1.15, side: s }))) };
@@ -111,5 +114,5 @@ export function shapes3({ loft, patch, wing, fin, tube, disc, boxAt, DARK, GLASS
     if (d.nation === 'us') P.push([new THREE.CylinderGeometry(0.5, 0.42, 0.42, 20).rotateX(PI / 2).translate(0, 0, 2.75), 'paint', d.accent]);          // the Longbow radar over the rotor
     return { parts: P, body: F, props: [], rotors: co ? [{ p: [0, 0, 2.35], R, n, dir: 1 }, { p: [0, 0, 3.25], R, n, dir: -1 }] : [{ p: [0, 0, 2.35], R, n, dir: 1 }], marks: [-1, 1].map((s) => ({ p: [s * (co ? 0.6 : 0.42), -3.6, 0.36], s: 0.7, side: s })) };
   }
-  return { ka52: (d) => attack(d, { co: true, R: 7.25, n: 3, L: 7.6 }), z10: (d) => attack(d, { R: 6.5, n: 5, L: 7.3 }), ah64: (d) => attack(d, { R: 7.3, n: 4, L: 7.6 }), geran, kh101: (d) => cruise(d, 7.4, 0.37, true), cj20: (d) => cruise(d, 6.8, 0.38, false), a50: (d) => awacs(d, 5.1), kj2000: (d) => awacs(d, 6.6), e3: (d) => sentry(d, true), il76: (d) => awacs(d, 0), y20: (d) => awacs(d, 0) };
+  return { ka52: (d) => attack(d, { co: true, R: 7.25, n: 3, L: 7.6 }), z10: (d) => attack(d, { R: 6.5, n: 5, L: 7.3 }), ah64: (d) => attack(d, { R: 7.3, n: 4, L: 7.6 }), geran, kh101: (d) => cruise(d, 7.4, 0.37, true), cj20: (d) => cruise(d, 6.8, 0.38, false), a50: (d) => awacs(d, 5.1), kj2000: (d) => awacs(d, 6.6), e3: (d) => sentry(d, true), kc135: (d) => sentry(d, false), il76: (d) => awacs(d, 0), y20: (d) => awacs(d, 0) };
 }

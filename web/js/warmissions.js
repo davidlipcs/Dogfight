@@ -21,6 +21,8 @@ export const MISSIONS = {
     desc: (c) => `${c.unit ? c.unit.name : 'Repülőgépgyár'} mélyen az ellenséges területen. Ha leáll, hetekig kevesebb új géppel kell szembenézned.` },
   awacs: { name: 'AWACS-vadászat', icon: '🛰', kind: 'hunt', rec: ['f22', 'f35', 'f15'], goals: ['Lődd le a légtérellenőrző gépet', 'Maradj rejtve: közelíts 1200 m alatt', home],
     desc: (c) => `${c.unit ? c.unit.name : 'A légtérellenőrző gép'} mélyen a front mögött köröz, és a radarjával onnan irányítja a vadászaikat. Magasan már 80 km-ről meglát: lopakodj oda a dombok között (lopakodóval könnyebb), aztán csapj le rá. Nélküle az ellenség hetekig vak ezen a fronton.` },
+  tank: { name: 'Légi utántöltés', icon: '⛽', kind: 'tank', rec: ['f16', 'f15', 'f22'], goals: ['Töltsd tele a tartályt', 'Legfeljebb egyszer válj le', home],
+    desc: () => 'Egy KC–135-ös tartálygép vár a front mögött. Repülj mögé, és a töltőrúdról tankolj tele a levegőben.' },
   intercept: { name: 'Bombázók elfogása', icon: '🚨', kind: 'intercept', rec: ['f22', 'f15', 'f35'], goals: ['Állítsátok meg a bombázók nagy részét', 'Egy se jusson át', home],
     desc: (c) => `${c.raid ? `${c.raid.n} db ${RAIDER_HU[c.raid.type]}` : 'Bombázók'} tart ide: ${c.raid ? c.raid.tname : 'a bázisunk'}. A visszaszámlálás megy: ha elérik a célt, tényleg lebombázzák. A farok-lövész hátrafelé lő: oldalról vagy alulról támadj, és a kísérőkre is figyelj.` },
   escort: { name: 'Bombázóink kísérése', icon: '🛡', kind: 'escort', rec: ['f22', 'f15', 'f35'], goals: ['Legalább egy bombázó érjen célba', 'Mindegyik élje túl', home],
@@ -76,7 +78,7 @@ export function threatOf(w, o) {
 export function starsOf(type, r) {
   const safe = r.status === 'ok' && (r.hpLeft === undefined || r.hpLeft >= 0.6), won = !!r.won;
   const second = { air: (r.kills || 0) >= 2, cas: (r.friendsLeft ?? 9) >= 4, army: r.time <= 480, airbase: (r.defences || 0) >= 2, factory: (r.defences || 0) >= 2, naval: r.firstHit !== undefined && r.firstHit !== null && r.firstHit <= 300, sead: (r.bombsLeft || 0) >= 1,
-    intercept: r.guard !== undefined ? r.guard >= 0.7 : (r.bombersThrough || 0) <= (r.swarm ? 2 : 0), escort: (r.bombersLost || 0) === 0, awacs: !!r.surprise }[type];
+    intercept: r.guard !== undefined ? r.guard >= 0.7 : (r.bombersThrough || 0) <= (r.swarm ? 2 : 0), escort: (r.bombersLost || 0) === 0, awacs: !!r.surprise, tank: (r.breaks || 0) <= 1 }[type];
   const ok = [won, won && !!second, won && safe];
   return { ok, n: ok.filter(Boolean).length };
 }

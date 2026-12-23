@@ -11,12 +11,13 @@
 //   log        write the flight log by hand - the sortie is not over until it is handed in
 // An alert (scramble) sortie skips the kit, the walk across the apron and the checks: the klaxon sounds, you run
 // the few metres to the jet that waits on the runway, hot, and go.
-import { V, len, sub, DEG } from './util.js';
+import { V, len, sub, norm, clamp, DEG } from './util.js';
 import { Mission } from './mission.js';
 import { StrikeMission } from './strike.js';
 import { RaidMission } from './raid.js';
 import { SwarmMission, SWARM } from './swarm.js';
 import { RIVALS } from './aces.js';
+import { TankerMission, Refuel } from './tanker.js';
 import { GuardMission } from './guard.js';
 import { HuntMission } from './hunt.js';
 import { ParaMission } from './para.js';
@@ -47,7 +48,7 @@ export class Sortie {
       this.setPhase('takeoff'); this.startMission();
       game.state.subBanner = 'KATAPULT: adj teljes gázt (Shift tartva, 100%), és a katapult kilő az orr felé  ·  utána húzd az orrot (S), G = futómű';
     } else if (m.quick && m.airborne && !m.heavy) {          // (a single mission: single.js)
-      game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false; this.startFight(); game.hud.message('Úton a cél felé – jó vadászatot!', 'good', 4, 'tow');
+      game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false; this.startFight(); game.hud.message(m.kind === 'tank' ? 'A tartálygép előtted repül – menj mögé!' : 'Úton a cél felé – jó vadászatot!', 'good', 4, 'tow');
     } else if (m.quick && m.airborne) {
       // a bomber's sortie begins on the way: high up, its escort beside it (it took off hours ago)
       game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false;
@@ -82,6 +83,7 @@ export class Sortie {
   get p() { return this.g.player; }
   // ------------------------------------------------------------------ phases
   setPhase(ph) {
+    if (this.fuel && ph !== 'rtb') { this.fuel.dispose(); this.fuel = null; }
     this.phase = ph; this.phaseT = 0;
     const b = this.b, w = b.walker, spec = this.p.spec;
     const jetRel = this.scramble ? SPOTS.alertJet : SPOTS.jet;
@@ -172,7 +174,7 @@ export class Sortie {
   // the mission (and with it the flight standing next to you) exists from the start of the take-off
   startMission() {
     if (this.mission || this.drill) return;                  // a drill has no enemy
-    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' && this.m.raid && /^(il76|y20)$/.test(this.m.raid.type) ? ParaMission : this.m.kind === 'raid' && this.m.raid && this.m.raid.type === 'hunters' ? GuardMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
+    this.mission = new (this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'tank' ? TankerMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' && this.m.raid && /^(il76|y20)$/.test(this.m.raid.type) ? ParaMission : this.m.kind === 'raid' && this.m.raid && this.m.raid.type === 'hunters' ? GuardMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
     this.mission.quiet = true;
   }
   startFight() {
@@ -192,7 +194,14 @@ export class Sortie {
     if (!p.alive || p.ejected) { this.setPhase('log'); this.openLog(); return; }
     g.radio.say('awacs', this.carrier ? `${g.radio.callsign}, vector ${g.radio.homeBearing()} for the boat, report inbound and call the ball.`
       : `${g.radio.callsign}, vector ${g.radio.homeBearing()} for home, runway three six, report inbound.`, 1200);
-    this.setPhase('rtb');
+    this.setPhase('rtb'); this.offerFuel();
+  }
+  // a long way out and back: the tanker is on your way home, for who wants it (tanker.js)
+  offerFuel() {
+    const g = this.g, p = this.p, m = this.m, W = m.war || {}, h = this.mission.home; if (m.heavy || !this.mission.mk || !['factory', 'awacs', 'airbase', 'escort'].includes(W.type) || p.fm.fuel > p.spec.internalFuel * 0.85) return;
+    const to = norm(V(h.x - p.pos.x, h.y - p.pos.y, 0), V(0, 1, 0)); if (Math.hypot(h.x - p.pos.x, h.y - p.pos.y) < 14000) return;
+    this.fuel = new Refuel(g, { mk: this.mission.mk, at: V(p.pos.x + to.x * 2200, p.pos.y + to.y * 2200, 0), dir: to, alt: clamp(p.pos.z, 4500, 8000) });
+    this.fuel.say(`${g.radio.callsign}, Texaco: we are on your way home, if you are thirsty. Come in behind us.`, 3800); g.hud.message('TEXACO (tartálygép) előtted repül – ha akarsz, tankolj a levegőben', 'info', 7, 'tank');
   }
   landed() {
     const p = this.p, f = this.b.field;
@@ -258,6 +267,7 @@ export class Sortie {
       if (!p.alive || p.ejected) { this.setPhase('log'); this.result = { won: false, why: 'crash', status: p.ejected ? 'ejected' : 'shot_down', kills: 0, blueLost: [this.m.playerType], redLost: [], radio: 0 }; this.openLog(); }
       if (this.phaseT % 1 < dt) this.render();
     } else if (this.phase === 'rtb') {
+      if (this.fuel) { const was = this.fuel.full; this.fuel.update(dt); if (this.fuel.full && !was) { this.result.tanked = true; } }
       this.rtbIncident(dt);
       if (p.onGround && this.wasGround === false && this.incident) { this.incident.touchdown(); this.landedOk = true; }
       this.wasGround = p.onGround;
@@ -411,7 +421,7 @@ export class Sortie {
   }
   end(text) {
     if (this.ended) return;
-    this.ended = true;
+    this.ended = true; if (this.fuel) { this.fuel.dispose(); this.fuel = null; }
     if (this.radioOff) this.radioOff();
     const g = this.g;
     this.b.walker.leave(); this.b.setPoints([]);

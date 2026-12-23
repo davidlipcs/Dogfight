@@ -23,6 +23,7 @@ export const KINDS = [
   { key: 'airbase', name: 'Légibázis támadása', icon: '💥', pic: 'airbase', type: 'airbase', text: 'Parkoló bombázók, hangárok, erős légvédelem.' },
   { key: 'sead', name: 'Légvédelem lerombolása', icon: '📡', pic: 'sead', type: 'sead', text: 'HARM rakétával a radarok ellen.' },
   { key: 'factory', name: 'Gyárbombázás', icon: '🏭', pic: 'factory', type: 'factory', text: 'Nagy csarnokok mélyen a hátországban.' },
+  { key: 'tank', name: 'Légi utántöltés', icon: '⛽', pic: 'tank', type: 'tank', text: 'Csatlakozz a KC–135-ös töltőrúdjára, és tankolj tele.' },
   { key: 'naval', name: 'Tengeri csapás', icon: '⚓', pic: 'naval', type: 'naval', text: 'Hordozóról egy ellenséges kötelék ellen.' },
 ];
 const JETS = ['f16', 'fa18', 'f15', 'f22', 'f35', 'gripen', 'typhoon', 'rafale', 'su35', 'su57', 'mig29', 'j20'], TODS = [['day', '☀ nappal'], ['overcast', '☁ borult'], ['sunset', '🌅 alkony'], ['night', '🌙 éjjel']], HARD = [['könnyű', 0], ['közepes', 2], ['nehéz', 4]];
@@ -76,6 +77,7 @@ export class SingleMissions extends CareerMode {
   option(k, b) {
     const R = (L) => L[Math.floor(Math.random() * L.length)], me = 'us', foes = b.units.filter((u) => u.side === 'ru' || u.side === 'cn');
     if (k.type === 'air') { const f = R(['poland', 'baltic', 'arctic', 'blacksea', 'taiwan', 'scs']); return { type: 'air', front: f, foe: f === 'taiwan' || f === 'scs' ? 'cn' : 'ru' }; }
+    if (k.type === 'tank') return { type: 'tank', front: R(['poland', 'atlantic', 'japan', 'arctic']), foe: 'ru' };
     if (k.raid) {
       const own = k.type === 'escort', side = own ? me : k.raid[1] || R(['ru', 'cn']), t = R(b.units.filter((u) => u.kind === (k.key === 'guard' ? 'awacs' : 'airbase') && u.front && (own ? u.side === 'ru' : u.side === me && ((FRONTS.find((f) => f.id === u.front) || {}).sides || []).includes(side))));
       if (!t) return null; const from = b.units.filter((u) => u.kind === 'airbase' && u.side === side).sort((x, y) => Math.hypot(x.lon - t.lon, x.lat - t.lat) - Math.hypot(y.lon - t.lon, y.lat - t.lat))[0];
@@ -90,7 +92,7 @@ export class SingleMissions extends CareerMode {
   }
   missionOf(ord, o, x = {}) {
     const m = super.missionOf(ord, o, x); m.single = true; m.twist = null; m.rtbIncident = null; m.weather = null;
-    if (!x.ground && !m.heavy) { m.airborne = true; m.airDist = o.type === 'awacs' ? 37000 : m.raid && m.raid.type === 'hunters' ? 12000 : m.kind === 'raid' || m.kind === 'hunt' ? 24000 : 27000; m.airAlt = o.type === 'awacs' ? 700 : m.raid && m.raid.type === 'hunters' ? 7000 : o.type === 'cas' || o.type === 'army' ? 3200 : m.raid && textOf(this.war, o).icon === '🛸' ? 1600 : 4200; }
+    if (!x.ground && !m.heavy) { m.airborne = true; m.airDist = o.type === 'awacs' ? 37000 : m.kind === 'tank' ? 16000 : m.raid && m.raid.type === 'hunters' ? 12000 : m.kind === 'raid' || m.kind === 'hunt' ? 24000 : 27000; m.airAlt = o.type === 'awacs' ? 700 : m.kind === 'tank' ? 5600 : m.raid && m.raid.type === 'hunters' ? 7000 : o.type === 'cas' || o.type === 'army' ? 3200 : m.raid && textOf(this.war, o).icon === '🛸' ? 1600 : 4200; }
     return m;
   }
   handleFate() {} saveLog() {}
@@ -98,7 +100,7 @@ export class SingleMissions extends CareerMode {
     const k = this.kind, W = m.war || {}, st = starsOf(W.type || 'air', r), was = this.best[k.key] || 0, up = Math.max(0, st.n - was), kp = up * KP; void foe;
     if (up) { this.best[k.key] = st.n; this.keep(); if (this.research) this.research.add(kp); }
     this.stopFlight(); $('menu').hidden = true;
-    const goals = m.raid && k.raid && k.raid[0] && k.type === 'intercept' ? swarmGoals(m.raid.type) : MISSIONS[k.type].goals, fate = r.status === 'ejected' ? 'Katapultáltál, a mentők kihoztak.' : r.status === 'shot_down' ? 'Lelőttek.' : '', more = r.guard !== undefined ? `Az E–3 állapota: ${Math.round(r.guard * 100)}%.` : r.dronesDown ? `${r.dronesDown} támadót lőttetek le (te: ${r.dronesMine || 0}), ${r.bombersThrough || 0} jutott át.` : r.targets ? `Megsemmisített célok: ${r.destroyed} / ${r.targets}.` : r.bombers ? `${r.bombersThrough || 0} / ${r.bombers} jutott át.` : '';
+    const goals = m.raid && k.raid && k.raid[0] && k.type === 'intercept' ? swarmGoals(m.raid.type) : MISSIONS[k.type].goals, fate = r.status === 'ejected' ? 'Katapultáltál, a mentők kihoztak.' : r.status === 'shot_down' ? 'Lelőttek.' : '', more = r.tank !== undefined ? `Üzemanyag: ${r.tank}% · felvettél ${r.took} kg-ot · leválás: ${r.breaks}.` : r.guard !== undefined ? `Az E–3 állapota: ${Math.round(r.guard * 100)}%.` : r.dronesDown ? `${r.dronesDown} támadót lőttetek le (te: ${r.dronesMine || 0}), ${r.bombersThrough || 0} jutott át.` : r.targets ? `Megsemmisített célok: ${r.destroyed} / ${r.targets}.` : r.bombers ? `${r.bombersThrough || 0} / ${r.bombers} jutott át.` : '';
     this.frame(`<h1>${k.name}: ${r.won ? 'SIKER' : 'nem sikerült'}</h1><div class="st-big">${this.row(st.n)}</div>
       <ul class="sm-goals">${goals.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul><p>${fate} ${more}</p>
       <div class="stats"><div class="stat"><b>${r.kills || 0}</b><span>légi győzelem</span></div><div class="stat"><b>${(r.blueLost || []).length}</b><span>saját veszteség</span></div><div class="stat"><b>${kp ? `+${kp}` : '0'}</b><span>KP</span></div></div>
