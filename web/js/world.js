@@ -13,6 +13,13 @@ import { paintLand } from './landpaint.js';
 export const PLACES = [
   { id: 'island', name: 'Az eredeti sziget', lat: null, lon: null },
   { id: 'budapest', name: 'Budapest és a Duna-kanyar', lat: 47.55, lon: 19.05 },
+  { id: 'paris', name: 'Párizs – Eiffel-torony', lat: 48.86, lon: 2.33 },
+  { id: 'london', name: 'London – Big Ben és a Temze', lat: 51.505, lon: -0.1 },
+  { id: 'newyork', name: 'New York – Manhattan', lat: 40.735, lon: -73.99 },
+  { id: 'giza', name: 'Kairó – a gízai piramisok', lat: 29.98, lon: 31.13 },
+  { id: 'warsaw', name: 'Varsó és a Visztula', lat: 52.23, lon: 21.01 },
+  { id: 'taipei', name: 'Tajpej – Taipei 101', lat: 25.05, lon: 121.54 },
+  { id: 'tokyo', name: 'Tokió – Skytree', lat: 35.68, lon: 139.76 },
   { id: 'balaton', name: 'Balaton', lat: 46.85, lon: 17.75 },
   { id: 'tatra', name: 'Magas-Tátra', lat: 49.17, lon: 20.13 },
   { id: 'alps', name: 'Alpok – Mont Blanc', lat: 45.85, lon: 6.85 },
@@ -247,7 +254,7 @@ export async function buildWorld({ lat, lon, name, site = null, size = 102400, r
   onProgress('Domborzat letöltése…', 0);
   const { grid } = await elevationGrid(frame, size, res, (f) => onProgress('Domborzat letöltése…', f * 0.4));
   deepen(grid, n, cell);
-  const town = cityNear(lat, lon), tl = town && frame.toLocal(town.lat, town.lon), real = town && !site && frame.toLocal(...town.base), field = placeAirfield(grid, n, cell, half, real && Math.max(Math.abs(real[0]), Math.abs(real[1])) < 23000 ? real : null, town ? { x: tl[0], y: tl[1], r: town.r } : null);
+  const town = cityNear(lat, lon), tl = town && frame.toLocal(town.lat, town.lon), real = town && town.base && !site && frame.toLocal(...town.base), field = placeAirfield(grid, n, cell, half, real && Math.max(Math.abs(real[0]), Math.abs(real[1])) < 23000 ? real : null, town ? { x: tl[0], y: tl[1], r: town.r } : null);
   levelBase(grid, n, cell, half, field);
   const carrier = placeCarrier(grid, n, cell, half, field);
   // a strike's target area (sites.js): on the right kind of ground on the enemy's side; an airfield or a plant gets a

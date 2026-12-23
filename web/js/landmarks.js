@@ -4,12 +4,14 @@
 //   RIVERS   drawn into the painted ground when there is no satellite picture (world.js paintCity)
 import { THREE } from './util.js';
 import { fuse } from './bombers.js';
+import { builders2, CITIES2 } from './landmarks2.js';
 
 const PI = Math.PI, STONE = 0xd8d0bf, STONE2 = 0xc4baa6, SLATE = 0x5a4a44, SLATE2 = 0x6d5a50, DARK = 0x4a463f, COPPER = 0x71897c, GOLD = 0xc9a24a, IRON = 0x4b5a55, ROAD = 0x55565a, WHITE = 0xd4d5d0, GREEN = 0x4d7a5c, TILE = 0x9c5a3e;
 const T = (g, x, y, z) => { g.translate(x, y, z); return g; };
+const flat = (g, n) => { if (n > 8) return g; const q = g.toNonIndexed(); q.computeVertexNormals(); return q; };          // (few sides: sharp edges)
 // w across (x), l along (y), h up from z
 const box = (w, l, h, c, x = 0, y = 0, z = 0, a = 0) => { const g = new THREE.BoxGeometry(w, l, h); if (a) g.rotateZ(a); return [T(g, x, y, z + h / 2), null, c]; };
-const cyl = (r, h, c, x = 0, y = 0, z = 0, n = 12, r2 = r, a = 0) => { const g = new THREE.CylinderGeometry(r2, r, h, n); g.rotateX(PI / 2); if (a) g.rotateZ(a); return [T(g, x, y, z + h / 2), null, c]; };
+const cyl = (r, h, c, x = 0, y = 0, z = 0, n = 12, r2 = r, a = 0) => { const g = new THREE.CylinderGeometry(r2, r, h, n); g.rotateX(PI / 2); if (a) g.rotateZ(a); return [flat(T(g, x, y, z + h / 2), n), null, c]; };
 const spire = (r, h, c, x, y, z, n = 4) => cyl(r, h, c, x, y, z, n, 0.02, n === 4 ? PI / 4 : 0);
 // a roof over w x l: the ridge runs along y and is k of the length (1: gables, 0: a pyramid)
 function roof(w, l, h, c, x = 0, y = 0, z = 0, k = 0.8) {
@@ -91,37 +93,52 @@ export const CITIES = [{ id: 'budapest', name: 'Budapest', lat: 47.4985, lon: 19
   items: [['parliament', 47.5071, 19.0457, 17, 'Országház'], ['chain', 47.49895, 19.04375, 68, 'Lánchíd'], ['palace', 47.4962, 19.0396, -30, 'Budavári Palota'], ['matthias', 47.5020, 19.0341, 22, 'Mátyás-templom'], ['basilica', 47.5009, 19.0540, 110, 'Szent István-bazilika'], ['erzsebet', 47.4903, 19.0490, 64, 'Erzsébet híd'], ['szabadsag', 47.4858, 19.0547, 58, 'Szabadság híd'],
     ['margit', 47.51495, 19.0431, 80, 'Margit híd'], ['margit', 47.5144, 19.0470, 118], ['citadel', 47.4869, 19.0470, 62, 'Citadella'], ['arena', 47.5030, 19.0980, 0, 'Puskás Aréna']],
   river: [[47.72, 19.12], [47.66, 19.10], [47.60, 19.078], [47.565, 19.063], [47.545, 19.056], [47.53, 19.0505], [47.5147, 19.0452], [47.507, 19.0423], [47.4985, 19.0437], [47.4903, 19.0490], [47.4858, 19.0547], [47.4785, 19.0628], [47.466, 19.0655], [47.45, 19.058], [47.43, 19.03], [47.405, 19.005], [47.375, 18.955], [47.34, 18.925], [47.29, 18.92], [47.22, 18.94], [47.1, 18.95]], width: 380, islands: [[[47.5165, 19.0462], [47.5265, 19.0498], [47.5385, 19.0540]]], iw: 330 }];
+Object.assign(BUILD, builders2({ THREE, box, cyl, spire, roof, across, lathe, beam, slits, slitsX, C: { STONE, STONE2, DARK, ROAD, WHITE, GOLD } })); CITIES.push(...CITIES2);
+const bend = (L) => new THREE.CatmullRomCurve3(L.map(([a, b]) => new THREE.Vector3(a, b, 0)), false, 'centripetal').getPoints(L.length * 5).map((v) => [v.x, v.y]);
+for (const c of CITIES) { c.waters = [...(c.river ? [{ pts: c.river, width: c.width }] : []), ...(c.more || [])].map((r) => ({ pts: bend(r.pts), width: r.width })); }
 export const cityNear = (lat, lon, km = 60) => CITIES.find((c) => Math.hypot((c.lat - lat) * 111.2, (c.lon - lon) * 111.2 * Math.cos(lat * PI / 180)) < km) || null;
 
+// skyscrapers: a picture of windows on their walls (48 m a tile); at night some of them are lit
+const GLASSY = /towers|taipei101|wtc|shard|salesforce|burj|montparnasse/;
+let panes = null;
+function windows() {
+  if (panes) return panes; const make = (night) => { const N = 256, c = document.createElement('canvas'), g = c.getContext('2d'); let s = 21; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); c.width = c.height = N; g.fillStyle = night ? '#0b0d12' : '#e2e2e0'; g.fillRect(0, 0, N, N);
+    for (let j = 0; j < 16; j++) { const row = R(); for (let i = 0; i < 16; i++) { const v = R(); g.fillStyle = night ? (v < 0.16 + row * 0.22 ? `rgb(${190 + v * 200 | 0},${140 + v * 170 | 0},${70 + v * 190 | 0})` : '#12151c') : `rgb(${88 + v * 50 | 0},${98 + v * 52 | 0},${108 + v * 54 | 0})`; g.fillRect(i * 16 + 3, j * 16 + 4, 10, 9); } }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+  return (panes = { day: make(false), night: make(true) });
+}
+function wallUV(geo) { const p = geo.attributes.position.array, n = geo.attributes.normal.array, u = geo.attributes.uv.array; for (let i = 0; i < p.length / 3; i++) { const nx = Math.abs(n[i * 3]), ny = Math.abs(n[i * 3 + 1]), roof = Math.abs(n[i * 3 + 2]) > 0.7; u[i * 2] = roof ? 0.004 : (nx > ny ? p[i * 3 + 1] : p[i * 3]) / 48; u[i * 2 + 1] = roof ? 0.004 : p[i * 3 + 2] / 48; } return geo; }
+const flood = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= (0.8 + 0.26 * normal.x + 0.17 * normal.y - 0.22 * max(normal.z, 0.0)) * (1.12 - 0.42 * clamp(position.z / 110.0, 0.0, 1.0));'); };
 const cache = {};
 export class Landmarks {
   constructor(scene, terrain, info) {
-    this.scene = scene; this.group = new THREE.Group(); this.items = []; this.night = null; this.day = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xc4c4c4, side: THREE.DoubleSide }); this.lit = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb88a4a, side: THREE.DoubleSide });
+    this.scene = scene; this.group = new THREE.Group(); this.items = []; this.night = null; this.day = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xc4c4c4, side: THREE.DoubleSide }); this.lit = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb88a4a, side: THREE.DoubleSide }); this.dark = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4c4438, side: THREE.DoubleSide }); for (const q of [this.lit, this.dark]) q.onBeforeCompile = flood;
     const c = info && info.frame && cityNear(info.lat, info.lon); this.city = c; if (!c) return; const lim = terrain.half - 600;
-    for (const [kind, lat, lon, yaw, name] of c.items) {
+    for (const [kind, lat, lon, yaw, name, o = {}] of c.items) {
       const [x, y] = info.frame.toLocal(lat, lon); if (Math.abs(x) > lim || Math.abs(y) > lim) continue; const f = terrain.airfield; if (f && Math.hypot(x - f.x, y - f.y) < 2200) continue;          // (never on a runway)
-      const geo = cache[kind] || (cache[kind] = fuse(BUILD[kind]())), m = new THREE.Mesh(geo, this.day), a = yaw * PI / 180, bridge = /chain|erzsebet|szabadsag|margit/.test(kind), L = bridge ? 190 : 90; let z = -1e9, lo = 1e9; for (const t of [-1, -0.5, 0, 0.5, 1]) { const h = terrain.height(x + Math.sin(a) * L * t, y + Math.cos(a) * L * t); z = Math.max(z, h); lo = Math.min(lo, h); }
-      z = bridge ? Math.min(z, terrain.height(x, y) + 9) + 9 : kind === 'palace' || kind === 'citadel' ? z : (z + lo) / 2; m.position.set(x, y, z); m.rotation.z = -a; m.castShadow = true; m.receiveShadow = true; this.group.add(m); this.items.push({ m, x, y, z, name, far: kind === 'arena' || kind === 'parliament' ? 22000 : 17000 });
+      const glass = GLASSY.test(kind), geo = cache[kind] || (cache[kind] = glass ? wallUV(fuse(BUILD[kind]())) : fuse(BUILD[kind]())); if (glass && !this.pane) { const t = windows(); this.pane = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.day, side: THREE.DoubleSide }); this.paneN = new THREE.MeshBasicMaterial({ map: t.night, side: THREE.DoubleSide }); } const m = new THREE.Mesh(geo, glass ? this.pane : this.day), a = yaw * PI / 180, bridge = /chain|erzsebet|szabadsag|margit/.test(kind), L = bridge ? 190 : 90; let z = -1e9, lo = 1e9; for (const t of [-1, -0.5, 0, 0.5, 1]) { const h = terrain.height(x + Math.sin(a) * L * t, y + Math.cos(a) * L * t); z = Math.max(z, h); lo = Math.min(lo, h); }
+      if (o.s) m.scale.setScalar(o.s); if (o.top) for (let q = 0; q < 24; q++) z = Math.max(z, terrain.height(x + Math.cos(q) * (q * 9), y + Math.sin(q) * (q * 9)));
+      z = o.z !== undefined ? o.z : o.top ? z : bridge ? Math.min(z, terrain.height(x, y) + 9) + 9 : kind === 'palace' || kind === 'citadel' ? z : (z + lo) / 2; m.position.set(x, y, z); m.rotation.z = -a; m.castShadow = true; m.receiveShadow = true; this.group.add(m); this.items.push({ m, x, y, z, name, dim: !!o.dim, glass, far: /arena|parliament/.test(kind) ? 22000 : /eiffel|burj|goldengate|towers|pyramid|taipei101|culture|tokyotower|skytree|empire|wtc|shard|salesforce|brooklyn/.test(kind) ? 30000 : 17000 });
     }
     scene.add(this.group); this.lamps = this.items.length ? this.lights(c, info.frame, terrain) : null; if (this.lamps) { this.lamps.visible = false; this.group.add(this.lamps); }
   }
   // the lights of the town at night: one cloud of points, none on the river, rows of lamps along its banks
   lights(c, frame, terrain) {
-    let s = 9; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), [cx, cy] = frame.toLocal(c.lat, c.lon), L = (c.river || []).map((q) => frame.toLocal(q[0], q[1])), P = [], C = [], lim = terrain.half - 500;
-    const wet = (x, y) => { for (let i = 1; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < c.width / 2 + 12) return true; } return false; };
-    const put = (x, y, col, z = 6) => { if (Math.abs(x) > lim || Math.abs(y) > lim) return; P.push(x, y, terrain.height(x, y) + z); C.push(...col); };
+    let s = 9; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), [cx, cy] = frame.toLocal(c.lat, c.lon), W = c.waters.map((r) => ({ L: r.pts.map((q) => frame.toLocal(q[0], q[1])), w: r.width })), P = [], C = [], lim = terrain.half - 500;
+    const wet = (x, y, e = 12) => { for (const { L, w } of W) for (let i = 1; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < w / 2 + e) return true; } return false; };
+    const put = (x, y, col, z = 6) => { if (Math.abs(x) > lim || Math.abs(y) > lim) return; const h = terrain.height(x, y); if (h < 0.8) return; P.push(x, y, h + z); C.push(...col); };          // (none on the sea)
     for (let i = 0; i < 5200; i++) { const a = R() * 6.283, d = c.r * 1.15 * Math.pow(R(), 0.62), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; if (wet(x, y)) continue; const w = R(), k = 0.45 + 0.55 * R(); put(x, y, w < 0.72 ? [k, k * 0.68, k * 0.36] : w < 0.93 ? [k, k * 0.86, k * 0.66] : [k * 0.75, k * 0.85, k]); }
-    for (let i = 1; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len; if (Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > 6500) continue; for (let d = 0; d < len; d += 45) for (const q of [-1, 1]) put(ax + (bx - ax) * d / len + nx * q * (c.width / 2 + 25), ay + (by - ay) * d / len + ny * q * (c.width / 2 + 25), [1, 0.72, 0.4], 8); }
+    for (const { L, w } of W) for (let i = 1, d = 0; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len; if (Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > 6500) { d = 0; continue; } for (; d < len; d += 45) for (const q of [-1, 1]) { const x = ax + (bx - ax) * d / len + nx * q * (w / 2 + 25), y = ay + (by - ay) * d / len + ny * q * (w / 2 + 25); if (!wet(x, y)) put(x, y, [1, 0.72, 0.4], 8); } d -= len; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.9, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
   }
-  update(cam, low, night) { if (!this.items.length) return; if (night !== this.night) { this.night = night; for (const i of this.items) i.m.material = night ? this.lit : this.day; if (this.lamps) this.lamps.visible = night; } const k = low ? 0.55 : 1; for (const i of this.items) i.m.visible = Math.hypot(i.x - cam.x, i.y - cam.y, i.z - cam.z) < i.far * k; }
-  dispose() { this.scene.remove(this.group); if (this.lamps) { this.lamps.geometry.dispose(); this.lamps.material.dispose(); this.lamps = null; } this.day.dispose(); this.lit.dispose(); this.items = []; }
+  update(cam, low, night) { if (!this.items.length) return; if (night !== this.night) { this.night = night; for (const i of this.items) i.m.material = i.glass ? (night ? this.paneN : this.pane) : night ? (i.dim ? this.dark : this.lit) : this.day; if (this.lamps) this.lamps.visible = night; } const k = low ? 0.55 : 1; for (const i of this.items) i.m.visible = Math.hypot(i.x - cam.x, i.y - cam.y, i.z - cam.z) < i.far * k; }
+  dispose() { this.scene.remove(this.group); if (this.lamps) { this.lamps.geometry.dispose(); this.lamps.material.dispose(); this.lamps = null; } this.day.dispose(); this.lit.dispose(); this.dark.dispose(); if (this.pane) { this.pane.dispose(); this.paneN.dispose(); this.pane = null; } this.items = []; }
 }
 // the river of a city on the painted ground: g the canvas, W its size in pixels, half the map's half size in metres
 export function paintCity(g, W, half, frame, lat, lon) {
-  const c = cityNear(lat, lon); if (!c || !c.river) return; const k = W / (2 * half), P = (q) => { const [x, y] = frame.toLocal(q[0], q[1]); return [(x + half) * k, (half - y) * k]; }, line = (L, w, col) => { g.strokeStyle = col; g.lineWidth = Math.max(1, w * k); g.lineJoin = g.lineCap = 'round'; g.beginPath(); L.map(P).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  const c = cityNear(lat, lon); if (!c || c.id === 'giza') return; const k = W / (2 * half), P = (q) => { const [x, y] = frame.toLocal(q[0], q[1]); return [(x + half) * k, (half - y) * k]; }, line = (L, w, col) => { g.strokeStyle = col; g.lineWidth = Math.max(1, w * k); g.lineJoin = g.lineCap = 'round'; g.beginPath(); L.map(P).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
   // the town itself: greyish blocks, denser towards the middle
   const [cx, cy] = P([c.lat, c.lon]); let s = 5; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); const G = g.createRadialGradient(cx, cy, 800 * k, cx, cy, 9500 * k); G.addColorStop(0, 'rgba(86,83,77,.95)'); G.addColorStop(0.6, 'rgba(84,83,74,.76)'); G.addColorStop(1, 'rgba(80,86,64,0)'); g.fillStyle = G; g.fillRect(cx - 9500 * k, cy - 9500 * k, 19000 * k, 19000 * k);
   for (let i = 0; i < 16000; i++) { const a = R() * 6.283, d = 8600 * Math.sqrt(R()) * (0.35 + 0.65 * R()), v = R(); g.fillStyle = v < 0.45 ? 'rgba(104,74,62,.6)' : v < 0.75 ? 'rgba(116,111,103,.6)' : 'rgba(58,68,46,.6)'; g.fillRect(cx + Math.cos(a) * d * k, cy + Math.sin(a) * d * k, (22 + 46 * R()) * k, (22 + 46 * R()) * k); }
-  line(c.river, c.width + 90, 'rgb(84,84,72)'); line(c.river, c.width, 'rgb(48,64,66)'); for (const L of c.islands || []) line(L, c.iw, 'rgb(56,76,42)');
+  for (const r of c.waters) line(r.pts, r.width + 90, 'rgb(84,84,72)'); for (const r of c.waters) line(r.pts, r.width, 'rgb(48,64,66)'); for (const L of c.islands || []) line(L, c.iw, 'rgb(56,76,42)');
 }

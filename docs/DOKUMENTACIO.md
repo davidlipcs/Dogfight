@@ -970,6 +970,10 @@ Minden módban egyformán (az Arcade-ban is).
   Távolról (17–22 km, alacsony fokozaton kb. feleennyi) nem rajzolódnak. Nem ütközhetők. Google 3D térképnél (saját kulccsal) kimaradnak.
 * A repülőtér város mellé kerül: Budapestnél a valódi Tököl helyére. A magyar front légi csatája a főváros felett zajlik (`m.over`).
 * Ha nincs műholdkép, a festett talajra a város és a Duna is rákerül (`paintCity`). Új város: egy sor a `CITIES`-be és modellek a `BUILD`-be.
+* A többi város a `landmarks2.js`-ben: Párizs (Eiffel-torony, Diadalív, Notre-Dame), London (Westminster és Big Ben, Tower Bridge, London Eye, Shard, Szent Pál),
+  New York (Szabadság-szobor, Empire State, Chrysler, One WTC, Brooklyn híd), San Francisco (Golden Gate), Dubaj (Burdzs Kalifa, Burdzs al-Arab), Rio (Krisztus-szobor),
+  Kairó (piramisok, Szfinx), Varsó (Kultúrpalota), Tajpej (Taipei 101), Tokió (Tokió-torony, Skytree). Új helyek a térképes listában (`world.js` `PLACES`).
+* A felhőkarcolók falán ablakminta van (`windows()`), éjjel egy részük világít; a díszkivilágítás alulról erősebb (`flood`).
 
 ---
 
@@ -1088,7 +1092,8 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
-| `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (Budapest) |
+| `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (rajzolás, éjszakai fények, Budapest) |
+| `js/landmarks2.js` | a többi világváros nevezetességei (Párizs, London, New York, Tokió…) |
 | `js/newspaper.js` | újságcímlap a kiemelkedő bevetésekről, valódi fotóval |
 | `js/scud.js` | rakétavadászat: ballisztikusrakéta-indítók visszaszámlálással |
 | `js/hungary.js` | a háború magyar pilótaként, saját mentéssel |
@@ -1268,6 +1273,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 85 | Címlapon vagy! | újságcímlap a remek bevetések után, fotóval a gépedről, menthető és megosztható |
 | 86 | HUD-üzenetek helye | az üzenetek a számoszlopok fölött, sötét csíkon állnak, a hosszúak összemennek, a feladatkártya mellől balra húzódnak (`hud.js` `drawMessages`) |
 | 87 | Budapest 3D-ben | Országház, Lánchíd, Vár, hidak, bazilika a valódi helyükön, éjszakai kivilágítással; a magyar légi csata a főváros felett |
+| 88 | Világvárosok 3D-ben | tíz város valódi nevezetességei, felhőkarcolók éjjel világító ablakokkal; hét új hely a térképes listában |
 
 ---
 

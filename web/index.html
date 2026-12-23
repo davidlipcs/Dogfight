@@ -215,10 +215,10 @@
   #radio-list { display: grid; gap: 2px; font: 13px system-ui, sans-serif; color: #cfe; max-height: 40vh; overflow: auto; }
   #radio-list b { color: #6bff85; font-family: var(--mono, monospace); } #radio-list span { color: #9ab; }
   #gcredit { position: fixed; left: 8px; bottom: 6px; z-index: 5; font: 11px system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
-  .mp-card { width: min(1200px, 100%); display: grid; gap: 10px; }
+  .mp-card { box-sizing: border-box; width: min(1200px, 100%); display: grid; gap: 10px; }
   .mp-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; }
   #mp-search { display: flex; gap: 6px; } #mp-q { min-width: 240px; }
-  .mp-body { display: grid; grid-template-columns: 1fr 260px; gap: 10px; height: min(62vh, 640px); }
+  .mp-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 10px; height: min(62vh, 640px); }
   @media (max-width: 760px) { .mp-body { grid-template-columns: 1fr; height: auto; } .mp-mapwrap { height: 50vh; } }
   .mp-mapwrap { position: relative; border: 1px solid var(--panel-edge); border-radius: 6px; overflow: hidden; min-height: 240px; }
   #mp-map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }

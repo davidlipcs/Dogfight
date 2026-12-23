@@ -122,3 +122,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.15 Rakétavadászat | kész | `scud.js`, `ground.js` `tel` |
 | 7.16 Címlapon vagy! | kész | `newspaper.js` |
 | 7.17 Nevezetességek (Budapest) | kész | `landmarks.js` |
+| 7.18 Világvárosok nevezetességei | kész | `landmarks2.js` |
