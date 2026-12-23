@@ -200,4 +200,9 @@ function bomber(kind) {
 export function stand() {
   return merge([cyl(1.12, 1.06, 0.1, K, 0, 0.05, 0, 40), cyl(1.075, 1.03, 0.05, W, 0, 0.115, 0, 40), cyl(0.95, 0.95, 0.02, 0.5, 0, 0.142, 0, 40)]);
 }
-export const FIGURES = { army: tank, fleet: warship, carrier, airbase, sam, factory, tu95: () => bomber('tu95'), tu22m: () => bomber('tu22m'), h6: () => bomber('h6'), b52: () => bomber('b52'), b1b: () => bomber('b1b'), b2: () => bomber('b2'), awacs: () => bomber('awacs'), il76: () => bomber('il76'), y20: () => bomber('y20'), geran: () => bomber('geran'), kh101: () => bomber('kh101'), cj20: () => bomber('cj20'), b21: () => bomber('b21'), h20: () => bomber('h20'), tu160: () => bomber('tu160'), vulcan: () => bomber('vulcan'), tornado: () => bomber('tornado'), strike: () => bomber('strike'), hunters: () => bomber('strike'), iskander: sam, df17: sam };
+// a capital: towers round a domed hall
+function city() {
+  const P = [box(1.5, 0.05, 1.3, D, 0, -0.05, 0)]; for (const [x, z, w, h] of [[-0.55, -0.4, 0.24, 0.62], [-0.2, -0.46, 0.2, 0.9], [0.14, -0.42, 0.26, 0.52], [0.5, -0.4, 0.22, 0.74], [-0.58, 0.02, 0.22, 0.4], [0.58, 0.04, 0.2, 0.5], [-0.42, 0.42, 0.26, 0.3], [0.44, 0.44, 0.24, 0.34]]) P.push(box(w, h, w, W, x, 0, z));
+  P.push(box(0.62, 0.2, 0.3, L, 0, 0, 0.16)); P.push(cyl(0.11, 0.13, 0.14, W, 0, 0.27, 0.16, 14)); P.push(cyl(0.02, 0.12, 0.16, L, 0, 0.42, 0.16, 14)); P.push(cyl(0.004, 0.018, 0.18, W, 0, 0.58, 0.16, 6)); return merge(P);
+}
+export const FIGURES = { city, army: tank, fleet: warship, carrier, airbase, sam, factory, tu95: () => bomber('tu95'), tu22m: () => bomber('tu22m'), h6: () => bomber('h6'), b52: () => bomber('b52'), b1b: () => bomber('b1b'), b2: () => bomber('b2'), awacs: () => bomber('awacs'), il76: () => bomber('il76'), y20: () => bomber('y20'), geran: () => bomber('geran'), kh101: () => bomber('kh101'), cj20: () => bomber('cj20'), b21: () => bomber('b21'), h20: () => bomber('h20'), tu160: () => bomber('tu160'), vulcan: () => bomber('vulcan'), tornado: () => bomber('tornado'), strike: () => bomber('strike'), hunters: () => bomber('strike'), iskander: sam, df17: sam };

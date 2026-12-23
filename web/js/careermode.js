@@ -11,10 +11,10 @@ import { V, DEG } from './util.js';
 import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
-import { FLAGS, RAIDER, isSwarm, isDrop, watched, pickRaider, boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
+import { FLAGS, RAIDER, isSwarm, isDrop, watched, pickRaider, boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor, isBallistic } from './warboard.js';
 import { WarUI, warDate } from './warui.js';
 import { OPS, OP_KP, opDay, opSortie } from './ops.js';
-import { MISSIONS, isStrike, starsOf, threatOf, weatherOf, textOf, swarmGoals } from './warmissions.js';
+import { MISSIONS, isStrike, starsOf, threatOf, weatherOf, textOf, swarmGoals, cityGoals } from './warmissions.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, COST } from './campaign.js';
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
@@ -687,7 +687,7 @@ export class CareerMode {
     const me = w.player; for (const t of pickTypes(w.powers[me].fleet, nBlue)) blue.push({ type: t === 'f22' && Math.random() < 0.5 ? 'f15' : t, n: 1, power: me, label: me === 'us' ? 'USAF' : 'NATO' });
     for (const id of Object.keys(POWERS)) if (id !== me && alliedWith(w, me, id) && f.sides.includes(id)) for (const t of pickTypes(w.powers[id].fleet, me === 'eu' ? 1 + R(2) : trustOf(w, me, id) >= 85 ? 4 : trustOf(w, me, id) >= 70 ? 3 : 2)) blue.push({ type: t, n: 1, power: id, label: POWERS[id].short });
     const role = rank < 1 ? 'wing' : 'lead';
-    return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: this.bearingOf(o) + (strike || o.type === 'escort' || o.type === 'awacs' ? 0 : (Math.random() - 0.5) * 0.7), raid: raid ? { type: raid.type, n: raid.n } : null,
+    return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: this.bearingOf(o) + (strike || o.type === 'escort' || o.type === 'awacs' ? 0 : (Math.random() - 0.5) * 0.7), raid: raid ? { type: raid.type, n: raid.n, city: isBallistic(raid.type) ? null : (unitOf(b, raid.target) || {}).city || null } : null,
       kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : o.type === 'awacs' ? 'hunt' : o.type === 'tank' ? 'tank' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival, heavy,
       scramble: !!x.scramble, flight: x.flight || this.planFlight(role) };
   }
@@ -696,7 +696,7 @@ export class CareerMode {
     const m = { kind: ord.kind, role: ord.role, playerType: ord.jet, red: ord.red, blue: ord.blue.map((q) => ({ ...q })), skill: ord.skill, minutes: ord.minutes, bearing: ord.bearing, front: o.front, foe: ord.foe,
       war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? o.type : null, sam: ord.rank < 1 && o.type !== 'sead' ? 0 : Math.min(2, sams), raid: ord.raid, heavy: !!ord.heavy, airborne: !!ord.heavy && !x.ground, size: ord.heavy ? 2 : Math.min(2, ord.rank < 1 ? 0 : ord.rank < 3 ? 1 : 2), raider: pickRaider(ord.foe, Math.random(), (RAIDER[ord.foe] || ['tu95']).filter((k) => k !== 'strike')),
       parked: pickTypes(this.war.powers[ord.foe].fleet, 5), flattop: !!(u && u.kind === 'fleet' && /kötelék/i.test(u.name)),
-      target: o.type === 'escort' ? (this.placeOf(o).site || {}).kind : null, title: `${u ? u.name : f.name}: ${textOf(this.war, o).name}`,
+      target: o.type === 'escort' ? (this.placeOf(o).site || {}).kind : null, title: ord.raid && ord.raid.city ? textOf(this.war, o).name : `${u ? u.name : f.name}: ${textOf(this.war, o).name}`,
       callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident, weather: weatherOf(this.war, o.front) };
     if (o.type === 'air' && !x.alert) { const c = cityNear(f.lat, f.lon, 20); if (c) m.over = [c.lat, c.lon]; }          // (the battle is over the capital)
     this.applyFlight(m, ord.flight);
@@ -769,7 +769,7 @@ export class CareerMode {
     this.tallyUp(m, r, st, extra);
     const fates = flight ? this.flightFates(flight, r) : '';
     this.save();
-    const G = m.raid && W.type === 'intercept' && (isSwarm(m.raid.type) || isDrop(m.raid.type) || m.raid.type === 'hunters') ? swarmGoals(m.raid.type) : MISSIONS[W.type || 'air'].goals;
+    const G = r.city && W.type === 'intercept' ? cityGoals(m.raid.type) : m.raid && W.type === 'intercept' && (isSwarm(m.raid.type) || isDrop(m.raid.type) || m.raid.type === 'hunters') ? swarmGoals(m.raid.type) : MISSIONS[W.type || 'air'].goals;
     const stars = `<div class="wm-result"><div class="big">${[0, 1, 2].map((i) => `<i class="${i < st.n ? 'on' : ''}">★</i>`).join('')}</div><ul>${G.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul>${kp ? `<p><b>+${kp} KP</b>${W.order ? ' (a parancsért másfélszeres)' : ''}</p>` : ''}</div>`;
     const effect = eff.lines.length ? `<div class="cr-news"><b>🗺 HATÁSA A TÉRKÉPEN</b>${eff.lines.map((l) => `<span>${l}</span>`).join('')}</div>` : '';
     const rankNow = this.s.rank || 0, lastAward = extra.find((e) => /^KITÜNTETÉS|Rend|Star|Medal|Kereszt|kereszt/.test(e)) || '';
@@ -797,6 +797,7 @@ export class CareerMode {
     if (r.won && m.strike) T.strikes++;
     if (r.won && m.strike === 'cas') T.cas++;
     if (m.kind === 'raid' && r.won && !r.bombersThrough) T.shield++; if (r.scuds) { T.scuds = (T.scuds || 0) + r.scuds; } if (r.tanked) { T.tanked = (T.tanked || 0) + 1; extra.push('Hazafelé a levegőben tankoltál a KC–135-ösről.'); if (!this.s.awards.includes('Égi töltőállomás (légi utántöltés)')) { this.award('Égi töltőállomás (légi utántöltés)'); extra.push('KITÜNTETÉS: Égi töltőállomás (légi utántöltés)'); } } if (r.guard) { T.guards = (T.guards || 0) + 1; extra.push(`Az E–3 ${Math.round(r.guard * 100)}% épségben tért vissza${r.fled ? ` – ${r.fled} támadó üzemanyag híján visszafordult` : ''}.`); }
+    if (r.city && r.won && !r.city.hit.length) { T.cities = (T.cities || 0) + 1; const a = `${r.city.name} védelmezője`; if (!this.s.awards.includes(a)) { this.award(a); extra.push(`KITÜNTETÉS: ${a}`); } }
     if (st.n === 3) T.three++;
     const give = (ok, name) => { if (ok && !this.s.awards.includes(name)) { this.award(name); extra.push(`KITÜNTETÉS: ${name}`); } };
     give(T.armour >= 10, 'Tankvadász (10 páncélos)'); give(T.armour >= 40, 'Páncélosok réme (40 páncélos)'); give(T.ships >= 3, 'Hajóvadász (3 hajó)'); give(n('flattop') > 0, 'Hordozó-gyilkos');

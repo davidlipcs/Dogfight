@@ -15,6 +15,7 @@ import { V, len, sub, norm, clamp, DEG } from './util.js';
 import { Mission } from './mission.js';
 import { StrikeMission } from './strike.js';
 import { RaidMission } from './raid.js';
+import { TOWNS } from './city.js';
 import { SwarmMission, SWARM } from './swarm.js';
 import { RIVALS } from './aces.js';
 import { TankerMission, Refuel } from './tanker.js';
@@ -334,7 +335,7 @@ export class Sortie {
     let body = '';
     if (ph === 'kit') body = '<p>Menj a <b>felszerelés-konténerhez</b> (sárga jelzés), és vedd fel a holmidat. Kitartott <kbd>Shift</kbd> = futás.</p>';
     else if (ph === 'walk') body = this.scramble
-      ? `<p><b>RIADÓ!</b> Fuss a gépedhez (zöld jelzés)! <b>⏱ ${Math.round(this.t)} s</b></p>${m.kind === 'raid' ? `<div class="tut-task alarm"><b>BOMBÁZÓK</b>${Math.max(0, Math.round((m.arrive || 265) - (m.late || 0) - this.t))} s múlva a bázis felett!</div>` : ''}`
+      ? `<p><b>RIADÓ!</b> Fuss a gépedhez (zöld jelzés)! <b>⏱ ${Math.round(this.t)} s</b></p>${m.kind === 'raid' ? `<div class="tut-task alarm"><b>BOMBÁZÓK</b>${Math.max(0, Math.round((m.arrive || 265) - (m.late || 0) - this.t))} s múlva ${m.raid && TOWNS[m.raid.city] ? TOWNS[m.raid.city].name : 'a bázis'} felett!</div>` : ''}`
       : `<p>Sétálj a gépedhez (zöld jelzés): <b>${spec.name}</b>.${this.b.walker.kit ? '' : ' <b>De előbb a felszerelés!</b>'}</p>`;
     else if (ph === 'preflight' || ph === 'taxi') {
       body = '<p>Ellenőrzés a pilótafülkéből:</p><ul class="pre">' + this.pre.map((c) => `<li class="${c.ok() ? 'ok' : ''}">${c.ok() ? '☑' : '☐'} ${c.text}</li>`).join('') + '</ul>';
@@ -405,6 +406,7 @@ export class Sortie {
     if (r.strike && r.targets) L.push(`A célterületen ${r.destroyed} célt semmisítettünk meg a ${r.targets}-ból${r.defences ? `, és ${r.defences} légvédelmi állást` : ''}.${r.groundKills ? ` Ebből ${r.groundKills} az enyém.` : ''}`);
     if (r.friendsLeft !== undefined) L.push(r.won ? `A csapataink kitartottak: ${r.friendsLeft} harckocsijuk maradt.` : 'A csapatainkat nem tudtuk megmenteni.');
     if (r.guard !== undefined) L.push(r.guard ? `Az E–3-as állapota a végén ${Math.round(r.guard * 100)}% volt: megvédtük.` : 'Az E–3-ast nem tudtuk megvédeni.');
+    else if (r.city) L.push(r.bombersThrough ? `${r.bombers} támadó tartott ${r.city.name} felé, ${r.bombersThrough} átjutott.${r.city.hit.length ? ` Találat érte: ${r.city.hit.join(', ')}.` : ''}` : `${r.bombers} támadó tartott ${r.city.name} felé, egyik sem jutott át. A város épen maradt.`);
     else if (m.kind === 'raid') L.push(r.bombersThrough ? `${r.bombers} bombázó jött, ${r.bombersThrough} átjutott, és bombázta a bázist.` : `${r.bombers} bombázó jött, egyik sem jutott át.`);
     if (m.kind === 'escort') L.push(r.bombersLost ? `A bombázóinkat kísértük: ${r.bombersLost} odaveszett, ${r.bombersThrough} ledobta a bombáit.` : 'A bombázóinkat kísértük: mindegyik célba ért és hazafordult.');
     const ace = (RIVALS[m.foe] || RIVALS.ru).name;

@@ -1787,7 +1787,7 @@ export class SceneView {
       if (this.groundView) this.groundView.dispose();
       this.groundView = w.ground ? new GroundView(w.ground, this.scene, this.terrain, this) : null; this.groundSrc = w.ground;
     }
-    if (this.landmarks) this.landmarks.update(this.camera.position, this.quality === 'low', this.stars.visible);
+    if (this.landmarks) this.landmarks.update(this.camera.position, this.quality === 'low', this.stars.visible, w.time);
     if (this.groundView) this.groundView.update(w.time, this.lodPoint || this.camera.position);          // (lodPoint: what the targeting camera looks at)
 
     for (const f of w.flares) {

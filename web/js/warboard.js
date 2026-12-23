@@ -5,6 +5,7 @@
 //   * bomber raids on their way, offensives, the news, the powers' will to fight (morale: at 0 they give up)
 // Every day the armies and fleets fight on their own (stepBoard); the player does not command them, but every sortie
 // tips the scale where it was flown (applySortie).  The units move in degrees; 1 degree of latitude = 111 km.
+import { TOWNS } from './city.js';
 import { POWERS, FRONTS, atWar, alliedWith, knockOut } from './campaign.js';
 import { clamp } from './util.js';
 
@@ -175,6 +176,8 @@ const AWACS = [
 ];
 // ... and our own (guard.js): the enemy sends fighters after them
 const AWACS2 = [['us', 'poland', 'E–3 Sentry (Lengyelország)', 19.6, 51.6], ['eu', 'baltic', 'E–3 Sentry (NATO, Baltikum)', 21.4, 55.6], ['us', 'taiwan', 'E–3 Sentry (Tajvan)', 121.0, 23.7], ['us', 'japan', 'E–3 Sentry (Japán)', 140.2, 39.6]];
+// the capitals near the fronts (city.js): the enemy bombs them to break the will to fight; own: whose they are in peace
+const addCities = (b) => { b.ctx = 1; for (const [id, c] of Object.entries(TOWNS)) b.units.push({ id: b.nextId++, side: c.side, own: c.side, kind: 'city', city: id, name: c.name, lon: c.lon, lat: c.lat, hp: 100, front: c.front, home: { lon: c.lon, lat: c.lat }, st: 'hold' }); };
 const addAwacs2 = (b) => { b.awx = 2; for (const [side, front, name, lon, lat] of AWACS2) b.units.push({ id: b.nextId++, side, kind: 'awacs', name, lon, lat, hp: 100, front, home: { lon, lat }, st: 'hold' }); };
 const addAwacs = (b) => { b.awx = 1; for (const [side, front, name, lon, lat] of AWACS) b.units.push({ id: b.nextId++, side, kind: 'awacs', name, lon, lat, hp: 100, front, home: { lon, lat }, st: 'hold' }); };
 // is one of theirs watching this front?
@@ -190,7 +193,7 @@ const SPARE_ARMY = { us: ['101. légimozgékony hadosztály', '3. gyaloghadoszt�
   ru: ['58. hadsereg', '2. gárdahadsereg', '98. légideszant-hadosztály', '49. hadsereg', '36. hadsereg'], cn: ['82. hadseregcsoport', '80. hadseregcsoport', '71. hadseregcsoport', '77. hadseregcsoport'] };
 const SPARE_FLEET = { us: ['USS Dwight D. Eisenhower kötelék', 'USS Nimitz kötelék', 'USS John C. Stennis kötelék'], eu: ['HMS Queen Elizabeth kötelék', 'Juan Carlos I kötelék (ES)', 'Trieszt-kötelék (IT)'],
   ru: ['Balti-tengeri raj', 'Kaszpi-tengeri raj', 'Admiral Nahimov kötelék'], cn: ['75. partraszállító kötelék', 'Déli-tengeri Flotta', 'Keleti-tengeri Flotta'] };
-export const KIND_HU = { army: 'Szárazföldi csapat', fleet: 'Hadihajó-kötelék', airbase: 'Légibázis', sam: 'Légvédelmi üteg', factory: 'Repülőgépgyár', awacs: 'Légtérellenőrző gép' };
+export const KIND_HU = { army: 'Szárazföldi csapat', fleet: 'Hadihajó-kötelék', airbase: 'Légibázis', sam: 'Légvédelmi üteg', factory: 'Repülőgépgyár', awacs: 'Légtérellenőrző gép', city: 'Főváros' };
 
 export const sideRel = (w, s) => (s === w.player ? 'own' : alliedWith(w, w.player, s) ? 'ally' : atWar(w, w.player, s) ? 'enemy' : 'truce');
 export const REL_HU = { own: 'saját', ally: 'szövetséges', enemy: 'ellenséges', truce: 'tűzszünet' };
@@ -211,7 +214,7 @@ export function newBoard(w) {
   for (const [s, f, n, lo, la, hp] of FLEETS) put(s, f, 'fleet', n, lo, la, hp);
   for (const [s, f, n, lo, la] of SAMS) put(s, f, 'sam', n, lo, la, 100);
   for (const [s, n, lo, la] of FACTORIES) put(s, null, 'factory', n, lo, la, 100);
-  addAwacs(b); addAwacs2(b);
+  addAwacs(b); addAwacs2(b); addCities(b);
   for (const id of Object.keys(POWERS)) if (w.powers[id].morale === undefined) w.powers[id].morale = 100;
   return b;
 }
@@ -219,7 +222,7 @@ export function newBoard(w) {
 export function boardOf(w) {
   if (!w.board || w.board.v !== 2) { w.board = newBoard(w); if (w.started) pickOrder(w); }
   for (const id of Object.keys(POWERS)) if (w.powers[id].morale === undefined) w.powers[id].morale = 100;
-  if (!w.board.awx) addAwacs(w.board); if (w.board.awx < 2) addAwacs2(w.board);                                          // (a war begun before they came)
+  if (!w.board.awx) addAwacs(w.board); if (w.board.awx < 2) addAwacs2(w.board); if (!w.board.ctx) addCities(w.board);                                          // (a war begun before they came)
   if (w.board.owed && GEO.ready) { const n = Math.min(12, w.board.owed); w.board.owed = 0; for (let i = 0; i < n; i++) stepBoard(w); }
   return w.board;
 }
@@ -401,6 +404,12 @@ function landDay(w) {
     morale(w, was, -9); morale(w, foe.side, 4);
     news(w, 'captured', `ELESETT: ${x.name} légibázis – ${ADJ[foe.side]} kézen!`, x, foe.side);
   }
+  // a capital with enemy troops in it and none of ours near falls slowly; it can be freed the same way
+  for (const x of b.units) {
+    if (x.kind !== 'city') continue; const foe = b.units.find((u) => u.kind === 'army' && !u.para && atWar(w, u.side, x.side) && distDeg(u, x) < 0.5); if (!foe || b.units.some((u) => u.kind === 'army' && (u.side === x.side || alliedWith(w, u.side, x.side)) && distDeg(u, x) < 0.8)) continue;
+    x.hp -= 16; if (x.hp > 0) continue; const was = x.side, free = foe.side === x.own || alliedWith(w, foe.side, x.own); x.side = free ? x.own : foe.side; x.hp = 45; paint(b, x.lon, x.lat, 0.6, x.side, (o) => o !== 0); morale(w, was, free ? -7 : -14); morale(w, x.side, free ? 9 : 6);
+    news(w, 'captured', free ? `FELSZABADULT: ${x.name}!` : `ELESETT ${x.name.toUpperCase()}! A város ${ADJ[foe.side]} kézen.`, x, x.side);
+  }
   b.units = b.units.filter((u) => u.kind !== 'sam' || u.hp > 0);
 }
 
@@ -471,6 +480,7 @@ function arrivals(w) {
 function basesDay(w) {
   for (const u of w.board.units) {
     if (u.kind === 'awacs') { u.hp = 100; if (sup(w.board, u.front, u.side) < 0.1) addSupport(w.board, u.front, u.side, 0.1, 2); continue; }          // (it guides their jets and guns: a steady advantage)
+    if (u.kind === 'city') { u.hp = Math.min(100, u.hp + 2.2); continue; }
     if (u.kind === 'airbase' || u.kind === 'sam' || u.kind === 'factory') {
       if (u.hp <= 30) u.off = true;
       const was = working(u);
@@ -522,7 +532,7 @@ function raidDay(w) {
       if (!atWar(w, s, t.side) || t.hp < 25 || t.kind === 'awacs') continue;
       const base = from.reduce((x, y) => (distDeg(y, t) < distDeg(x, t) ? y : x)), d = distDeg(base, t);
       if (d > reach) continue;
-      list.push({ t, base, d, k: ({ airbase: 3, fleet: 2, army: 2, factory: 1.2, sam: 0.6 }[t.kind] || 1) * (t.side === w.player ? 1.25 : 1) * (1.3 - d / reach) });
+      list.push({ t, base, d, k: ({ airbase: 3, fleet: 2, army: 2, factory: 1.2, sam: 0.6, city: 2.6 }[t.kind] || 1) * (t.side === w.player ? 1.25 : 1) * (1.3 - d / reach) });
     }
     if (!list.length) continue;
     let x = rnd(b) * list.reduce((q, e) => q + e.k, 0);
@@ -534,7 +544,7 @@ function raidDay(w) {
   for (const s of ['ru', 'cn']) {
     if (w.powers[s].out || b.raids.length >= 7 || b.raids.some((r) => r.side === s && isSwarm(r.type)) || rnd(b) > 0.13) continue;
     const from = b.units.filter((u) => u.side === s && u.kind === 'airbase' && working(u)), list = [];
-    for (const t of b.units) { if (!atWar(w, s, t.side) || t.hp < 25 || !['airbase', 'factory', 'fleet', 'army'].includes(t.kind)) continue; const base = from.reduce((x, y) => (!x || distDeg(y, t) < distDeg(x, t) ? y : x), null), d = base ? distDeg(base, t) : 99; if (d < 17) list.push({ t, base, k: { airbase: 3, factory: 1.6, fleet: 1.2, army: 1 }[t.kind] * (t.side === w.player ? 1.5 : 1) }); }
+    for (const t of b.units) { if (!atWar(w, s, t.side) || t.hp < 25 || !['airbase', 'factory', 'fleet', 'army', 'city'].includes(t.kind)) continue; const base = from.reduce((x, y) => (!x || distDeg(y, t) < distDeg(x, t) ? y : x), null), d = base ? distDeg(base, t) : 99; if (d < 17) list.push({ t, base, k: { airbase: 3, factory: 1.6, fleet: 1.2, army: 1, city: 2.6 }[t.kind] * (t.side === w.player ? 1.5 : 1) }); }
     if (!list.length) continue;
     let x = rnd(b) * list.reduce((q, e) => q + e.k, 0); const pick = list.find((e) => (x -= e.k) <= 0) || list[0];
     launchRaid(w, s, pick.base, pick.t, s === 'cn' ? 'cj20' : rnd(b) < 0.62 && pick.t.kind !== 'fleet' ? 'geran' : 'kh101', 1);
@@ -573,6 +583,7 @@ function raidDay(w) {
 function launchRaid(w, side, base, t, type, eta) {
   const b = w.board, r = { id: b.nextId++, side, type, n: isDrop(type) ? 4 : type === 'hunters' ? 5 : isBallistic(type) ? 4 : type === 'geran' ? 12 + Math.floor(rnd(b) * 5) : isSwarm(type) ? 7 + Math.floor(rnd(b) * 3) : type === 'strike' || type === 'tornado' ? 4 : type === 'b2' || type === 'b21' || type === 'h20' ? 2 : 3, from: { lon: base.lon, lat: base.lat, name: base.name }, to: { lon: t.lon, lat: t.lat }, target: t.id, tside: t.side, tname: t.name, front: t.front, eta, total: eta + 1, day: w.day, fresh: true };
   placeRaid(b, r); b.raids.push(r);
+  if (t.kind === 'city') news(w, 'offensive', `${isSwarm(type) ? (type === 'geran' ? 'Drónraj' : 'Robotrepülők') : 'Bombázók'} tart${isSwarm(type) && type === 'geran' ? '' : 'anak'} ${t.name} felé!`, t, side);
   if (side === w.player) r.held = true;                          // our own bombers wait for an escort for a while
   return r;
 }
@@ -616,8 +627,9 @@ function raidHits(w, r, share = 1) {
   }
   const d = (30 + rnd(b) * 22) * (isSwarm(r.type) ? 0.62 : isBallistic(r.type) ? 1.3 : 1);
   t.hp -= d;
-  morale(w, t.side, t.kind === 'factory' ? -3 : -1.5);
+  morale(w, t.side, t.kind === 'city' ? -4 * share : t.kind === 'factory' ? -3 : -1.5);
   news(w, 'bombed', isBallistic(r.type) ? `${cap1(ADJ[r.side])} ${RAIDER_HU[r.type]} rakéták csapódtak be: ${t.name}` : isSwarm(r.type) ? `${cap1(ADJ[r.side])} ${r.type === 'geran' ? 'drónraj' : 'robotrepülők'} találta el: ${t.name}` : `${cap1(ADJ[r.side])} bombázók (${RAIDER_HU[r.type]}) találták el: ${t.name}`, t, r.side);
+  if (t.kind === 'city' && t.hp < 25) t.hp = 25;          // (a city is not wiped out)
   if (t.hp <= 0) {
     if (t.kind === 'army' || t.kind === 'fleet') { destroyed(w, t); b.units = b.units.filter((u) => u !== t); } else if (t.kind === 'sam') b.units = b.units.filter((u) => u !== t);
     else t.hp = 5;
@@ -634,7 +646,7 @@ export function resolveRaid(w, id, through) {
   if (!r) return null;
   const t = unitOf(b, r.target);
   if (through <= 0) {
-    r.done = true; morale(w, r.side, -3);
+    r.done = true; morale(w, r.side, t && t.kind === 'city' ? -4 : -3); if (t && t.kind === 'city') morale(w, t.side, 2.5);
     news(w, 'raidstop', `Elfogtátok ${r.side === 'cn' ? 'a' : 'az'} ${ADJ[r.side]} ${isSwarm(r.type) ? (r.type === 'geran' ? 'drónrajt' : 'robotrepülőket') : isDrop(r.type) ? 'szállítógépeket' : r.type === 'hunters' ? 'vadászokat' : isBallistic(r.type) ? 'rakétaindítókat' : 'bombázókat'} – ${t ? t.name : 'a cél'} megmenekült`, t || r, w.player);
   } else if (t) {
     const hp0 = t.hp;
@@ -703,6 +715,7 @@ export function applySortie(w, m, r) {
     const foes = FRONTS.find((f) => f.id === front);
     if (r.won) { addSupport(b, front, me, 0.2, 3); lines.push(`Légi fölény ${FRONT_IN[front] || 'a fronton'}: 3 napig erősebb a szárazföldi és tengeri támogatás.`); if (foes) for (const s of foes.sides) if (atWar(w, me, s)) addSupport(b, front, s, -0.12, 3); }
   }
+  if (r.city) { if (r.city.hit.length) lines.push(`Találat érte: ${r.city.hit.join(', ')}.`); else if (r.won) { addSupport(b, front, me, 0.15, 4); lines.push(`Egyetlen nevezetesség sem sérült meg. ${r.city.name} népe kitart: nőtt a harci kedv.`); } }
   if (foe && atWar(w, me, foe)) morale(w, foe, r.won ? -3.4 : -0.6);
   if (r.won) { morale(w, me, 0.7); b.done++; } else morale(w, me, -1);
   b.fx = fx;
@@ -741,6 +754,7 @@ export function pickOrder(w, navy = !!w.navy) {
   if (FLAGS.escort) for (const r of b.raids) if (r.held && r.side === me && (!navy || (unitOf(b, r.target) || {}).kind === 'fleet')) add(2.4, { type: 'escort', raid: r.id, front: r.front || nearFront(r.to), foe: r.tside });
   if (!navy) for (const r of b.raids) if (isBallistic(r.type) && r.tside === me) add(2.8, { type: 'scud', raid: r.id, front: r.front || nearFront(r.to), foe: r.side });
   if (!navy) for (const r of b.raids) if (r.type === 'hunters' && r.tside === me) add(2.2, { type: 'intercept', raid: r.id, front: r.front || nearFront(r.to), foe: r.side });
+  if (!navy) for (const r of b.raids) { const t = unitOf(b, r.target); if (t && t.kind === 'city' && !r.done && sideRel(w, t.side) !== 'enemy' && atWar(w, me, r.side) && ok(t.front)) add(3, { type: 'intercept', raid: r.id, front: t.front, foe: r.side }); }          // (a capital in danger)
   for (const u of b.units) {
     if (!u.front || !ok(u.front)) continue;
     const rel = sideRel(w, u.side);

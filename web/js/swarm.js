@@ -3,6 +3,7 @@
 // rails (SwarmPilot: no flight model), whoever gets through dives on the hangars.  The guns and missiles of the base help.
 import { V, add, mul, len, clamp, DEG, qheading } from './util.js';
 import { RaidMission } from './raid.js';
+import { TOWNS } from './city.js';
 import { Ordnance } from './ground.js';
 import { AG_WEAPONS, BANDITS } from './specs.js';
 
@@ -51,7 +52,7 @@ export class SwarmMission extends RaidMission {
   }
   briefLine() {
     const cs = this.g.radio.callsign, b = String(Math.round(((Math.atan2(this.dir.x, this.dir.y) / DEG) + 360) % 360)).padStart(3, '0'), dr = this.m.raid && this.m.raid.type === 'geran';
-    return `${cs}, Magic: ${dr ? 'large group of drones, slow and low' : 'cruise missiles, low and fast'}, inbound for ${this.g.opts.carrierStart ? 'the boat' : 'home plate'}, bearing ${b}. Shoot them all down!`;
+    return `${cs}, Magic: ${dr ? 'large group of drones, slow and low' : 'cruise missiles, low and fast'}, inbound for ${TOWNS[(this.m.raid || {}).city] ? TOWNS[this.m.raid.city].en : this.g.opts.carrierStart ? 'the boat' : 'home plate'}, bearing ${b}. Shoot them all down!`;
   }
   // a row across their way, some behind; d: how far out
   wave(type, n, d, agl, speed) {
@@ -85,7 +86,7 @@ export class SwarmMission extends RaidMission {
     if (!a.alive || a.dropped) return;
     const g = this.g, o = new Ordnance(WAR, a, add(a.pos, V(0, 0, 4)), V(a.vel.x * 0.3, a.vel.y * 0.3, -60), V(0, 0, -1)); o.light = 0.8; g.world.addOrdnance(o); o.age = 1;
     a.dropped = true; this.dropped++; this.left_(a);
-    g.hud.message(`BECSAPÓDÁS A BÁZISON! (${this.dropped})`, 'bad', 3, 'raid'); if (this.dropped === 1) this.say('awacs', `${g.radio.callsign}, Magic, impact at home plate!`, 200);
+    g.hud.message(`BECSAPÓDÁS A ${this.town ? 'VÁROSBAN' : 'BÁZISON'}! (${this.dropped})`, 'bad', 3, 'raid'); if (this.dropped === 1) this.say('awacs', `${g.radio.callsign}, Magic, impact ${this.town ? `in ${this.town.en}` : 'at home plate'}!`, 200);
     this.render();
   }
   event(kind, d) {
@@ -106,9 +107,9 @@ export class SwarmMission extends RaidMission {
   render() {
     if (this.quiet || !this.panel || !this.bombs || this.first === undefined) return;
     const m = this.m, e = this.eta(), act = (this.launched ? this.active().length : this.first) + this.second, mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-    this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${this.drones ? 'Drónraj elfogása' : 'Robotrepülők elfogása'}</h3>
+    this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${this.town ? `${this.town.name} védelme: ${this.drones ? 'drónraj' : 'robotrepülők'}` : this.drones ? 'Drónraj elfogása' : 'Robotrepülők elfogása'}</h3>
       <p>${this.drones ? 'Lassúak (190 km/h) és alacsonyan jönnek: vedd vissza a gázt, féklap, és rövid sorozatokkal lődd őket. A rakétáidat tartsd meg a robotrepülőkre.' : 'Száz méteren, 770 km/h-val jönnek: vágj eléjük, és hátulról vagy oldalról lőj rakétával.'}</p>
       <div class="tut-task ${this.over ? 'done' : act && e !== null && e < 45 ? 'alarm' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : 'FELADAT'}</b>${act ? `<b>${act}</b> jön még · az első becsapódás: <b>${mmss(e ?? 0)}</b>` : 'Nincs több!'}</div>
-      <div class="tut-foot">Lelőve: ${this.dead} (te: ${this.mineN}) · átjutott: ${this.dropped} · a bázis légvédelme is lövi őket</div>`;
+      <div class="tut-foot">Lelőve: ${this.dead} (te: ${this.mineN}) · átjutott: ${this.dropped} · a ${this.town ? 'város' : 'bázis'} légvédelme is lövi őket</div>`;
   }
 }

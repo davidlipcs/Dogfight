@@ -99,7 +99,7 @@ for (const c of CITIES) { c.waters = [...(c.river ? [{ pts: c.river, width: c.wi
 export const cityNear = (lat, lon, km = 60) => CITIES.find((c) => Math.hypot((c.lat - lat) * 111.2, (c.lon - lon) * 111.2 * Math.cos(lat * PI / 180)) < km) || null;
 
 // skyscrapers: a picture of windows on their walls (48 m a tile); at night some of them are lit
-const GLASSY = /towers|taipei101|wtc|shard|salesforce|burj|montparnasse/;
+const GLASSY = /towers|taipei101|varso|wtc|shard|salesforce|burj|montparnasse/;
 let panes = null;
 function windows() {
   if (panes) return panes; const make = (night) => { const N = 256, c = document.createElement('canvas'), g = c.getContext('2d'); let s = 21; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); c.width = c.height = N; g.fillStyle = night ? '#0b0d12' : '#e2e2e0'; g.fillRect(0, 0, N, N);
@@ -112,13 +112,13 @@ const flood = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_
 const cache = {};
 export class Landmarks {
   constructor(scene, terrain, info) {
-    this.scene = scene; this.group = new THREE.Group(); this.items = []; this.night = null; this.day = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xc4c4c4, side: THREE.DoubleSide }); this.lit = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb88a4a, side: THREE.DoubleSide }); this.dark = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4c4438, side: THREE.DoubleSide }); for (const q of [this.lit, this.dark]) q.onBeforeCompile = flood;
+    this.scene = scene; this.T = terrain; this.group = new THREE.Group(); this.items = []; this.night = null; this.day = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xc4c4c4, side: THREE.DoubleSide }); this.lit = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb88a4a, side: THREE.DoubleSide }); this.dark = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4c4438, side: THREE.DoubleSide }); for (const q of [this.lit, this.dark]) q.onBeforeCompile = flood;
     const c = info && info.frame && cityNear(info.lat, info.lon); this.city = c; if (!c) return; const lim = terrain.half - 600;
     for (const [kind, lat, lon, yaw, name, o = {}] of c.items) {
       const [x, y] = info.frame.toLocal(lat, lon); if (Math.abs(x) > lim || Math.abs(y) > lim) continue; const f = terrain.airfield; if (f && Math.hypot(x - f.x, y - f.y) < 2200) continue;          // (never on a runway)
       const glass = GLASSY.test(kind), geo = cache[kind] || (cache[kind] = glass ? wallUV(fuse(BUILD[kind]())) : fuse(BUILD[kind]())); if (glass && !this.pane) { const t = windows(); this.pane = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.day, side: THREE.DoubleSide }); this.paneN = new THREE.MeshBasicMaterial({ map: t.night, side: THREE.DoubleSide }); } const m = new THREE.Mesh(geo, glass ? this.pane : this.day), a = yaw * PI / 180, bridge = /chain|erzsebet|szabadsag|margit/.test(kind), L = bridge ? 190 : 90; let z = -1e9, lo = 1e9; for (const t of [-1, -0.5, 0, 0.5, 1]) { const h = terrain.height(x + Math.sin(a) * L * t, y + Math.cos(a) * L * t); z = Math.max(z, h); lo = Math.min(lo, h); }
       if (o.s) m.scale.setScalar(o.s); if (o.top) for (let q = 0; q < 24; q++) z = Math.max(z, terrain.height(x + Math.cos(q) * (q * 9), y + Math.sin(q) * (q * 9)));
-      z = o.z !== undefined ? o.z : o.top ? z : bridge ? Math.min(z, terrain.height(x, y) + 9) + 9 : kind === 'palace' || kind === 'citadel' ? z : (z + lo) / 2; m.position.set(x, y, z); m.rotation.z = -a; m.castShadow = true; m.receiveShadow = true; this.group.add(m); this.items.push({ m, x, y, z, name, dim: !!o.dim, glass, far: /arena|parliament/.test(kind) ? 22000 : /eiffel|burj|goldengate|towers|pyramid|taipei101|culture|tokyotower|skytree|empire|wtc|shard|salesforce|brooklyn/.test(kind) ? 30000 : 17000 });
+      z = o.z !== undefined ? o.z : o.top ? z : bridge ? Math.min(z, terrain.height(x, y) + 9) + 9 : kind === 'palace' || kind === 'citadel' ? z : (z + lo) / 2; m.position.set(x, y, z); m.rotation.z = -a; m.castShadow = true; m.receiveShadow = true; this.group.add(m); this.items.push({ m, x, y, z, name, dim: !!o.dim, glass, far: /arena|parliament/.test(kind) ? 22000 : /eiffel|burj|goldengate|towers|pyramid|taipei101|culture|tokyotower|skytree|varso|rainbow|empire|wtc|shard|salesforce|brooklyn/.test(kind) ? 30000 : 17000 });
     }
     scene.add(this.group); this.lamps = this.items.length ? this.lights(c, info.frame, terrain) : null; if (this.lamps) { this.lamps.visible = false; this.group.add(this.lamps); }
   }
@@ -131,8 +131,28 @@ export class Landmarks {
     for (const { L, w } of W) for (let i = 1, d = 0; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len; if (Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > 6500) { d = 0; continue; } for (; d < len; d += 45) for (const q of [-1, 1]) { const x = ax + (bx - ax) * d / len + nx * q * (w / 2 + 25), y = ay + (by - ay) * d / len + ny * q * (w / 2 + 25); if (!wet(x, y)) put(x, y, [1, 0.72, 0.4], 8); } d -= len; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.9, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
   }
-  update(cam, low, night) { if (!this.items.length) return; if (night !== this.night) { this.night = night; for (const i of this.items) i.m.material = i.glass ? (night ? this.paneN : this.pane) : night ? (i.dim ? this.dark : this.lit) : this.day; if (this.lamps) this.lamps.visible = night; } const k = low ? 0.55 : 1; for (const i of this.items) i.m.visible = Math.hypot(i.x - cam.x, i.y - cam.y, i.z - cam.z) < i.far * k; }
-  dispose() { this.scene.remove(this.group); if (this.lamps) { this.lamps.geometry.dispose(); this.lamps.material.dispose(); this.lamps = null; } this.day.dispose(); this.lit.dispose(); this.dark.dispose(); if (this.pane) { this.pane.dispose(); this.paneN.dispose(); this.pane = null; } this.items = []; }
+  // searchlights at [x, y] places; who(): the aircraft they look for
+  searchlights(at, who) {
+    if (!this.city || this.beams) return; const N = 20, L = 5600, pos = [], col = [], ring = [[0, 5, 1], [0.1, 12, 0.66], [0.3, 40, 0.34], [0.6, 88, 0.12], [1, 160, 0]];
+    for (let k = 0; k < N; k++) for (let i = 1; i < ring.length; i++) { const [z0, r0, c0] = ring[i - 1], [z1, r1, c1] = ring[i], a = k / N * 2 * PI, b = (k + 1) / N * 2 * PI, P = (r, t, z) => [Math.cos(t) * r, Math.sin(t) * r, z * L]; pos.push(...P(r0, a, z0), ...P(r0, b, z0), ...P(r1, b, z1), ...P(r0, a, z0), ...P(r1, b, z1), ...P(r1, a, z1)); for (const c of [c0, c0, c1, c0, c1, c1]) col.push(c * 0.86, c * 0.93, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    this.beamMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide, fog: false }); this.beamGeo = g;
+    // soft edges: bright where we look at the middle of the cone, nothing at its rim
+    this.beamMat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vBn; varying vec3 vBp;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vBn = normalMatrix * vec3(normalize(position.xy + vec2(1e-4)), 0.0); vBp = mvPosition.xyz;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vBn; varying vec3 vBp;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n { vec3 n = normalize(vBn), e = normalize(-vBp); float f = abs(dot(n, e)); diffuseColor.rgb *= pow(f, 2.2) * smoothstep(20.0, 260.0, length(vBp)); }'); }; this.who = who;
+    this.beams = at.map(([x, y], i) => { const m = new THREE.Mesh(g, this.beamMat); m.position.set(x, y, Math.max(0, this.T.height(x, y)) + 4); m.frustumCulled = false; m.visible = false; this.group.add(m); return { m, i, d: new THREE.Vector3(0.3, 0.3, 1).normalize() }; });
+  }
+  sweep(t, low, night) {
+    const dt = Math.max(0, Math.min(0.1, t - (this.bt ?? t))), up = new THREE.Vector3(0, 0, 1), v = new THREE.Vector3(); this.bt = t; const L = night ? this.who() : [];
+    for (const b of this.beams) {
+      b.m.visible = night && !(low && b.i > 3); if (!b.m.visible) continue; const p = b.m.position; let best = null, bd = 9500; for (const a of L) { const d = Math.hypot(a.pos.x - p.x, a.pos.y - p.y, a.pos.z - p.z); if (d < bd && a.pos.z - p.z > d * 0.12) { bd = d; best = a; } }
+      if (best) v.set(best.pos.x - p.x + Math.sin(t * 1.7 + b.i * 2) * 90, best.pos.y - p.y + Math.cos(t * 1.3 + b.i) * 90, best.pos.z - p.z); else { const a = t * (0.11 + b.i * 0.013) * (b.i % 2 ? 1 : -1) + b.i * 1.7, e = 0.5 + 0.28 * Math.sin(t * 0.17 + b.i * 2.1); v.set(Math.cos(a) * e, Math.sin(a) * e, 1); }
+      b.d.lerp(v.normalize(), Math.min(1, dt * (best ? 1.6 : 0.9))).normalize(); b.m.quaternion.setFromUnitVectors(up, b.d);
+    }
+  }
+  // hit by a bomb: it stays black with soot
+  burn(i) { i.char = true; if (!this.soot) this.soot = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x58524c, side: THREE.DoubleSide }); this.night = null; }
+  update(cam, low, night, t = 0) { if (this.beams) this.sweep(t, low, night); if (!this.items.length) return; if (night !== this.night) { this.night = night; for (const i of this.items) i.m.material = i.char ? (night ? this.dark : this.soot) : i.glass ? (night ? this.paneN : this.pane) : night ? (i.dim ? this.dark : this.lit) : this.day; if (this.lamps) this.lamps.visible = night; } const k = low ? 0.55 : 1; for (const i of this.items) i.m.visible = Math.hypot(i.x - cam.x, i.y - cam.y, i.z - cam.z) < i.far * k; }
+  dispose() { this.scene.remove(this.group); if (this.lamps) { this.lamps.geometry.dispose(); this.lamps.material.dispose(); this.lamps = null; } this.day.dispose(); this.lit.dispose(); this.dark.dispose(); if (this.pane) { this.pane.dispose(); this.paneN.dispose(); this.pane = null; } if (this.beams) { this.beamGeo.dispose(); this.beamMat.dispose(); this.beams = null; } if (this.soot) this.soot.dispose(); this.items = []; }
 }
 // the river of a city on the painted ground: g the canvas, W its size in pixels, half the map's half size in metres
 export function paintCity(g, W, half, frame, lat, lon) {

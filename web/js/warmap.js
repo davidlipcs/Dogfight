@@ -316,7 +316,7 @@ export class WarMap {
   raidK(r) { return clamp(Math.hypot(dlon(r.lon, r.from.lon), r.lat - r.from.lat) / Math.max(0.01, Math.hypot(dlon(r.to.lon, r.from.lon), r.to.lat - r.from.lat)), 0.06, 0.95); }
   // the size of a miniature follows the zoom, so it stays about as big on the screen; close ones step aside
   get figScale() { return clamp(this.view.dist * 0.0165, 0.24, 2.1); }
-  shown(t) { const d = this.view.dist; return d < (t.u.kind === 'awacs' ? 60 : 75) || t.u.kind === 'army' || t.u.kind === 'fleet' || (t.u.kind === 'airbase' && d < 130) || (this.sel && this.sel.unit === t.id); }
+  shown(t) { const d = this.view.dist; return d < (t.u.kind === 'awacs' ? 60 : 75) || t.u.kind === 'army' || t.u.kind === 'fleet' || ((t.u.kind === 'airbase' || t.u.kind === 'city') && d < 130) || (this.sel && this.sel.unit === t.id); }
   spread() {
     const s = this.figScale, T = [...this.tok.values()].filter((t) => this.shown(t)), min = 2.05 * s;
     for (const t of T) { t.ox = t.oz = 0; t.k = Math.max(0.3, Math.cos(t.lat * Math.PI / 180)); }
@@ -395,9 +395,9 @@ export class WarMap {
     const near = this.view.dist < 34, want = new Set();
     for (const t of this.tok.values()) {
       const pick = (this.sel && this.sel.unit === t.id) || (this.hov && this.hov.unit === t.id);
-      if (!pick && !(near && this.shown(t))) continue;
+      if (!pick && !((near || (t.u.kind === 'city' && this.view.dist < 62)) && this.shown(t))) continue;
       want.add(`n:${t.id}`);
-      const e = this.mark(`n:${t.id}`, 'wm-name', `<span style="--c:${POWERS[t.u.side].colour}">${t.u.name}</span>`, () => { const [x, y, z] = this.xyz(t); return [x, y + 1.45 * this.figScale, z]; });
+      const e = this.mark(`n:${t.id}`, 'wm-name', `<span style="--c:${POWERS[t.u.side].colour}">${t.u.kind === 'city' ? '★ ' : ''}${t.u.name}</span>`, () => { const [x, y, z] = this.xyz(t); return [x, y + 1.45 * this.figScale, z]; });
       e.d.classList.toggle('on', !!pick);
     }
     for (const id of [...this.labels.keys()]) if (id.startsWith('n:') && !want.has(id)) this.unmark(id);
@@ -406,7 +406,7 @@ export class WarMap {
   drawMarks() {
     this.nameTags();
     const boxes = [];                                     // names do not lie on top of each other: the picked one first, then armies, fleets, bases
-    const rank = (id) => { if (!id.startsWith('n:')) return 0; const t = this.tok.get(Number(id.slice(2))); return !t ? 9 : (this.sel && this.sel.unit === t.id) || (this.hov && this.hov.unit === t.id) ? 1 : { army: 2, fleet: 2, airbase: 3, factory: 4 }[t.u.kind] || 5; };
+    const rank = (id) => { if (!id.startsWith('n:')) return 0; const t = this.tok.get(Number(id.slice(2))); return !t ? 9 : (this.sel && this.sel.unit === t.id) || (this.hov && this.hov.unit === t.id) ? 1 : { city: 1.5, army: 2, fleet: 2, airbase: 3, factory: 4 }[t.u.kind] || 5; };
     for (const [id, e] of [...this.labels].sort((x, y) => rank(x[0]) - rank(y[0]))) {
       const vis = !e.show || e.show(), a = vis && e.at(), s = a && this.project(a);
       let on = !!s && s[0] > -60 && s[0] < this.vw + 60 && s[1] > -40 && s[1] < this.vh + 40;

@@ -12,6 +12,7 @@ import { BANDITS } from './specs.js';
 import { GroundForces } from './ground.js';
 import { pickSite, buildTarget, SURFACE } from './sites.js';
 import { BomberPilot, hunterOf } from './strikeai.js';
+import { CityGuard, TOWNS } from './city.js';
 
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
@@ -25,6 +26,7 @@ export class RaidMission extends Mission {
     this.bombs = []; this.gone = 0; this.dropped = 0; this.turned = 0; this.down = 0; this.airT = null;
     this.spec = BANDITS[this.type]; this.fast = this.spec.bomber ? Math.min(255, 300 * (this.spec.mach || 0.75) * 0.92) : 250;
     const home = own ? this.P : g.opts.carrierStart && g.carrier && g.carrier.active !== false ? V(g.carrier.x, g.carrier.y, 20) : V(T.airfield.x + 210, T.airfield.y + 120, T.airfield.elevation), base = this.base = own ? home : this.aimAt(home);
+    if (this.city) { this.town = this.city.t; const n = this.town.en; this.lines = { none: `all of them stopped. ${n} is safe, outstanding!`, few: `most of them stopped. Light damage in ${n}.`, bad: `${n} is hit hard. RTB.` }; this.placeOver(); }
     if (!own) {
       // how far out they are when the clock starts: the alarm gives about four minutes, what you waited is gone
       const arrive = Math.max(130, (m.arrive || 265) - (m.late || 0)), room = this.room(base, this.dir), fall = this.fast * 36;
@@ -37,7 +39,12 @@ export class RaidMission extends Mission {
     this.transit = own ? { r: 15000, z: 6000, name: 'A BOMBÁZÓKKAL' } : { r: 9000, z: 6800, name: 'A BOMBÁZÓK FELÉ' };
     this.render();
   }
-  aimAt(home) { return home; }                          // (para.js: they do not come for the base itself)
+  aimAt(home) { const id = this.m.raid && this.m.raid.city; if (!id || !TOWNS[id] || !this.g.worldInfo) return home; this.city = new CityGuard(this.g, id, this.dir); return this.city.at; }
+  // an air start: over the town, towards them
+  placeOver() {
+    if (!this.m.airborne) return; const p = this.p, b = this.base, d = this.dir, q = p.fm.pos, o = V(b.x - d.x * 5200 - d.y * 1500 - q.x, b.y - d.y * 5200 + d.x * 1500 - q.y, 0);
+    for (const a of new Set([p, ...this.blue])) { a.fm.pos = add(a.fm.pos, o); const h = this.g.terrain.height(a.fm.pos.x, a.fm.pos.y) + 700; if (a.fm.pos.z < h) a.fm.pos.z = h; } this.g.cam.reset(p);
+  }                          // (para.js: they do not come for the base itself)
   // how far it is from a point to the edge of the map in a direction
   room(p, d) { const lim = this.g.terrain.half - 5500; let t = 1e9; if (Math.abs(d.x) > 1e-3) t = Math.min(t, ((d.x > 0 ? lim : -lim) - p.x) / d.x); if (Math.abs(d.y) > 1e-3) t = Math.min(t, ((d.y > 0 ? lim : -lim) - p.y) / d.y); return Math.max(15000, t); }
   fightAt(f, dir, lim) {
@@ -64,7 +71,7 @@ export class RaidMission extends Mission {
     if (m.brief) return m.brief;
     const n = m.raid ? m.raid.n : 3, nm = (BANDITS[(m.raid || {}).type === 'strike' ? 'rafale' : (m.raid || {}).type] || BANDITS.tu95).short;
     if (m.kind === 'escort') return `${cs}, Magic: ${n} ${nm} are on their way to the target. Stay with them, keep the fighters off.`;
-    return `${cs}, Magic: ${n} ${nm} inbound for ${this.g.opts.carrierStart ? 'the boat' : 'home plate'}, bearing ${String(Math.round(((Math.atan2(this.dir.x, this.dir.y) / DEG) + 360) % 360)).padStart(3, '0')}, with escort. Buster, buster!`;
+    return `${cs}, Magic: ${n} ${nm} inbound for ${m.raid && TOWNS[m.raid.city] ? TOWNS[m.raid.city].en : this.g.opts.carrierStart ? 'the boat' : 'home plate'}, bearing ${String(Math.round(((Math.atan2(this.dir.x, this.dir.y) / DEG) + 360) % 360)).padStart(3, '0')}, with escort. Buster, buster!`;
   }
   spawnBombers() {
     const g = this.g, T = g.terrain, own = this.own, d = this.dir, side = V(d.y, -d.x, 0), team = own ? 'blue' : 'red', low = this.alt, alt = low || (own ? 6200 : this.type === 'tu22m' ? 5600 : 6600), Pilot = this.Pilot || BomberPilot;
@@ -95,6 +102,7 @@ export class RaidMission extends Mission {
   ownStart() { const f = this.home, d = this.dir, b = this.room(V(f.x, f.y, 0), mul(d, -1)); return add(V(f.x, f.y, 0), mul(d, -Math.min(13000, b * 0.6))); }
   targets() {
     if (this.own) { const L = this.site.units.filter((u) => u.team === 'red' && u.def.primary); return L.length ? L.filter((_, i) => i % Math.max(1, Math.floor(L.length / this.n)) === 0).map((u) => u.pos) : [this.P]; }
+    if (this.city) { if (!this.aims) { const L = this.city.spots.slice(), a = []; while (L.length) a.push(L.splice(Math.floor(Math.random() * Math.min(5, L.length)), 1)[0]); this.aims = a; } return this.aims; }
     if (this.g.opts.carrierStart) return [this.base];
     const f = this.g.terrain.airfield, z = f.elevation;
     return [[205, 430], [0, 300], [240, 60], [0, -500], [300, 250], [120, -100]].map(([x, y]) => V(f.x + x, f.y + y, z));          // hangar row, runway, apron
@@ -104,17 +112,18 @@ export class RaidMission extends Mission {
     if (why === 'drop') {
       this.dropped++; a.dropped = true;
       if (this.own) this.say('awacs', `${this.spec.callsign} ${this.bombs.indexOf(a) + 1}, bombs away!`, 100);
-      else { this.say('awacs', `${g.radio.callsign}, Magic, a bomber got through! Bombs in the air, home plate is about to be hit!`, 200); g.hud.message('EGY BOMBÁZÓ LEDOBTA A BOMBÁIT!', 'bad', 5, 'raid'); }
+      else { this.say('awacs', `${g.radio.callsign}, Magic, a bomber got through! Bombs in the air, ${this.town ? this.town.en : 'home plate'} is about to be hit!`, 200); g.hud.message('EGY BOMBÁZÓ LEDOBTA A BOMBÁIT!', 'bad', 5, 'raid'); }
     } else { this.turned++; a.turned = true; if (!this.own) g.hud.message('EGY BOMBÁZÓ VISSZAFORDULT – sikerült elkergetni', 'good', 4, 'raid'); }
     this.render();
   }
   left_(a) { a.left = true; const w = this.g.world; w.aircraft = w.aircraft.filter((x) => x !== a); a.alive = false; a.crashed = true; }
   event(kind, d) {
     super.event(kind, d);
+    if (kind === 'explosion' && this.city && !this.city.quiet && d.ground && d.kind === 'strike') { const n = this.city.blast(d.pos, d.size || 1); if (n) this.g.hud.message(`TALÁLAT: ${n.toUpperCase()}`, 'bad', 4, 'raid3'); }
     if (kind !== 'kill' || !this.bombs || !this.bombs.includes(d.victim)) return;
     this.down++;
     if (!d.victim.dropped && !d.victim.turned) this.stopped = (this.stopped || 0) + 1;
-    if (!this.own && d.killer === this.p) this.g.hud.splash('BOMBÁZÓ LELŐVE', `még ${this.active().length} tart a bázis felé`, 1.6);
+    if (!this.own && d.killer === this.p) this.g.hud.splash('BOMBÁZÓ LELŐVE', `még ${this.active().length} tart ${this.town ? this.town.name : 'a bázis'} felé`, 1.6);
     if (this.own) { this.say('awacs', `${this.g.radio.callsign}, Magic, we lost a bomber!`, 300); this.g.hud.message('EGY BOMBÁZÓNKAT LELŐTTÉK', 'bad', 5, 'raid'); }
     this.render();
   }
@@ -128,7 +137,7 @@ export class RaidMission extends Mission {
     if (this.phase === 'ingress' && this.bombs.some((a) => len(sub(a.pos, p.pos)) < 14000)) this.phase = 'merge';
     const act = this.active();
     // near the base you hear its siren when they are nearly there
-    if (!this.own && !this.wail) { const e = this.eta(); if (e !== null && e < 50 && Math.hypot(p.pos.x - this.home.x, p.pos.y - this.home.y) < 9000) { this.wail = true; if (g.tutorial && g.tutorial.siren) g.tutorial.siren(); } }
+    if (!this.own && !this.wail) { const e = this.eta(); if (e !== null && e < 50 && Math.hypot(p.pos.x - (this.city ? this.base : this.home).x, p.pos.y - (this.city ? this.base : this.home).y) < 9000) { this.wail = true; if (g.tutorial && g.tutorial.siren) g.tutorial.siren(); } }
     // the escort stays with its bombers until somebody comes near
     if (!this.own && this.bombs.length) {
       const q = (act[0] || this.bombs.find((a) => a.alive) || {}).pos;
@@ -138,7 +147,7 @@ export class RaidMission extends Mission {
     if (this.own && this.escortT === undefined && this.launched) this.escortT = this.t;
     if (!act.length) {
       this.doneT = this.doneT ?? this.t;
-      const wait = this.own ? (this.dropped ? 42 : 3) : this.dropped ? 40 : 3;          // (the bombs of the last one are still falling)
+      const wait = this.own ? (this.dropped ? 42 : 3) : this.dropped ? (this.city ? 54 : 40) : 3;          // (the bombs of the last one are still falling)
       if (this.t - this.doneT > wait) {
         if (this.own) {
           const ok = this.dropped > 0;
@@ -159,15 +168,15 @@ export class RaidMission extends Mission {
   // seconds until the first one lets go
   eta() { if (!this.launched) return this.clock; const L = this.active().map((a) => (a.pilot && a.pilot.eta !== undefined ? a.pilot.eta : null)).filter((x) => x !== null); return L.length ? Math.min(...L) : null; }
   extra() {
-    return { bombers: this.n, bombersThrough: this.dropped, bombersLost: this.own ? this.down : 0, bombersDown: this.own ? 0 : this.down, time: this.t - (this.airT || 0), raider: this.type,
+    return { ...(this.city ? { city: { id: this.city.id, name: this.town.name, acc: this.town.acc, hit: this.city.hit.slice() } } : {}), bombers: this.n, bombersThrough: this.dropped, bombersLost: this.own ? this.down : 0, bombersDown: this.own ? 0 : this.down, time: this.t - (this.airT || 0), raider: this.type,
       targets: this.site ? this.site.units.filter((u) => u.team === 'red' && u.def.primary).length : 0, destroyed: this.site ? this.site.units.filter((u) => u.team === 'red' && u.def.primary && u.deadAt !== null).length : 0 };
   }
   render() {
     if (this.quiet || !this.panel || !this.bombs) return;
     const m = this.m, own = this.own, e = this.eta(), act = this.launched ? this.active().length : this.n, reds = this.red.filter((a) => a.alive && !a.raider).length;
     const task = own ? (this.launched ? `Bombázóink: ${this.bombs.filter((a) => a.alive || a.left).length} / ${this.n}${e !== null ? ` · célba érnek: <b>${mmss(e)}</b>` : ' · hazafelé tartanak'}` : 'Szállj fel – a bombázók a bázis felett várnak rád')
-      : act ? `<b>${act}</b> bombázó tart ide · bombák: <b>${mmss(e ?? 0)}</b>` : this.dropped ? 'Mindjárt becsapódnak a bombák…' : 'Mindet megállítottátok!';
-    this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${own ? 'Bombázóink kísérése' : 'Bombázók elfogása'}</h3>
+      : act ? `<b>${act}</b> bombázó tart ${this.town ? `${this.town.name} felé` : 'ide'} · bombák: <b>${mmss(e ?? 0)}</b>` : this.dropped ? 'Mindjárt becsapódnak a bombák…' : 'Mindet megállítottátok!';
+    this.panel.innerHTML = `<div class="tut-head"><span>${m.title || 'Bevetés'}</span></div><h3>${own ? 'Bombázóink kísérése' : this.town ? `${this.town.name} védelme` : 'Bombázók elfogása'}</h3>
       <p>${own ? 'Maradj a bombázók közelében, és tartsd távol tőlük az elfogó vadászokat.' : `${this.spec.name}: hátulról a farok-lövész visszalő – oldalról, alulról vagy szemből támadj. A megsérült bombázó visszafordul.`}</p>
       <div class="tut-task ${this.over ? 'done' : !own && act && e !== null && e < 60 ? 'alarm' : ''}"><b>${this.over ? (this.result && this.result.won ? 'KÉSZ' : 'VÉGE') : 'FELADAT'}</b>${task}</div>
       <div class="tut-foot">${own ? `Ellenséges vadászok: ${reds}` : `Lelőve: ${this.down} · visszafordult: ${this.turned} · átjutott: ${this.dropped} · kísérők: ${reds}`} · erősítés: <kbd>I</kbd> REQUEST BACKUP</div>`;
