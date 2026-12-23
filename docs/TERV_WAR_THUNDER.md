@@ -124,3 +124,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.17 Nevezetességek (Budapest) | kész | `landmarks.js` |
 | 7.18 Világvárosok nevezetességei | kész | `landmarks2.js` |
 | 7.19 Fővárosok védelme | kész | `city.js` |
+| 7.20 Párbaj az ászokkal | kész | `duel.js` |

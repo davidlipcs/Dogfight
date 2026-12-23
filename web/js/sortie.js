@@ -16,6 +16,7 @@ import { Mission } from './mission.js';
 import { StrikeMission } from './strike.js';
 import { RaidMission } from './raid.js';
 import { TOWNS } from './city.js';
+import { DuelMission } from './duel.js';
 import { SwarmMission, SWARM } from './swarm.js';
 import { RIVALS } from './aces.js';
 import { TankerMission, Refuel } from './tanker.js';
@@ -50,7 +51,7 @@ export class Sortie {
       this.setPhase('takeoff'); this.startMission();
       game.state.subBanner = 'KATAPULT: adj teljes gázt (Shift tartva, 100%), és a katapult kilő az orr felé  ·  utána húzd az orrot (S), G = futómű';
     } else if (m.quick && m.airborne && !m.heavy) {          // (a single mission: single.js)
-      game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false; this.startFight(); game.hud.message(m.kind === 'tank' ? 'A tartálygép előtted repül – menj mögé!' : 'Úton a cél felé – jó vadászatot!', 'good', 4, 'tow');
+      game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false; this.startFight(); game.hud.message(m.kind === 'duel' ? 'Párbaj – csak ti ketten' : m.kind === 'tank' ? 'A tartálygép előtted repül – menj mögé!' : 'Úton a cél felé – jó vadászatot!', 'good', 4, 'tow');
     } else if (m.quick && m.airborne) {
       // a bomber's sortie begins on the way: high up, its escort beside it (it took off hours ago)
       game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false;
@@ -176,7 +177,7 @@ export class Sortie {
   // the mission (and with it the flight standing next to you) exists from the start of the take-off
   startMission() {
     if (this.mission || this.drill) return;                  // a drill has no enemy
-    this.mission = new (this.m.kind === 'strike' && this.m.strike === 'scud' ? ScudMission : this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'tank' ? TankerMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' && this.m.raid && /^(il76|y20)$/.test(this.m.raid.type) ? ParaMission : this.m.kind === 'raid' && this.m.raid && this.m.raid.type === 'hunters' ? GuardMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
+    this.mission = new (this.m.kind === 'duel' ? DuelMission : this.m.kind === 'strike' && this.m.strike === 'scud' ? ScudMission : this.m.kind === 'strike' ? StrikeMission : this.m.kind === 'hunt' ? HuntMission : this.m.kind === 'tank' ? TankerMission : this.m.kind === 'raid' && this.m.raid && SWARM[this.m.raid.type] ? SwarmMission : this.m.kind === 'raid' && this.m.raid && /^(il76|y20)$/.test(this.m.raid.type) ? ParaMission : this.m.kind === 'raid' && this.m.raid && this.m.raid.type === 'hunters' ? GuardMission : this.m.kind === 'raid' || this.m.kind === 'escort' ? RaidMission : Mission)(this.g, { ...this.m, late: (this.m.late || 0) + (this.scramble ? this.t : 0), groundStart: !this.m.airborne, groundFlight: !this.carrier, embedded: true }, (r) => this.fightOver(r));          // (from the carrier: the flight is up already)
     this.mission.quiet = true;
   }
   startFight() {

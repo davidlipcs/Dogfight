@@ -21,6 +21,8 @@ import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU
 import { Grader, Incident, sheetHtml, scoreReply, gradeOf, INCIDENT_NAME } from './exam.js';
 import { story, drawPaper, loadImg, savePaper } from './newspaper.js';
 import { cityNear } from './landmarks.js';
+import { duelOf, RIVAL_DUEL } from './duel.js';
+import { taskStore } from './challenges.js';
 import { RIVAL, RIVALS, TAUNT, pickLine } from './aces.js';
 
 const $ = (id) => document.getElementById(id);
@@ -160,6 +162,20 @@ export class CareerMode {
   addNews(text) { (this.s.news = this.s.news || []).unshift(text); this.s.news = this.s.news.slice(0, 10); this.save(); }
   // the rival (aces.js RIVAL): first a cheeky intruder in peacetime, then the enemy ace who keeps coming back
   rival(side = 'ru') { const k = side === 'cn' ? 'rival2' : 'rival'; if (!this.s[k]) this.s[k] = { met: 0, downs: 0, wins: 0, out: false, type: RIVALS[side].jets[0] }; return this.s[k]; }
+  // twice shot down (or met often enough) he wants to settle it: the duels open on the map (duel.js)
+  duelsOpen() {
+    const w = this.war, out = []; if (!w || w.over) return out;
+    for (const side of ['ru', 'cn']) { const rv = this.s[side === 'cn' ? 'rival2' : 'rival']; if (!rv || rv.out || !atWar(w, w.player, side) || w.powers[side].out) continue; if (!rv.duel && (rv.downs >= 2 || rv.met >= 6)) rv.duel = w.day + 1; if (rv.duel && w.day >= rv.duel) out.push({ side, rv, A: RIVALS[side], D: duelOf(RIVAL_DUEL[side]), front: side === 'cn' ? 'taiwan' : 'hungary' }); }
+    return out;
+  }
+  duelOver(r, side, extra) {
+    const A = RIVALS[side], rv = this.rival(side), w = this.war; rv.met++;
+    if (r.won) {
+      rv.downs++; rv.out = true; rv.duel = null; this.award(`Nemezis: a ${A.name} legyőzve`); if (r.duel.honor) this.award('Lovagi párbaj'); if (window.game && window.game.research) window.game.research.add(400); w.powers[side].morale = Math.max(1, (w.powers[side].morale ?? 100) - 9);
+      extra.push(`Párbajban legyőzted a ${A.acc}! Kiugrott, elfogták – és azt üzente: „Te vagy a jobb pilóta.” +400 KP, az ellenség harci kedve megroppant.`); if (taskStore().grant(`ace:${A.id}`)) extra.push(`JUTALOM: a ${A.name} festése mostantól a te gépeden is lehet (hangár → festés).`);
+      this.addNews(`Legyőzték a „${A.acc}” – a párbajt egy ${this.s.nation === 'hu' ? 'magyar' : 'amerikai'} pilóta nyerte`);
+    } else { rv.wins++; rv.duel = w.day + 5; rv.asked = null; extra.push(r.status === 'ok' ? `A ${A.name} dolga elintézetlen maradt. Öt nap múlva újra vár rád.` : `A ${A.name} nyerte ezt a párbajt. Öt nap múlva újra vár – addig gyógyulj meg, és tanulj belőle!`); this.addNews(`Párbaj a frontok felett: ezúttal a „${A.name}” győzött`); }
+  }
   rivalGroup(line = undefined, side = 'ru') {
     const rv = this.rival(side), A = RIVALS[side];
     return { type: rv.type, n: 1, power: side, ace: A, aceLine: line === undefined ? (rv.met ? pickLine(TAUNT.back) : A.hello) : line, toughness: 1.35 + 0.15 * rv.downs };
@@ -630,6 +646,7 @@ export class CareerMode {
   // where it is flown: the real place on the Earth (world.js builds it).  The Air Force needs land for its base:
   // against ships at sea it flies from the nearest coast.
   placeOf(o) {
+    if (o.type === 'duel') { const [lat, lon, name] = duelOf(o.ace).at; return { lat, lon, name, site: null }; }
     const b = this.war.board, f = FRONTS.find((x) => x.id === o.front), r = o.raid ? b.raids.find((x) => x.id === o.raid) : null, u = o.unit ? unitOf(b, o.unit) : r ? unitOf(b, r.target) : null;
     let p = r && o.type === 'scud' ? { lon: r.from.lon, lat: r.from.lat } : u ? { lon: u.lon, lat: u.lat } : { lon: f.lon, lat: f.lat };
     if (u && (u.kind === 'fleet' || (u.kind === 'awacs' && !isLandAt(u.lon, u.lat))) && this.s.branch !== 'navy') p = coastNear(p.lon, p.lat) || p;
@@ -676,20 +693,20 @@ export class CareerMode {
     const raid = o.raid ? b.raids.find((q) => q.id === o.raid) : null;
     // a strike's target has fighters over it (none for a beginner's first ones, more at a base), a raid its escort
     const guard = strike ? Math.min(3, (rank < 1 ? (Math.random() < 0.4 ? 1 : 0) : rank < 3 ? 1 + R(2) : 2 + R(2)) + (o.type === 'airbase' && rank >= 1 ? 1 : 0) + (heavy ? 1 : 0)) : 0;
-    const red = o.type === 'tank' ? [] : o.type === 'intercept' && raid && isSwarm(raid.type) ? (rank >= 3 ? jets(1) : []) : o.type === 'intercept' && raid && raid.type === 'hunters' ? jets([3, 4, 5, 6, 7, 8, 8][rank]) : o.type === 'intercept' ? jets(rank >= 3 ? 3 : rank >= 1 ? 2 : 1) : o.type === 'escort' ? jets(3 + Math.min(3, rank)) : o.type === 'awacs' ? jets(rank < 1 ? 1 : rank < 3 ? 2 : 3) : strike ? (guard ? jets(guard) : []) : jets(nRed + (watched(b, o.front, foe) ? 1 : 0));          // (their radar plane sends one more)
+    const red = o.type === 'tank' || o.type === 'duel' ? [] : o.type === 'intercept' && raid && isSwarm(raid.type) ? (rank >= 3 ? jets(1) : []) : o.type === 'intercept' && raid && raid.type === 'hunters' ? jets([3, 4, 5, 6, 7, 8, 8][rank]) : o.type === 'intercept' ? jets(rank >= 3 ? 3 : rank >= 1 ? 2 : 1) : o.type === 'escort' ? jets(3 + Math.min(3, rank)) : o.type === 'awacs' ? jets(rank < 1 ? 1 : rank < 3 ? 2 : 3) : strike ? (guard ? jets(guard) : []) : jets(nRed + (watched(b, o.front, foe) ? 1 : 0));          // (their radar plane sends one more)
     // the Cobra comes back (a Russian front, from the second day): last in the list, so he may come with the reinforcements
-    const rv = RIVALS[foe] ? this.rival(foe) : null, withRival = o.type === 'air' && !!rv && !rv.out && w.day >= 2 && Math.random() < (rv.met ? 0.3 : 0.55);
+    const rv = RIVALS[foe] ? this.rival(foe) : null, withRival = o.type === 'air' && !!rv && !rv.out && !rv.duel && w.day >= 2 && Math.random() < (rv.met ? 0.3 : 0.55);
     if (withRival) red.push(this.rivalGroup(undefined, foe));
     // the plan changes in the air now and then (mission.js twists), and the way home is not always quiet
     const twist = o.type !== 'air' || x.scramble ? null : Math.random() < 0.42 ? (Math.random() < 0.5 ? 'bombers' : 'csar') : null;
     const rtbIncident = Math.random() < 0.22 ? ['fire', 'bird', 'leak'][R(3)] : null;
-    const blue = [], nBlue = o.type === 'tank' ? 0 : heavy ? 2 + (guard >= 3 ? 1 : 0) : strike ? (rank >= 1 ? 1 : 0) + (guard >= 3 ? 1 : 0) : o.type === 'escort' ? 1 + (rank >= 2 ? 1 : 0) : o.type === 'awacs' ? (rank >= 1 ? 1 : 0) : raid && raid.type === 'hunters' ? 1 + (rank >= 2 ? 1 : 0) + (rank >= 4 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
+    const blue = [], nBlue = o.type === 'tank' || o.type === 'duel' ? 0 : heavy ? 2 + (guard >= 3 ? 1 : 0) : strike ? (rank >= 1 ? 1 : 0) + (guard >= 3 ? 1 : 0) : o.type === 'escort' ? 1 + (rank >= 2 ? 1 : 0) : o.type === 'awacs' ? (rank >= 1 ? 1 : 0) : raid && raid.type === 'hunters' ? 1 + (rank >= 2 ? 1 : 0) + (rank >= 4 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
     const me = w.player; for (const t of pickTypes(w.powers[me].fleet, nBlue)) blue.push({ type: t === 'f22' && Math.random() < 0.5 ? 'f15' : t, n: 1, power: me, label: me === 'us' ? 'USAF' : 'NATO' });
     for (const id of Object.keys(POWERS)) if (id !== me && alliedWith(w, me, id) && f.sides.includes(id)) for (const t of pickTypes(w.powers[id].fleet, me === 'eu' ? 1 + R(2) : trustOf(w, me, id) >= 85 ? 4 : trustOf(w, me, id) >= 70 ? 3 : 2)) blue.push({ type: t, n: 1, power: id, label: POWERS[id].short });
     const role = rank < 1 ? 'wing' : 'lead';
     return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: this.bearingOf(o) + (strike || o.type === 'escort' || o.type === 'awacs' ? 0 : (Math.random() - 0.5) * 0.7), raid: raid ? { type: raid.type, n: raid.n, city: isBallistic(raid.type) ? null : (unitOf(b, raid.target) || {}).city || null } : null,
-      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : o.type === 'awacs' ? 'hunt' : o.type === 'tank' ? 'tank' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival, heavy,
-      scramble: !!x.scramble, flight: x.flight || this.planFlight(role) };
+      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'raid' : o.type === 'awacs' ? 'hunt' : o.type === 'tank' ? 'tank' : o.type === 'duel' ? 'duel' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival, heavy,
+      scramble: !!x.scramble, flight: o.type === 'duel' ? { leadId: null, wingIds: [] } : x.flight || this.planFlight(role) };
   }
   missionOf(ord, o, x = {}) {
     const b = this.war.board, u = o.unit ? unitOf(b, o.unit) : null, f = FRONTS.find((q) => q.id === o.front), sams = u ? b.units.filter((v) => v.kind === 'sam' && v.side === ord.foe && v !== u && v.hp > 30 && Math.hypot(v.lon - u.lon, (v.lat - u.lat) * 1.6) < 3.4).length : 0;
@@ -700,6 +717,7 @@ export class CareerMode {
       callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident, weather: weatherOf(this.war, o.front) };
     if (o.type === 'air' && !x.alert) { const c = cityNear(f.lat, f.lon, 20); if (c) m.over = [c.lat, c.lon]; }          // (the battle is over the capital)
     this.applyFlight(m, ord.flight);
+    if (o.type === 'duel') { const D = duelOf(o.ace); m.duel = D.id; m.role = 'lead'; m.blue = []; m.wingman = false; m.size = 0; m.airborne = true; m.tod = D.tod; m.weather = null; m.title = `Párbaj: ${D.ace.name}`; m.rtbIncident = null; if (D.ace.portrait) m.portraits.ace = portraitUrl(D.ace.portrait); }
     if (ord.rival) m.portraits.ace = portraitUrl((RIVALS[ord.foe] || RIVAL).portrait);
     return m;
   }
@@ -741,11 +759,13 @@ export class CareerMode {
     const score = this.s.sorties + this.s.kills * 2;
     while ((this.s.rank || 0) < 6 && score >= promoteAt[(this.s.rank || 0) + 1]) { this.s.rank = (this.s.rank || 0) + 1; extra.push(`ELŐLÉPTETÉS: ${RANKS[this.s.rank]}${this.s.rank === 2 ? ' – mostantól te választod a kísérőidet' : this.s.rank === 3 ? ' – mostantól te választod a helyet, az időpontot és a gépet' : this.s.rank === 4 ? ' – pilótákat küldhetsz ki' : this.s.rank === 5 ? ' – politikai döntések' : ''}`); }
     this.save();
-    if (r.rivalMet) {
+    if (r.duel) this.duelOver(r, RIVALS[foe] ? foe : 'ru', extra);
+    else if (r.rivalMet) {
       const side = RIVALS[foe] ? foe : 'ru', A = RIVALS[side], rv = this.rival(side); rv.met++;
       if (r.rivalDown) {
         rv.downs++;
-        if (rv.downs >= 3) { rv.out = true; this.award(`Nemezis: a ${A.name} legyőzve`); extra.push(`A ${A.acc} harmadszor is lelőtték – ezúttal a földön elfogták. Vége a párharcotoknak.`); this.addNews(`Elfogták a „${A.acc}” – az ${A.from} ász hadifogságba került`.replace('az kínai', 'a kínai')); }
+        if (rv.downs === 2) { rv.duel = this.war.day + 2; rv.type = A.jets[1]; extra.push(`${r.rivalBy === 'you' ? 'Másodszor is lelőtted' : 'A köteléked másodszor is lelőtte'} a ${A.acc}. Ejtőernyőről, rádión üzent: „Legközelebb csak te és én.” Két nap múlva párbajra hív – figyeld a térképet!`); this.addNews(`A „${A.name}” bosszút esküdött: párbajra hívja legyőzőjét`); }
+        else if (rv.downs >= 3) { rv.out = true; this.award(`Nemezis: a ${A.name} legyőzve`); extra.push(`A ${A.acc} harmadszor is lelőtték – ezúttal a földön elfogták. Vége a párharcotoknak.`); this.addNews(`Elfogták a „${A.acc}” – az ${A.from} ász hadifogságba került`.replace('az kínai', 'a kínai')); }
         else { rv.type = A.jets[1]; extra.push(r.rivalBy === 'you' ? `Lelőtted a ${A.acc} (${rv.downs}. alkalommal)! Katapultált – és vissza fog jönni.` : `A köteléked lelőtte a ${A.acc}. Katapultált.`); this.addNews(`Ismét lelőtték a „${A.acc}” (${rv.downs}. alkalommal)`); }
         if (r.rivalBy === 'you') this.award(A.award);
       } else if (r.rivalWon) { rv.wins++; extra.push(`A ${A.name} lelőtt. Ezt nem hagyhatod annyiban!`); this.addNews(`A „${A.name}” újabb amerikai gépet lőtt le`); }

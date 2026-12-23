@@ -986,6 +986,17 @@ Minden módban egyformán (az Arcade-ban is).
 * Egyedi küldetésként is választható: város, támadók fajtája, napszak. Új épületek: Királyi Vár, Nemzeti Stadion, Świętokrzyski híd, Varso Tower, Grand Hotel,
   Csang Kaj-sek-emlékcsarnok, Szivárvány híd, Tokió pályaudvar.
 
+### 6.43 Párbaj az ászokkal (`duel.js`)
+
+* `DUELS`: nyolc név szerinti ász (Pöröly, Szürke Farkas, Vörös Báró, Jégtigris, Vörös Sárkány, Kísértet, Jáde Tigris, Fekete Kobra), mindegyiknek saját gépe,
+  helye (Gibraltár, fjordok, Mont Blanc, Izland, Fuji, Grand Canyon, Taroko, Magas-Tátra) és napszaka. Egyedi küldetésként sorban nyílnak meg.
+* Menete (`DuelMission`, `DuelPilot`): szemből indultok, lőni csak az első keresztezés után szabad; radaros rakéta és erősítés nincs. 60%-nál a völgyekbe menekül,
+  27%-nál jön az utolsó roham. Szoros követésnél hirtelen fékez, a tolóerő-vektoros ászok kobrát csinálnak. 40 másodperc eredménytelen körözés után kiszáll a körből.
+  Egy találat legfeljebb 30%-ot visz, és egy szakaszhatáron nem léphet túl. Felül az ász ereje látszik (`#frontbar`).
+* A háborúban a riválist kétszeri lelövés (vagy hat találkozás) után csak párbajban lehet végleg legyőzni: kihívás ablak, ⚔ jel a térképen (`duelsOpen`, `duelBox`,
+  `duelOver`). Győzelem: +400 KP, az ellenség harci kedve −9; vereség után öt nappal újra kihív.
+* Jutalom: a legyőzött ász festése a saját gépre (`ACE_PAINTS`, `taskStore().grant('ace:…')`, festésszerkesztő külön sor).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1103,6 +1114,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/duel.js` | párbaj az ászokkal: a nyolc ász, a párbaj szakaszai, a völgyrepülés |
 | `js/city.js` | fővárosok védelme: célpontok, légvédelem, találatok, a városok szavai |
 | `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (rajzolás, éjszakai fények, Budapest) |
 | `js/landmarks2.js` | a többi világváros nevezetességei (Párizs, London, New York, Tokió…) |
@@ -1287,6 +1299,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 87 | Budapest 3D-ben | Országház, Lánchíd, Vár, hidak, bazilika a valódi helyükön, éjszakai kivilágítással; a magyar légi csata a főváros felett |
 | 88 | Világvárosok 3D-ben | tíz város valódi nevezetességei, felhőkarcolók éjjel világító ablakokkal; hét új hely a térképes listában |
 | 89 | Fővárosok védelme | Budapest, Varsó, Tajpej, Tokió a hadi térképen; bombázók és drónok a nevezetességek ellen, keresőfények, égő épületek |
+| 90 | Párbaj az ászokkal | nyolc ász sorban, szakaszos főellenfél-csata a hegyek között; a riválisok kihívása a hadi térképen; a legyőzött ász festése a tiéd |
 
 ---
 

@@ -116,6 +116,7 @@ export class Tasks {
     return this.data.ids.map((id, i) => ({ ...def(id), tier: TIERS[i], have: this.data.prog[i], done: this.data.done[i] }));
   }
   unlocked(id) { return this.data.unlocked.includes(id); }
+  grant(id) { if (this.unlocked(id)) return false; this.data.unlocked.push(id); this.save(); return true; }
   nextReward() { return REWARDS.find((r) => !this.unlocked(r.id)) || null; }
   // time until the next day's tasks, e.g. "7 ó 12 p"
   static untilTomorrow(now = new Date()) {

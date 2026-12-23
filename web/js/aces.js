@@ -18,6 +18,8 @@ export const RIVAL = { id: 'cobra', name: 'Fekete Kobra', en: 'Black Cobra', pil
 // ... and the one over the Pacific
 export const RIVAL_CN = { id: 'jade', name: 'Jáde Tigris', en: 'Jade Tiger', pilot: 'Lin ezredes', hello: 'Jade Tiger is listening. Show me what the famous Americans can do.',
   paint: { base: 0x2a5347, pattern: 'tiger', pc: 0x0e1714 }, portrait: { nation: 'cn', portrait: 2 }, acc: 'Jáde Tigrist', award: 'Tigrisvadász', from: 'kínai', jets: ['j20', 'j20'] };
+// what a beaten ace leaves you: his paint for your own jets (painterui.js; earned in duel.js)
+export const ACE_PAINTS = [...ACES, RIVAL, RIVAL_CN].map((a) => [`ace:${a.id}`, a.name, { under: -1, pc2: a.paint.pc, pc3: a.paint.pc2 || a.paint.pc, finish: 'satin', ...a.paint }]);
 export const RIVALS = { ru: RIVAL, cn: RIVAL_CN };
 
 // what an ace says on the radio (English, like everything on the radio)

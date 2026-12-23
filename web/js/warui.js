@@ -15,7 +15,7 @@ export const jetName = (k) => JET[k] || String(k).toUpperCase();
 const MONTHS = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
 export const warDate = (day) => { const d = new Date(Date.UTC(2027, 2, 1 + day)); return `${d.getUTCFullYear()}. ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}.`; };
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const NEWS_V = 4;
+const NEWS_V = 5;
 const pic = (t) => { const p = `war/m_${t}.jpg`; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`; };
 const SHORT = { baltic: 'Baltikum', poland: 'Lengyel határ', blacksea: 'Fekete-tenger', arctic: 'Északi-fok', hungary: 'Kárpátok', alaska: 'Bering-szoros', taiwan: 'Tajvani-szoros', scs: 'Dél-kínai-tenger', japan: 'Japán-tenger', siberia: 'Amur', atlantic: 'Izland', india: 'Himalája' };
 
@@ -44,7 +44,7 @@ export class WarUI {
     for (const t of root.querySelectorAll('[data-tab]')) t.onclick = () => this.showTab(t.dataset.tab);
     this.$('.wm-news').onclick = () => this.showTab('res');
     const q = (() => { try { return JSON.parse(localStorage.getItem('dogfight-settings') || '{}').quality; } catch (e) { return null; } })() || 'high';
-    this.map = new WarMap(this.$('.wm-view'), { war: this.w, quality: q, onPick: (s, at) => this.onPick(s, at), frontMark: (f) => this.frontMark(f), onFx: (n) => this.onFx(n), onBoom: (k) => this.boom(k) });
+    this.map = new WarMap(this.$('.wm-view'), { war: this.w, quality: q, onPick: (s, at) => this.onPick(s, at), frontMark: (f) => this.frontMark(f), onFx: (n) => this.onFx(n), onBoom: (k) => this.boom(k), duels: () => this.cm.duelsOpen() });
     window.dogfightWarMap = this;
     try { await this.map.load((p) => { const i = this.root && this.$('.wm-load .bar i'); if (i) i.style.width = `${Math.round(p * 100)}%`; }); } catch (e) {
       console.error(e);
@@ -91,6 +91,7 @@ export class WarUI {
     if (cm.s.alert) { this.showAlert(); return; }
     if (cm.s.hospital || cm.s.pow) { this.away(); return; }
     if (rep || first) { const o = this.b.order; if (o && !o.done) this.select(o.unit ? { unit: o.unit } : o.raid ? { raid: o.raid } : { front: o.front }, { fly: !!rep || !this.lastView }); }
+    { const q = cm.s.seenMap && cm.duelsOpen().find((x) => !x.rv.asked); if (q) { q.rv.asked = this.w.day; cm.s.newsV = NEWS_V; cm.save(); this.duelBox(q.side); return; } }
     if (!cm.s.seenMap) { cm.s.seenMap = true; cm.s.newsV = NEWS_V; cm.save(); this.help(); } else if ((cm.s.newsV || 0) < NEWS_V) { cm.s.newsV = NEWS_V; cm.save(); this.whatsNew(); }
   }
   wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -193,7 +194,7 @@ export class WarUI {
     return `<h4>Hadműveletek <small>(három küldetés, nagy csapás a végén · +${OP_KP} KP)</small></h4><div class="wm-ops">${L.map((o, i) => `<div><h5>${OPS[o.key].icon} ${OPS[o.key].name}</h5><p>${OPS[o.key].why}</p>${list(o, -1)}<button type="button" class="wm-opgo" data-op="${i}">Hadművelet indítása</button></div>`).join('')}</div>`;
   }
   // ------------------------------------------------------------------ choosing something on the map
-  onPick(sel) { if (this.busy) return; this.sound('rclick', 0.4); this.select(sel, { fly: !!(sel && (sel.front || this.map.view.dist > 60)) }); }
+  onPick(sel) { if (this.busy) return; if (sel && sel.duel) { this.duelBox(sel.duel); return; } this.sound('rclick', 0.4); this.select(sel, { fly: !!(sel && (sel.front || this.map.view.dist > 60)) }); }
   select(sel, o = {}) {
     this.sel = sel; this.opt = 0; this.map.select(sel);
     if (this.tab !== 'map') this.showTab('map');
@@ -350,6 +351,18 @@ export class WarUI {
     this.$('#wm-stay').onclick = () => { clearInterval(this.alertT); el.hidden = true; cm.s.alert = null; cm.skipAlert(a); this.after(); };
   }
 
+  // a rival's challenge (duel.js)
+  duelBox(side) {
+    const cm = this.cm, q = cm.duelsOpen().find((x) => x.side === side), el = this.$('.wm-alert'); if (!q) return; const { A, D, rv } = q, free = (cm.s.rank || 0) >= 3, mine = cm.fleetJet(), jets = (this.w.player === 'eu' ? ['gripen', 'typhoon', 'rafale', 'f16'] : ['f16', 'f15', 'f22', 'f35', 'fa18']).filter((k) => k === mine || (free && (this.w.powers[this.w.player].fleet[k] || 0) > 0)), jet = free && jets.includes(this.pick.jet) ? this.pick.jet : mine, o = { type: 'duel', ace: D.id, front: q.front, foe: side };
+    this.select(null); this.map.flyTo(D.at[1], D.at[0] - 1.2, 26, 0.9); el.className = 'wm-alert calm duel'; el.hidden = false; if (!this.duelRung) { this.duelRung = true; this.sound('caution', 0.35); }
+    el.innerHTML = `<div class="wm-box wm-duelbox"><img src="${portraitUrl(A.portrait)}" alt=""><div><h2>⚔ A ${A.name} kihívott!</h2><p>„${rv.wins > 0 ? 'Egyszer már legyőztelek. Gyere, próbáld meg újra!' : side === 'cn' ? 'Kétszer voltál szerencsés. Most csak te és én – rakéták nélkül, messziről.' : 'Kétszer estem miattad az ejtőernyőbe. Harmadszor nem fogok. Csak te és én.'}”</p>
+      <p class="wm-line"><b>${D.at[2]}</b> · ${D.tod === 'night' ? 'éjjel' : 'napnyugtakor'} · ${esc(A.pilot)}, ${A.jets[1] === 'su57' ? 'Szu–57' : 'J–20'}</p><ul><li>Szemből indultok, <b>az első keresztezés előtt tilos lőni</b>.</li><li>Csak gépágyú és hőkövető rakéta, erősítés nincs.</li><li>Ha nyersz, a háborúnak ez a fejezete véget ér – és a festése a tiéd.</li></ul>
+      ${jets.length > 1 ? `<div class="wm-jets">${jets.map((k) => `<button type="button" data-dj="${k}" class="${k === jet ? 'on' : ''}">${jetName(k)}</button>`).join('')}</div>` : ''}
+      <div class="buttons"><button type="button" class="wm-go" id="wm-duel1">Elfogadom</button><button type="button" class="small" id="wm-duel0">Még nem</button></div></div></div>`;
+    for (const x of el.querySelectorAll('[data-dj]')) x.onclick = () => { this.pick.jet = x.dataset.dj; this.duelBox(side); };
+    this.$('#wm-duel0').onclick = () => { el.hidden = true; el.className = 'wm-alert calm'; };
+    this.$('#wm-duel1').onclick = () => { el.hidden = true; this.sound('squelch', 0.4); cm.flyWar(o, { quick: true, jet: free ? jet : null }); };
+  }
   // ------------------------------------------------------------------ the tabs
   showTab(t) {
     if (this.busy) return;
@@ -404,7 +417,7 @@ export class WarUI {
   rivalsHtml() {
     const s = this.cm.s, L = [['ru', s.rival], ['cn', s.rival2]].filter(([, r]) => r && r.met);
     if (!L.length) return '';
-    return `<h4>Riválisaid</h4><div class="wm-rivals">${L.map(([k, r]) => { const A = RIVALS[k]; return `<div class="${r.out ? 'out' : ''}"><img src="${portraitUrl(A.portrait)}" alt=""><b>${A.name}</b><small>${A.pilot} · ${r.out ? 'hadifogságban' : A.jets[Math.min(1, r.downs)] === 'su57' ? 'Szu–57' : A.jets[Math.min(1, r.downs)] === 'su35' ? 'Szu–35' : 'J–20'}</small><span>találkozás: ${r.met} · lelőttétek: ${r.downs} · ő téged: ${r.wins}</span></div>`; }).join('')}</div>`;
+    return `<h4>Riválisaid</h4><div class="wm-rivals">${L.map(([k, r]) => { const A = RIVALS[k]; return `<div class="${r.out ? 'out' : ''}"><img src="${portraitUrl(A.portrait)}" alt=""><b>${A.name}</b><small>${A.pilot} · ${r.out ? 'hadifogságban' : r.duel ? 'párbajra hív' : A.jets[Math.min(1, r.downs)] === 'su57' ? 'Szu–57' : A.jets[Math.min(1, r.downs)] === 'su35' ? 'Szu–35' : 'J–20'}</small><span>találkozás: ${r.met} · lelőttétek: ${r.downs} · ő téged: ${r.wins}</span></div>`; }).join('')}</div>`;
   }
   resHtml() {
     const cm = this.cm, s = cm.s, w = this.w, b = this.b, st = b.stars || {}, sum = Object.values(st).reduce((x, y) => x + y, 0);
@@ -423,6 +436,7 @@ export class WarUI {
       <li>🛰 <b>AWACS-gépek</b> köröznek az ellenséges frontok mögött: lopakodj oda, és lődd le őket. A mi <b>E–3-asainkat</b> pedig te védheted meg.</li>
       <li>🚀 <b>Ballisztikusrakéta-indítók</b> készülnek a frontok mögött: üsd ki őket, mielőtt lőnek – és hazafelé egy <b>tartálygépről</b> tankolhatsz is.</li>
       <li>🏙 <b>Fővárosok</b> a térképen: Budapest, Varsó, Tajpej és Tokió felé bombázók és drónok indulnak. Védd meg az Országházat, a Lánchidat és a többi nevezetességet!</li>
+      <li>⚔ <b>Párbaj:</b> akit kétszer lelősz a riválisaid közül, az kihív – csak ti ketten, a hegyek között.</li>
       <li>🚁 A csatákban <b>harci helikopterek</b> is részt vesznek.</li>
       <li>💣 Csapásra főhadnagytól <b>bombázóval</b> is mehetsz (B–2, B–21, B–1B, B–52), és be is ülhetsz a pilótafülkéjébe.</li></ul>
       <div class="buttons"><button type="button" class="primary" id="wm-ok">Lássuk!</button></div></div>`;
