@@ -114,3 +114,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.7 Drónraj, AWACS-vadászat | kész | rajtámadások a térképen, `SwarmMission`, `HuntMission`, új modellek |
 | 7.8 Légideszant, helikopterek | kész | `ParaMission`, `HeloPilot`, új modellek |
 | 7.9 Hadműveletek | kész | `ops.js`: három küldetésből álló műveletek |
+| 7.10 Egyedi küldetés | kész | `single.js`: háborús küldetések a főmenüből |

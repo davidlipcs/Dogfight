@@ -1,0 +1,106 @@
+// Single missions of the war, without a career: pick a kind, a jet, a time of day and how hard it should be, and you are
+// in the air on the way there (main menu: "Egyedi küldetés").  It borrows the career's machinery (careermode.js) with a
+// war of its own in memory; only the stars are kept (dogfight-single).
+import { CareerMode } from './careermode.js';
+import { newWar, FRONTS } from './campaign.js';
+import { loadGeo, boardOf, optionsFor } from './warboard.js';
+import { MISSIONS, starsOf, HEAVY_US, textOf, swarmGoals, isStrike } from './warmissions.js';
+import { AIRCRAFT } from './specs.js';
+
+const KEY = 'dogfight-single', $ = (id) => document.getElementById(id), KP = 60;
+// key: { name, icon, pic, type (warmissions.js), raid: [who, side, how many], text }
+export const KINDS = [
+  { key: 'air', name: 'Légi csata', icon: '✈', pic: 'air', type: 'air', text: 'Vadászok egymás ellen a front felett.' },
+  { key: 'geran', name: 'Drónraj', icon: '🛸', pic: 'geran', type: 'intercept', raid: ['geran', 'ru', 14], text: '14 drón és robotrepülő tart a bázisodra.' },
+  { key: 'cruise', name: 'Robotrepülők', icon: '🚀', pic: 'kh101', type: 'intercept', raid: ['kh101', 'ru', 8], text: 'Száz méteren, gyorsan: vágj eléjük!' },
+  { key: 'bombers', name: 'Bombázók elfogása', icon: '🚨', pic: 'intercept', type: 'intercept', raid: [null, null, 3], text: 'Állítsd meg őket, mielőtt ledobják a bombáikat.' },
+  { key: 'drop', name: 'Légideszant', icon: '🪂', pic: 'drop', type: 'intercept', raid: ['il76', 'ru', 4], text: 'Négy szállítógép tele ejtőernyősökkel.' },
+  { key: 'awacs', name: 'AWACS-vadászat', icon: '🛰', pic: 'awacs', type: 'awacs', text: 'Lopakodj oda alacsonyan, és vakítsd el őket.' },
+  { key: 'escort', name: 'Bombázók kísérése', icon: '🛡', pic: 'escort', type: 'escort', raid: ['own', 'us', 3], text: 'Hozd célba és haza a mieinket.' },
+  { key: 'cas', name: 'Csapattámogatás', icon: '🛡', pic: 'cas', type: 'cas', text: 'Tankcsata helikopterekkel: segíts a mieinknek!' },
+  { key: 'army', name: 'Csapás a hadoszlopra', icon: '💥', pic: 'army', type: 'army', text: 'Harckocsik és teherautók az úton.' },
+  { key: 'airbase', name: 'Légibázis támadása', icon: '💥', pic: 'airbase', type: 'airbase', text: 'Parkoló bombázók, hangárok, erős légvédelem.' },
+  { key: 'sead', name: 'Légvédelem lerombolása', icon: '📡', pic: 'sead', type: 'sead', text: 'HARM rakétával a radarok ellen.' },
+  { key: 'factory', name: 'Gyárbombázás', icon: '🏭', pic: 'factory', type: 'factory', text: 'Nagy csarnokok mélyen a hátországban.' },
+  { key: 'naval', name: 'Tengeri csapás', icon: '⚓', pic: 'naval', type: 'naval', text: 'Hordozóról egy ellenséges kötelék ellen.' },
+];
+const JETS = ['f16', 'fa18', 'f15', 'f22', 'f35', 'gripen', 'typhoon', 'rafale', 'su35', 'su57', 'mig29', 'j20'], TODS = [['day', '☀ nappal'], ['overcast', '☁ borult'], ['sunset', '🌅 alkony'], ['night', '🌙 éjjel']], HARD = [['könnyű', 0], ['közepes', 2], ['nehéz', 4]];
+const pic = (t) => { const p = `war/m_${t}.jpg`; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`; };
+
+export class SingleMissions extends CareerMode {
+  constructor(launch, o = {}) { super(launch); this.research = o.research; this.onClose = o.onClose; }
+  // nothing of the real career is read or written
+  load() { this.s = null; this.roster = null; this.war = null; this.pickd = { jet: 'f16', tod: 'day', hard: 2, ground: false }; try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); this.best = d.stars || {}; Object.assign(this.pickd, d.pick || {}); } catch (e) { this.best = {}; } }
+  save() {}
+  keep() { try { localStorage.setItem(KEY, JSON.stringify({ stars: this.best, pick: this.pickd })); } catch (e) { /* private mode */ } }
+  open() { $('menu').hidden = true; const q = $('quick'); if (q) q.hidden = true; this.list(); }
+  render() { this.list(); }
+  warRoom() { this.list(); }
+  row(n) { return `<span class="st-stars">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</span>`; }
+  // ------------------------------------------------------------------ the list, and one mission's card
+  list() {
+    this.kind = null; const sum = KINDS.reduce((n, k) => n + (this.best[k.key] || 0), 0);
+    this.frame(`<h1>Egyedi küldetés</h1><p class="hint">A 3. világháború küldetései karrier nélkül: válassz egyet, és pár másodperc múlva a levegőben vagy. Összesen ${sum} / ${KINDS.length * 3} ★ · minden új csillag ${KP} KP.</p>
+      <div class="sm-grid">${KINDS.map((k, i) => `<button type="button" data-k="${i}"><img src="${pic(k.pic)}" alt="" onerror="this.remove()"><b>${k.icon} ${k.name}</b><small>${k.text}</small>${this.row(this.best[k.key] || 0)}</button>`).join('')}</div>`, 'Egyedi küldetés');
+    for (const x of this.root.querySelectorAll('[data-k]')) x.onclick = () => this.card(KINDS[Number(x.dataset.k)]);
+  }
+  card(k) {
+    this.kind = k; const P = this.pickd, strike = isStrike(k.type), heavy = strike && k.type !== 'naval' && k.type !== 'cas' ? Object.keys(HEAVY_US) : [], jets = k.type === 'naval' ? ['fa18', 'f35'] : JETS;
+    if (!jets.includes(P.jet) && !heavy.includes(P.jet)) P.jet = k.type === 'naval' ? 'fa18' : 'f16';
+    const M = k.raid && k.raid[0] && k.type === 'intercept' ? { goals: swarmGoals(k.raid[0]) } : MISSIONS[k.type], chip = (a, v, t, on) => `<button type="button" data-${a}="${v}" class="${on ? 'on' : ''}">${t}</button>`, big = !!HEAVY_US[P.jet];
+    this.frame(`<div class="sm-card"><div class="sm-hero"><img src="${pic(k.pic)}" alt=""><h1>${k.icon} ${k.name}</h1></div><p>${k.text}</p>
+      <ul class="sm-goals">${M.goals.map((g, i) => `<li class="${i < (this.best[k.key] || 0) ? 'got' : ''}">★ ${g}</li>`).join('')}</ul>
+      <h3>Gép</h3><div class="sm-chips">${jets.map((j) => chip('j', j, AIRCRAFT[j].short || AIRCRAFT[j].name, j === P.jet)).join('')}</div>
+      ${heavy.length ? `<h3>Vagy bombázó</h3><div class="sm-chips">${heavy.map((j) => chip('j', j, AIRCRAFT[j].name, j === P.jet)).join('')}</div>${big ? `<p class="hint">${HEAVY_US[P.jet]}</p>` : ''}` : ''}
+      <div class="sm-two"><div><h3>Nehézség</h3><div class="sm-chips">${HARD.map(([t, v]) => chip('h', v, t, v === P.hard)).join('')}</div></div><div><h3>Napszak</h3><div class="sm-chips">${TODS.map(([v, t]) => chip('t', v, t, v === P.tod)).join('')}</div></div></div>
+      <div class="sm-chips">${chip('g', 0, 'a levegőben indulok', !P.ground)}${chip('g', 1, k.type === 'naval' ? 'katapulttal' : 'felszállással', P.ground)}</div>
+      <div class="buttons sm-foot"><button type="button" class="primary" id="sm-go">▶ Indulás</button><button type="button" id="sm-back">◀ Másik küldetés</button></div></div>`, 'Egyedi küldetés');
+    const on = (a, f) => { for (const x of this.root.querySelectorAll(`[data-${a}]`)) x.onclick = () => { f(x.dataset[a]); this.keep(); const y = this.root.scrollTop; this.card(k); this.root.scrollTop = y; }; };
+    on('j', (v) => { P.jet = v; }); on('h', (v) => { P.hard = Number(v); }); on('t', (v) => { P.tod = v; }); on('g', (v) => { P.ground = v === '1'; });
+    $('sm-back').onclick = () => this.list(); $('sm-go').onclick = () => this.start(k);
+  }
+  // ------------------------------------------------------------------ a war for one sortie
+  async start(k) {
+    const go = $('sm-go'); if (go) { go.disabled = true; go.textContent = 'Eligazítás…'; }
+    try { await loadGeo(); } catch (e) { if (go) { go.disabled = false; go.textContent = '▶ Indulás'; } const q = document.createElement('p'); q.className = 'hint'; q.textContent = 'Nem sikerült betölteni a térkép adatait.'; this.root.querySelector('.card').appendChild(q); return; }
+    const P = this.pickd, real = window.dogfightCareerMode && window.dogfightCareerMode.s, navy = k.type === 'naval';
+    this.s = { name: (real && real.name) || 'Pilóta', callsign: (real && real.callsign) || 'VIPER', nation: 'us', branch: navy ? 'navy' : 'af', jet: navy ? 'fa18' : 'f16', rank: P.hard, sorties: 0, kills: 0, awards: [], alive: true, qra: 0, radio: [], lessons: ['radio1', 'radio2', 'radio3', 'radio4', 'radio5', 'radio6', 'radio7'], stage: 'ww3', logbook: [{}], fullSorties: 1, wings: true, portrait: (real && real.portrait) || 0 };
+    this.war = newWar('us', Math.floor(Math.random() * 1e9)); this.war.started = true; this.war.day = 1; this.roster = null; const b = boardOf(this.war); this.ensureRoster();
+    const o = this.option(k, b); if (!o) { this.list(); return; }
+    this.kind = k; this.keep();
+    this.flyWar(o, { quick: true, tod: P.tod, jet: P.jet, ground: P.ground });
+  }
+  option(k, b) {
+    const R = (L) => L[Math.floor(Math.random() * L.length)], me = 'us', foes = b.units.filter((u) => u.side === 'ru' || u.side === 'cn');
+    if (k.type === 'air') { const f = R(['poland', 'baltic', 'arctic', 'blacksea', 'taiwan', 'scs']); return { type: 'air', front: f, foe: f === 'taiwan' || f === 'scs' ? 'cn' : 'ru' }; }
+    if (k.raid) {
+      const own = k.type === 'escort', side = own ? me : k.raid[1] || R(['ru', 'cn']), t = R(b.units.filter((u) => u.kind === 'airbase' && u.front && (own ? u.side === 'ru' : u.side === me && ((FRONTS.find((f) => f.id === u.front) || {}).sides || []).includes(side))));
+      if (!t) return null; const from = b.units.filter((u) => u.kind === 'airbase' && u.side === side).sort((x, y) => Math.hypot(x.lon - t.lon, x.lat - t.lat) - Math.hypot(y.lon - t.lon, y.lat - t.lat))[0];
+      const type = own ? R(['b52', 'b1b', 'b2']) : k.raid[0] ? (side === 'cn' ? { geran: 'cj20', kh101: 'cj20', il76: 'y20' }[k.raid[0]] : k.raid[0]) : side === 'cn' ? R(['h6', 'h20']) : R(['tu95', 'tu22m', 'tu160']);
+      b.raids = [{ id: 9001, side, type, n: k.raid[2], from: { lon: from.lon, lat: from.lat, name: from.name }, to: { lon: t.lon, lat: t.lat }, target: t.id, tside: t.side, tname: t.name, front: t.front, eta: 1, total: 2, day: this.war.day, held: own }];
+      return { type: k.type, raid: 9001, front: t.front, foe: own ? t.side : side };
+    }
+    const L = foes.flatMap((u) => optionsFor(this.war, u)).filter((x) => x.type === k.type); if (L.length) return R(L);
+    // no company of ours stands near one of theirs: a battalion of theirs that comes at us
+    if (k.type === 'cas') { const u = R(foes.filter((x) => x.kind === 'army')); return u ? { type: 'cas', unit: u.id, front: u.front, foe: u.side } : null; }
+    return null;
+  }
+  missionOf(ord, o, x = {}) {
+    const m = super.missionOf(ord, o, x); m.single = true; m.twist = null; m.rtbIncident = null; m.weather = null;
+    if (!x.ground && !m.heavy) { m.airborne = true; m.airDist = o.type === 'awacs' ? 37000 : m.kind === 'raid' || m.kind === 'hunt' ? 24000 : 27000; m.airAlt = o.type === 'awacs' ? 700 : o.type === 'cas' || o.type === 'army' ? 3200 : m.raid && textOf(this.war, o).icon === '🛸' ? 1600 : 4200; }
+    return m;
+  }
+  handleFate() {} saveLog() {}
+  afterWarMission(m, foe, r) {
+    const k = this.kind, W = m.war || {}, st = starsOf(W.type || 'air', r), was = this.best[k.key] || 0, up = Math.max(0, st.n - was), kp = up * KP; void foe;
+    if (up) { this.best[k.key] = st.n; this.keep(); if (this.research) this.research.add(kp); }
+    this.stopFlight(); $('menu').hidden = true;
+    const goals = m.raid && k.raid && k.raid[0] && k.type === 'intercept' ? swarmGoals(m.raid.type) : MISSIONS[k.type].goals, fate = r.status === 'ejected' ? 'Katapultáltál, a mentők kihoztak.' : r.status === 'shot_down' ? 'Lelőttek.' : '', more = r.dronesDown ? `${r.dronesDown} támadót lőttetek le (te: ${r.dronesMine || 0}), ${r.bombersThrough || 0} jutott át.` : r.targets ? `Megsemmisített célok: ${r.destroyed} / ${r.targets}.` : r.bombers ? `${r.bombersThrough || 0} / ${r.bombers} jutott át.` : '';
+    this.frame(`<h1>${k.name}: ${r.won ? 'SIKER' : 'nem sikerült'}</h1><div class="st-big">${this.row(st.n)}</div>
+      <ul class="sm-goals">${goals.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul><p>${fate} ${more}</p>
+      <div class="stats"><div class="stat"><b>${r.kills || 0}</b><span>légi győzelem</span></div><div class="stat"><b>${(r.blueLost || []).length}</b><span>saját veszteség</span></div><div class="stat"><b>${kp ? `+${kp}` : '0'}</b><span>KP</span></div></div>
+      <div class="buttons"><button type="button" class="primary" id="sm-again">↻ Újra</button><button type="button" id="sm-list">Másik küldetés</button></div>`, 'Egyedi küldetés · jelentés');
+    const home = async (then) => { this.root.hidden = true; if (window.dogfightLobby) await window.dogfightLobby(); $('menu').hidden = true; const q = $('quick'); if (q) q.hidden = true; then(); };
+    $('sm-again').onclick = () => home(() => { this.root.hidden = false; this.card(k); }); $('sm-list').onclick = () => home(() => { this.root.hidden = false; this.list(); });
+  }
+}

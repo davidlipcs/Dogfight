@@ -35,6 +35,7 @@ import { Carrier, DECK_Z } from './carrier.js';
 import { buildWorld, PLACES } from './world.js';
 import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
+import { SingleMissions } from './single.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
 import { pilotCard, jetCard } from './showcase.js';
@@ -2779,6 +2780,9 @@ async function boot() {
   const careerMode = new CareerMode(launch);
   careerMode.onClose = () => goLobby();
   window.dogfightCareerMode = careerMode;
+  // the war's missions without a career (single.js)
+  const single = window.dogfightSingle = new SingleMissions(launch, { research, onClose: () => goLobby() });
+  for (const id of ['open-single', 'q-single']) { const el = $(id); if (el) el.addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } single.open(); }); }
   // the story (story.js): eight chapters with a briefing, stars and KP
   const story = window.dogfightStory = new Story({ launch, research, onClose: () => goLobby() });
   const openStory = () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } story.open(); };

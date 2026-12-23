@@ -318,6 +318,11 @@
   #story-screen { z-index: 20; background: linear-gradient(90deg, rgba(5,9,12,.94) 0, rgba(5,9,12,.9) 560px, rgba(5,9,12,0) 62%); place-items: safe center start; padding-left: max(16px, 3vw); }
   #story-screen.solid { background: rgba(5,9,12,.96); place-items: safe center; padding-left: 16px; }
   #story-screen .st-card { width: min(560px, 100%); background: transparent; border: 0; box-shadow: none; }
+  .sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 10px; margin-top: 12px; } .sm-grid button { position: relative; display: grid; gap: 2px; text-align: left; padding: 92px 11px 9px; overflow: hidden; background: #0e171e; border: 1px solid #33424d; border-radius: 7px; cursor: pointer; color: #dfe8ee; } .sm-grid button:hover, .sm-grid button:focus-visible { border-color: #ffc840; }
+  .sm-grid img { position: absolute; left: 0; top: 0; width: 100%; height: 88px; object-fit: cover; } .sm-grid b { font: 600 16px var(--display); letter-spacing: .02em; } .sm-grid small { text-transform: none; letter-spacing: 0; font-family: var(--body, inherit); font-weight: 400; font-size: 12.5px; color: #a9b8c1; min-height: 32px; } .sm-grid .st-stars i { font-size: 15px; }
+  .sm-hero { position: relative; height: 150px; margin: 6px 0 8px; border-radius: 7px; overflow: hidden; } .sm-hero img { width: 100%; height: 100%; object-fit: cover; } .sm-hero h1 { position: absolute; left: 14px; bottom: 6px; margin: 0; text-shadow: 0 2px 8px #000; }
+  .sm-goals { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 3px; font-size: 13.5px; color: #a9b8c1; } .sm-goals .got { color: #ffd76a; } .sm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } .sm-chips button { padding: 6px 11px; font: 600 13px var(--display); color: #cfdae1; background: rgba(255,255,255,.05); border: 1px solid #3a4b57; border-radius: 5px; cursor: pointer; } .sm-chips .on { color: #ffd76a; border-color: #ffc840; background: rgba(255,200,64,.12); }
+  .sm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 18px; } .sm-card h3 { margin: 9px 0 2px; font-size: 14px; color: #90a2ad; } .sm-card p { margin: 4px 0; } .sm-foot { position: sticky; bottom: -1px; padding: 10px 0 4px; background: linear-gradient(transparent, #0f171d 30%); } @media (max-height: 520px) { .sm-foot { position: static; } .sm-hero { height: 84px; } .sm-hero h1 { font-size: 26px; } }
   .st-list { display: grid; gap: 6px; margin: 10px 0; }
   .st-ch { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 8px 12px; }
   .st-ch small { grid-column: 1 / -1; color: #8fa; font-weight: 400; }
@@ -329,7 +334,7 @@
   .st-story { font-size: 16px; line-height: 1.5; border-left: 3px solid #62d9ff; padding-left: 12px; }
   @media (max-width: 980px), (max-aspect-ratio: 6/5) { #story-screen { background: rgba(5,9,12,.92); place-items: safe center; padding-left: 16px; } }
   #career-screen, #gearup { z-index: 20; background: rgba(5, 9, 12, 0.88); }
-  #career-screen .cr-card, #gearup .card.wide { width: min(1040px, 100%); }
+  #career-screen .cr-card, #gearup .card.wide { box-sizing: border-box; width: min(1092px, 100%); }
   .cr-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .cr-head { display: flex; gap: 18px; align-items: center; }
   .cr-head img { width: 112px; height: 112px; object-fit: cover; border-radius: 6px; border: 1px solid var(--panel-edge); }
@@ -650,6 +655,7 @@
     <div class="buttons"><button type="button" class="small" id="to-quick">◀ Egyszerű kezdés</button><button type="button" class="shopbtn" id="open-hangar">🛒 Hangár / Shop</button><span class="hint" id="menu-credits" style="align-self:center"></span></div>
     <div id="menu-tasks"></div>
     <div class="tut-cta">
+      <button id="open-single" style="border-color:#ff8a70;color:#ff8a70">🎯 Egyedi küldetés</button>
       <button id="open-story" style="border-color:#62d9ff;color:#62d9ff">🎬 Történet</button>
       <span>Nyolc bevetés egy rövid háborúból: eligazítás, átvezető jelenet, csillagok és KP.</span>
     </div>
@@ -954,7 +960,7 @@
       <div><kbd>X</kbd><span>flare, ha rakéta jön rád</span></div>
     </div>
     <label class="qassist"><input type="checkbox" id="q-assist"> Könnyű irányítás <span class="hint">– nem csapódsz a földbe, a gáz és a célzás magától megy</span></label>
-    <div class="qfoot"><button type="button" class="small" id="q-story">🎬 Történet</button><button type="button" class="small" id="q-menu">⚙ Teljes menü</button><span>karrier, mind a 17 gép, hangár, versenyek, világtérkép</span>
+    <div class="qfoot"><button type="button" class="small" id="q-single">🎯 Küldetések</button><button type="button" class="small" id="q-story">🎬 Történet</button><button type="button" class="small" id="q-menu">⚙ Teljes menü</button><span>karrier, mind a 17 gép, hangár, versenyek, világtérkép</span>
       <label><input type="checkbox" id="q-skip"> legközelebb rögtön a teljes menü</label></div>
   </div>
 <aside id="q-show" aria-label="A pilótád és a géped"><div id="q-pilot"></div><div id="q-jet"></div></aside>

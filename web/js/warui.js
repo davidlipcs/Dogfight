@@ -14,6 +14,7 @@ export const jetName = (k) => JET[k] || String(k).toUpperCase();
 const MONTHS = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
 export const warDate = (day) => { const d = new Date(Date.UTC(2027, 2, 1 + day)); return `${d.getUTCFullYear()}. ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}.`; };
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NEWS_V = 1;
 const pic = (t) => { const p = `war/m_${t}.jpg`; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`; };
 const SHORT = { baltic: 'Baltikum', poland: 'Lengyel határ', blacksea: 'Fekete-tenger', arctic: 'Északi-fok', hungary: 'Kárpátok', alaska: 'Bering-szoros', taiwan: 'Tajvani-szoros', scs: 'Dél-kínai-tenger', japan: 'Japán-tenger', siberia: 'Amur', atlantic: 'Izland', india: 'Himalája' };
 
@@ -89,7 +90,7 @@ export class WarUI {
     if (cm.s.alert) { this.showAlert(); return; }
     if (cm.s.hospital || cm.s.pow) { this.away(); return; }
     if (rep || first) { const o = this.b.order; if (o && !o.done) this.select(o.unit ? { unit: o.unit } : o.raid ? { raid: o.raid } : { front: o.front }, { fly: !!rep || !this.lastView }); }
-    if (!cm.s.seenMap) { cm.s.seenMap = true; cm.save(); this.help(); }
+    if (!cm.s.seenMap) { cm.s.seenMap = true; cm.s.newsV = NEWS_V; cm.save(); this.help(); } else if ((cm.s.newsV || 0) < NEWS_V) { cm.s.newsV = NEWS_V; cm.save(); this.whatsNew(); }
   }
   wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
   // from: the places before, news: what happened (cm.replay)
@@ -406,11 +407,23 @@ export class WarUI {
       <div class="buttons"><button type="button" class="small" id="wm-log">Repülési napló (${(s.logbook || []).length})</button></div>
       <h4>A háború naplója</h4><div class="wm-hist">${w.log.slice(0, 50).map((l) => `<div><b>${l.day}. nap</b><span>${esc(l.text)}</span></div>`).join('') || 'Még üres.'}</div>`;
   }
+  // once, for a war that was begun before these came
+  whatsNew() {
+    const el = this.$('.wm-alert'); el.className = 'wm-alert calm'; el.hidden = false; this.select(null);
+    el.innerHTML = `<div class="wm-box"><h2>Újdonságok a háborúban</h2><ul>
+      <li>◆ <b>Hadműveletek:</b> egy hadszíntérre kattintva három egymásra épülő küldetést indíthatsz, a végén nagy csapással.</li>
+      <li>🛸 <b>Drónrajok és robotrepülők</b> támadják a bázisokat – és 🪂 <b>légideszant</b> szállhat le a hátatokban.</li>
+      <li>🛰 <b>AWACS-gépek</b> köröznek az ellenséges frontok mögött: lopakodj oda, és lődd le őket.</li>
+      <li>🚁 A csatákban <b>harci helikopterek</b> is részt vesznek.</li>
+      <li>💣 Csapásra főhadnagytól <b>bombázóval</b> is mehetsz (B–2, B–21, B–1B, B–52), és be is ülhetsz a pilótafülkéjébe.</li></ul>
+      <div class="buttons"><button type="button" class="primary" id="wm-ok">Lássuk!</button></div></div>`;
+    this.$('#wm-ok').onclick = () => { el.hidden = true; };
+  }
   help() {
     const el = this.$('.wm-alert'); el.className = 'wm-alert calm'; el.hidden = false;
     el.innerHTML = `<div class="wm-box"><h2>A hadi tábla</h2><p>Ez a háború élő térképe: a csapatok maguktól harcolnak, naponta mozog a front. <b>Te a bevetéseiddel billented el a mérleget.</b></p>
       <ul><li><b>Húzd</b> a térképet, <b>görgővel</b> közelíts, <b>jobb gombbal</b> forgasd (telefonon két ujjal).</li><li>Kattints egy <b>ellenséges figurára</b>: megtudod, mit lehet ott csinálni, és onnan indul a küldetés.</li>
-      <li>Saját, harcban álló csapatra kattintva <b>támogathatod</b> őket. Szaggatott vonal: bombázók úton – elfoghatod vagy kísérheted őket.</li><li>A <b>★ PARANCS</b> a főparancsnokság kérése: több jutalom.</li>
+      <li>Saját, harcban álló csapatra kattintva <b>támogathatod</b> őket. Szaggatott vonal: bombázók úton – elfoghatod vagy kísérheted őket.</li><li>A <b>★ PARANCS</b> a főparancsnokság kérése: több jutalom.</li><li>◆ <b>Hadművelet:</b> válassz egy hadszínteret a bal oldali listából, és indíts el egy háromlépéses műveletet.</li>
       <li>Ha egy ország <b>harci kedve</b> elfogy, megadja magát.</li></ul><div class="buttons"><button type="button" class="primary" id="wm-ok">Értem</button></div></div>`;
     this.$('#wm-ok').onclick = () => { el.hidden = true; };
   }

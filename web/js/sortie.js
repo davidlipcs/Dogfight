@@ -39,11 +39,13 @@ export class Sortie {
     const w = b.walker;
     // the Navy flies from the carrier: the jet waits on the catapult, no walk, checks or tower (the take-off is the shot)
     this.carrier = !!(game.opts.carrierStart && game.carrier && game.carrier.active !== false && !this.drill);
-    if (this.carrier) {
+    if (this.carrier && !m.airborne) {
       game.radio.cleared.takeoff = game.radio.cleared.taxi = true;
       this.panel.hidden = true;
       this.setPhase('takeoff'); this.startMission();
       game.state.subBanner = 'KATAPULT: adj teljes gázt (Shift tartva, 100%), és a katapult kilő az orr felé  ·  utána húzd az orrot (S), G = futómű';
+    } else if (m.quick && m.airborne && !m.heavy) {          // (a single mission: single.js)
+      game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false; this.startFight(); game.hud.message('Úton a cél felé – jó vadászatot!', 'good', 4, 'tow');
     } else if (m.quick && m.airborne) {
       // a bomber's sortie begins on the way: high up, its escort beside it (it took off hours ago)
       game.radio.cleared.takeoff = game.radio.cleared.taxi = true; p.fm.parkBrake = false;
@@ -181,6 +183,7 @@ export class Sortie {
   fightOver(r) {
     this.result = { ...r, scrambleSec: this.scramble && this.airT ? Math.round(this.airT) : null };       // the time from the alarm to being airborne
     const g = this.g, p = this.p;
+    if (this.m.single) { this.setPhase('over'); setTimeout(() => this.end(null), p.alive && !p.ejected ? 1800 : 600); return; }          // (no way home, no log)
     // the enemies are gone, the sky quietens
     g.world.aircraft = g.world.aircraft.filter((a) => a === p || a.team === 'blue' && a.alive);
     g.world.missiles = [];

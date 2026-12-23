@@ -896,6 +896,14 @@ Minden módban egyformán (az Arcade-ban is).
 * A végén (`finish`): a front ellenséges támogatása 12 napra −0,4, a miénk +0,3, saját offenzíva 7 napig, és a hadművelet külön csapása
   (kiütött bázis, −32 % csapatok, −48 % flotta, vagy −45 % gyárak); +500 KP és hadműveleti érem. A pilótáid által repült küldetés is számít.
 
+### 6.34 Egyedi küldetés (`single.js`)
+
+* A főmenü **🎯 Egyedi küldetés** gombja (a gyors képernyőn „Küldetések”) a háború 13 küldetését kínálja karrier nélkül: gép, nehézség, napszak,
+  indulás a levegőben vagy felszállással. `SingleMissions` a `CareerMode` gépezetét használja, de saját, csak memóriában élő háborúval: a valódi
+  karrierhez nem nyúl (`load`, `save` felülírva). Csak a csillagok maradnak meg (`dogfight-single`); minden új csillag 60 KP.
+* A küldetés végén nincs hazaút és napló (`m.single`, `sortie.js`), rögtön a jelentés jön.
+* A hadi táblán egyszer megjelenik az „Újdonságok a háborúban” ablak (`warui.js` `whatsNew`, `NEWS_V`).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -1013,6 +1021,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/bombers.js` | a nehézbombázók kódból épített modelljei (repülő és parkoló) |
 | `js/special.js` | Geran–2, H–101, CJ–20, A–50, KJ–2000, Il–76, Y–20, Ka–52, Z–10, AH–64 alakja |
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
+| `js/single.js` | egyedi küldetések karrier nélkül |
 | `js/ops.js` | hadműveletek: háromlépéses küldetéssorok |
 | `js/para.js` | légideszant elfogása (`ParaMission`), ejtőernyősök (`Troops`) |
 | `js/helo.js` | harci helikopterek pilótája (`HeloPilot`) |
@@ -1176,6 +1185,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 76 | Drónraj és AWACS-vadászat | két új háborús küldetés: Geran–2 drónok és robotrepülők a bázisod ellen, illetve lopakodás az ellenség radargépéhez; öt új gépmodell, térképi figurák, kártyaképek, három kitüntetés |
 | 77 | Légideszant és harci helikopterek | Il–76 / Y–20 szállítógépek ejtőernyősökkel (ha leérnek, ellenséges csapat a hátunkban), Ka–52 / Z–10 helikopterek a csatákban, saját Apache-ok; két kitüntetés |
 | 78 | Hadműveletek | frontonként indítható háromlépéses hadművelet (Kapunyitás, Páncélököl, Tengerzár, Mélységi csapás) nagy csapással a végén, éremmel; légiriadó-sziréna a bázis közelében |
+| 79 | Egyedi küldetés | a háború 13 küldetése a főmenüből, karrier nélkül, csillagokkal; újdonság-ablak a térképen; javítva: a csapás-küldetés nem lépett tovább a hazaútra, ha maradt célpont |
 
 ---
 

@@ -92,8 +92,8 @@ export class Mission {
     if (m.war) { this.homeGuns(); if (m.war.type === 'air') this.battleBelow(); }
     this.area = { x: P.x, y: P.y, r: 20000, engage: 36000 };
     g.nav.zone = { ...this.area }; g.state.missionLine = (m.title || 'BEVETÉS').toUpperCase();   // the HUD's zone mark: the fight
-    const p = g.player, far = m.airborne ? this.runIn(P, 46000) : 16000, start = add(P, mul(this.dir, -far));
-    const z = m.airborne ? Math.max(8200, g.terrain.height(P.x, P.y) + 6500) : Math.max(5000, g.terrain.height(start.x, start.y) + 1800);
+    const p = g.player, far = m.airborne ? this.runIn(P, m.airDist || 46000) : 16000, start = add(P, mul(this.dir, -far));
+    const z = m.airborne && m.airAlt ? Math.max(0, g.terrain.height(start.x, start.y), g.terrain.height(start.x + this.dir.x * 3000, start.y + this.dir.y * 3000)) + m.airAlt : m.airborne ? Math.max(8200, g.terrain.height(P.x, P.y) + 6500) : Math.max(5000, g.terrain.height(start.x, start.y) + 1800);
     const hdg = Math.atan2(this.dir.x, this.dir.y);
     if (m.kind !== 'scramble' && !m.groundStart) {      // air start: on the way to the fight
       const fm = p.fm;
@@ -581,8 +581,8 @@ export class Mission {
   enter() { if (this.over) this.leave(); }
   respawn() { if (this.over || !this.p.alive) { if (!this.over) this.finish(false, 'killed'); this.leave(); } }
   leave() {
-    if (this.left) return;
-    this.left = true;
+    if (this.closed) return;                             // (not `left`: a strike counts its targets with that)
+    this.closed = true;
     if (this.radioOff) this.radioOff();
     this.g.radio.talkOk = false;
     if (!this.embedded) { this.panel.hidden = true; this.g.tutorial = null; this.g.state.banner = this.g.state.subBanner = ''; }
