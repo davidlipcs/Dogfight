@@ -784,6 +784,27 @@ Minden módban egyformán (az Arcade-ban is).
 * **Megmarad** (localStorage): karrier (`dogfight-path`, `dogfight-career2`, `dogfight-war`), oktatás, történet
   csillagai, KP és fejlesztések, napi feladatok, a profil (statisztika és kitüntetések, `dogfight-career`), beállítások.
 
+### 6.28 Hadi tábla 2.0 – a 3. világháború élő térképe (`warmap.js`, `warboard.js`, `warui.js`, `warmissions.js`, `miniatures.js`)
+
+* **A térkép** (`WarMap`): egy asztalon fekvő, domborművű világtérkép. A képet a `tools/build_warmap.py` készíti: a NASA
+  „Blue Marble” műholdképe (szabadon használható), valódi magasság és tengermélység (AWS Terrain Tiles), partvonal és
+  országhatár (Natural Earth). Fájlok: `assets/war/world.jpg` (4096 px), `europe.jpg` és `asia.jpg` (részletes, utólag
+  töltődnek, a legalacsonyabb fokozaton nem), `height.png` (a dombormű), `countries.json` (240 ország körvonala).
+  Az országok a velük álló hatalom színét kapják (`BLOC`), a Krím vitatottként csíkozott. A frontvonalat a térképen
+  valóban szemben álló területek határa rajzolja (`frontLines`), a szélessége a közelítéssel változik.
+* **Figurák** (`miniatures.js`): kódból épített, festett miniatűrök (harckocsi, hordozó, hadihajó, légibázis, légvédelem,
+  gyár, Tu–95 / Tu–22M3 / H–6K / B–52 / B–1B), fajtánként egy `InstancedMesh`; közel egymáshoz automatikusan széthúzódnak.
+* **A tábla-modell** (`warboard.js`, a mentésben `w.board`, `v: 2`; a régi hatszöges tábla helyére új lép): valódi nevű
+  bázisok, seregek, flották, légvédelmi ütegek, repülőgépgyárak valódi helyen. A föld fél fokos rács (`GEO.base` + `cap`).
+  Naponta (`stepBoard`): csaták (erő, minőség, légi támogatás, offenzíva, utánpótlás), előretörés és területfoglalás,
+  visszavonulás és feltöltés, elesett bázisok, tengeri harc, bombázó-rajok (`raidDay`), javítás, erősítések, és a hatalmak
+  **harci kedve** (`morale`): ha elfogy, megadják magukat (`surrenders`). A bevetés hatása: `applySortie`.
+* **A felület** (`WarUI`): felső sáv (te, a négy hatalom harci kedve és gépei, dátum, Pihenő), hadszínterek listája,
+  küldetéskártya (leírás, három csillagos cél, veszély, jutalom, ajánlott gépek, kísérők, piros indítógomb), fülek
+  (Világtérkép, Légierő, Legénység, Politika, Eredmények), hírsáv, riadó-ablak. A ★ PARANCS (`pickOrder`) másfélszeres
+  jutalmat ad. Bevetés után a térkép visszajátssza a csapásod hatását és az eltelt napokat (`playDay`).
+* Amíg a térkép látszik, a hangár nem rajzolódik (`game.asleep`), repüléskor a térkép felszabadítja a memóriáját (`dispose`).
+
 ---
 
 ## 7. A modellek (Blender)
@@ -895,7 +916,11 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/damagefx.js` | látható sérülés: lyukak (instanced matricák), a leszakadt rész levágása shaderrel, a leszakadó darab |
 | `js/replay.js` | visszajátszás: felvétel (`Recorder`), lejátszás bábgépekkel és kamerákkal (`Replay`, `CAMS`), szabad kamera (`FreeCam`, a fotó mód is ezt használja), fájlba mentés / megnyitás (`packReplay`, `unpackReplay`) |
 | `js/strike.js` | csapás-bevetés a Hadi tábláról (`StrikeMission`): csapatok, légibázis, tengeri kötelék, SEAD; a Mission felületét adja, a célok `GroundForces` egységek |
-| `js/hexwar.js` | Hadi tábla: 3D világtérkép valódi partvonalakkal (`HexMap`, `loadWorld`), a csapatok táblamodellje (`makeBoard`, `stepBoard`, `nudgeBoard`), a világ durva szárazföld-maszkja |
+| `js/warmap.js` | a háború 3D térképe (`WarMap`): dombormű, országszínek, frontvonalak, figurák, kamera, napok animációja |
+| `js/warboard.js` | a háború tábla-modellje: bázisok, seregek, flották, terület, bombázó-rajok, harci kedv (`stepBoard`, `applySortie`, `pickOrder`) |
+| `js/warui.js` | a hadműveleti központ felülete a térképen (`WarUI`): küldetéskártya, fülek, riadó |
+| `js/warmissions.js` | a küldetésfajták szövegei, csillagos céljai, veszély, csillagok (`MISSIONS`, `starsOf`) |
+| `js/miniatures.js` | a térkép figurái, kódból (`FIGURES`) |
 | `js/ground.js` | földi támadás: bombák és rakéták röppályája (`Ordnance`, `stepBallistic`, `impactPoint`), földi egységek és légvédelem (`GroundForces`, `UNITS`), modelljeik és rajzuk (`GroundView`, `storeModel`) |
 | `js/spot.js` | észlelés: ki látja az ellenséges gépet (szem, radar, kísérő; domb és felhő takar), mennyi ideig marad jelölve (`Spotter`, `SPOT_RULES`) |
 | `js/research.js` | fejlesztési fa: KP, 2 ingyenes gép, gép kifejlesztése, gépenkénti fejlesztések (`Research`, `JET_MODS`, `KP_KILL`, `KP_GROUND`) |
@@ -1035,6 +1060,8 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 66 | Hadi tábla 2/3 | a térképen az ellenséges csapatra / légibázisra / hajókötelékre / légvédelemre kattintva külön csapás-küldetés indul (bomba-felszereléssel); sikeres csapás gyengíti a célt a táblán (`strikeBoard`); új földi egységek: szállítóhajó, romboló (légvédelmes), földön álló bombázó | – |
 | 67 | Enyhébb kemény leszállás | süllyedés földetéréskor (m/s): szárazföldi gép 3 fölött figyelmeztetés, 4,5 fölött sérül a futómű (sebzés), 7,5 fölött csuklik össze (becsapódás); hordozós gép (F/A-18, T-45) 5 / 7,5 / 10,5. Orral érkezés −10°-ig és dőlés 20°-ig sérüléssel túlélhető (régen 4,2 m/s, −3°, 12° azonnali robbanás) | – |
 | 68 | Hadi tábla 3/3 | bombázó-rajok a táblán (`raidStep`): a hatalmak légibázisai 2 napos úton bombázókat küldenek az ellenség bázisaira, csapataira, hajóira; ha a te oldaladat célozzák, megszólal a riadó – ha lassú vagy (150 s fölött) vagy elbukod, a bombák lehullanak (`resolveRaid`). Térképről is elfoghatók („bombázók elfogása”). A csapásoknál a környező légvédelmi ütegek (`samNear`) is védik a célt, tengeren rombolók. Új rádióhívás: REQUEST BACKUP – ha túlerőben van az ellenség, az AWACS 2–4 gépnyi erősítést küld (egyszer bevetésenként). Bombázó: `BANDITS.bomber` (egyelőre utasszállító-modellel) | – |
+| 69 | Izgalmasabb karrier és harc | időgyorsítás és robotpilóta, pontozott vizsgák váratlan helyzetekkel, fordulatok a bevetéseken, rivális, ászok, pilótaszint (README „Plus 6”) | – |
+| 70 | Hadi tábla 2.0 (1/3) | a háború fő képernyője az élő világtérkép: műholdas dombormű, országszínek, izzó frontvonal, miniatűrök, valódi nevű bázisok és seregek, területfoglalás, offenzívák, harci kedv; új felület csillagos küldetéskártyával; a hatszöges tábla (`hexwar.js`) megszűnt (6.28) | – |
 
 ---
 

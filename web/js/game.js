@@ -1434,6 +1434,7 @@ class Game {
   // ------------------------------------------------------------------ loop
   frame(t) {
     requestAnimationFrame((tt) => this.frame(tt));
+    if (this.asleep) { this.last = t; return; }                  // the war map covers everything (warui.js)
     if (this.powerSave && t - this.last < 30) return;            // energy saving: 30 frames per second at most
     const dt = clamp((t - this.last) / 1000, 0, 0.1);
     this.last = t;

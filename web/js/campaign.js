@@ -212,6 +212,8 @@ export function applyMission(w, result) {
   w.missions++;
   checkOut(w);
 }
+// a power that gives up (its will to fight is gone: warboard.js)
+export function knockOut(w, id, text) { const P = w.powers[id]; if (P.out) return; P.out = true; log(w, text); checkOut(w); }
 function checkOut(w) {
   for (const id of POWER_IDS) {
     const P = w.powers[id];
@@ -222,7 +224,7 @@ function checkOut(w) {
   const fighting = left.some((a) => left.some((b) => a < b && atWar(w, a, b)));
   if (!fighting && !w.over) {
     w.over = { day: w.day, winners: left, player: left.includes(w.player) };
-    log(w, left.includes(w.player) ? 'A HÁBORÚ VÉGET ÉRT – GYŐZTETEK!' : 'A HÁBORÚ VÉGET ÉRT – a te oldalad elvesztette a légierejét.');
+    log(w, left.includes(w.player) ? 'A HÁBORÚ VÉGET ÉRT – GYŐZTETEK!' : 'A HÁBORÚ VÉGET ÉRT – a te oldalad elveszítette a háborút.');
   }
   if (w.powers[w.player].out && !w.over) w.over = { day: w.day, winners: left, player: false };
 }

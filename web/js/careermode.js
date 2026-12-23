@@ -10,15 +10,14 @@ import { V, DEG } from './util.js';
 import { School, gearUp } from './school.js';
 import { InstructorPilot } from './autopilot.js';
 import { Sortie } from './sortie.js';
-import { HexMap, loadWorld, stepBoard, nudgeBoard, strikeBoard, resolveRaid, raidOnPlayer, samNear } from './hexwar.js';
-import { STRIKE_KINDS } from './strike.js';
-import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, seenFleet, totalFleet, trustOf, alliedWith, atWar,
-  proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, budgetOf, COST } from './campaign.js';
+import { boardOf, stepBoard, applySortie, resolveRaid, raidOnPlayer, unitOf, nearFront, coastNear, isLandAt, loadGeo, optionsFor } from './warboard.js';
+import { WarUI } from './warui.js';
+import { MISSIONS, isStrike, starsOf } from './warmissions.js';
+import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustOf, alliedWith, atWar,
+  proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, COST } from './campaign.js';
 import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
 import { Grader, Incident, sheetHtml, scoreReply, gradeOf, INCIDENT_NAME } from './exam.js';
 import { RIVAL, TAUNT, pickLine } from './aces.js';
-const TODS = [['day', 'nappal'], ['overcast', 'borult'], ['sunset', 'naplemente'], ['night', 'éjszaka']];
-const KINDS = { sweep: 'Légtérfölény (sweep)', cap: 'Légtérvédelmi járőr (CAP)', strike: 'Csapásmérés (a Hadi táblán választva)' };
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'dogfight-career2', ROSTER_KEY = 'dogfight-roster';
@@ -103,6 +102,7 @@ export class CareerMode {
   // a flight: only the radio calls taught so far, your callsign; back here (paused) when it ends
   async go(opts, place) {
     this.root.hidden = true;
+    if (this.map) this.map.close();                       // the war map gives its memory back while you fly
     const g = await this.launch({ radioUnlocked: this.unlockedSet(), callsign: `${this.s.callsign} 1-1`, ...opts }, place);
     if (!g) { this.root.hidden = false; this.render(); }
     return g;
@@ -116,8 +116,9 @@ export class CareerMode {
   }
   // ------------------------------------------------------------------ screens
   open() { $('menu').hidden = true; const q = $('quick'); if (q) q.hidden = true; this.root.hidden = false; this.render(); }
-  close() { this.root.hidden = true; if (this.onClose) this.onClose(); else $('menu').hidden = false; }
+  close() { this.root.hidden = true; if (this.map) this.map.close(); if (this.onClose) this.onClose(); else $('menu').hidden = false; }
   frame(inner, eyebrow = 'Karrier') {
+    this.root.hidden = false;
     this.root.innerHTML = `<div class="card cr-card"><div class="cr-top"><div class="eyebrow">${eyebrow}</div><button type="button" class="small" id="cr-close">✕ Főmenü</button></div>${inner}</div>`;
     $('cr-close').onclick = () => this.close();
   }
@@ -555,238 +556,148 @@ export class CareerMode {
       <div class="buttons"><button type="button" class="primary" id="cr-war">A hadműveleti központba ▶</button></div></div></div>`, 'Karrier · 3. világháború');
     $('cr-war').onclick = () => this.warRoom();
   }
+  // the operations room is the war map (warui.js); the other screens open over it
   warRoom() {
-    const w = this.war, me = w.player, rank = this.s.rank || 0;
-    if (w.over) { this.warEnd(); return; }
-    if (this.s.alert) { const a = this.s.alert; this.s.alert = null; this.save(); this.fireAlert(a); return; }      // the alarm: straight to the jet
-    const fleetRow = (id) => {
-      const { fleet, exact } = seenFleet(w, id), t = totalFleet(fleet), start = w.powers[id].start;
-      return `<div class="cr-power" style="--c:${POWERS[id].colour}"><b>${POWERS[id].name}${w.powers[id].out ? ' – KIESETT' : ''}</b>
-        <span>${exact ? '' : '≈'}${t} vadászgép ${exact ? '' : '(becslés)'} · ${exact ? Math.round(t / start * 100) : Math.min(100, Math.round(t / start * 100))}%</span>
-        <div class="bar"><i style="width:${Math.min(100, t / start * 100)}%"></i></div>
-        ${id === me ? (() => { const b = budgetOf(w, id); return `<small>💰 költségvetés: <b>${b.money} M$</b> · +${b.income} M$/nap · a pénz havi ~<b>${b.perMonth}</b> új gépre elég (a gyárak legfeljebb ${b.capacity}-ot tudnának)</small>`; })() : ''}
-        <small>${Object.entries(fleet).map(([k, v]) => `${k.toUpperCase()} ${exact ? '' : '~'}${v}`).join(' · ')}</small>
-        ${id !== me ? `<small>bizalom: ${Math.round(trustOf(w, me, id))} · ${alliedWith(w, me, id) ? '<b>SZÖVETSÉGES</b>' : atWar(w, me, id) ? 'háborúban' : 'tűzszünet'}</small>` : ''}</div>`;
-    };
-    const fronts = this.myFronts(w, me);
-    const assigned = this.s.assigned && fronts.find((f) => f.id === this.s.assigned) ? this.s.assigned : (fronts[Math.floor(w.day / 3) % Math.max(1, fronts.length)] || {}).id;
-    this.s.assigned = assigned;
-    const canChoose = rank >= 3, canCommand = rank >= 4, canPolitics = rank >= 5;
-    const away = this.s.hospital || this.s.pow;
-    const frontBtns = fronts.map((f) => `<button type="button" class="cr-front${f.id === assigned ? ' sel' : ''}" data-front="${f.id}" ${!canChoose && f.id !== assigned ? 'disabled' : ''}>
-      <b>${f.name}</b><span>${f.why}</span><small>ellenség: ${frontEnemies(w, f.id).map((x) => POWERS[x].short).join(', ')} · hevesség ${Math.round(w.fronts[f.id].heat * 100)}%</small></button>`).join('');
-    this.frame(`<div class="cr-war">
-      <div><h2>${w.day}. nap · ${RANKS[rank]} ${this.s.name}</h2>${this.raceLine()}
-        <div class="hint">${canChoose ? 'Őrnagyként te választod a frontot.' : `A parancs: ${(FRONTS.find((f) => f.id === assigned) || {}).name}. (Őrnagytól te választhatsz.)`}</div>
-        <div class="cr-fronts">${frontBtns}</div>
-        <div class="buttons">${away ? `<button type="button" class="primary" id="cr-wait">${this.s.pow ? 'Hadifogságban…' : 'Kórházban…'} (még ${away}) – teljen az idő ▶</button>`
-          : `<button type="button" class="primary" id="cr-fly">📋 Parancs és eligazítás: ${(FRONTS.find((f) => f.id === assigned) || {}).name}</button>`}
-          <button type="button" id="cr-board">🗺 Hadi tábla</button>
-          <button type="button" id="cr-log">Napló (${(this.s.logbook || []).length})</button>
-          ${canCommand ? '<button type="button" id="cr-roster">Pilóták (kiküldés)</button>' : ''}
-          ${canPolitics ? '<button type="button" id="cr-politics">Politika</button>' : ''}
-          <button type="button" class="small" id="cr-skip">Egy nap telik (pihenő)</button></div>
-        <h3>Napló</h3><div class="cr-log">${w.log.slice(0, 12).map((l) => `<div><b>${l.day}.</b> ${l.text}</div>`).join('') || '<div class="hint">még üres</div>'}</div>
-      </div>
-      <div><h3>Légierők</h3>${Object.keys(POWERS).map(fleetRow).join('')}
-        <p class="hint">A saját (és a szövetséges) számokat pontosan látod, a többiekét a hírszerzés becsüli – a felderítő bevetések pontosítják.</p></div>
-    </div>`, 'Karrier · hadműveleti központ');
-    for (const b of this.root.querySelectorAll('[data-front]')) b.onclick = () => { if (canChoose) { this.s.assigned = b.dataset.front; this.s.order = null; this.save(); this.warRoom(); } };
-    if ($('cr-fly')) $('cr-fly').onclick = () => this.briefing(assigned);
-    if ($('cr-board')) $('cr-board').onclick = () => this.hexBoard();
-    if ($('cr-log')) $('cr-log').onclick = () => this.logbookScreen(() => this.warRoom());
-    if ($('cr-wait')) $('cr-wait').onclick = () => { this.passDays(DAYS); if (this.s.hospital) this.s.hospital--; if (this.s.pow) this.s.pow--; this.save(); this.warRoom(); };
-    $('cr-skip').onclick = () => { this.passDays(1); this.warRoom(); };
-    if ($('cr-roster')) $('cr-roster').onclick = () => this.rosterScreen(assigned);
-    if ($('cr-politics')) $('cr-politics').onclick = () => this.politics();
+    const w = this.war;
+    if (w.over) { if (this.map) this.map.close(); this.warEnd(); return; }
+    w.navy = this.s.branch === 'navy';
+    $('menu').hidden = true; this.root.hidden = true;
+    if (!this.map) this.map = new WarUI(this);
+    this.map.open();
   }
-  async hexBoard() {
-    await loadWorld();
-    this.hexmap = new HexMap(document.body, this.war, { onClose: () => {}, onMission: (f, h, opt) => { this.s.assigned = f.id; this.s.order = this.makeOrder(f.id, opt && opt.strike ? { kind: 'strike', strike: opt.strike, hex: h ? { c: h.c, r: h.r } : null, sam: h ? samNear(this.war, h) : 0 } : opt && opt.intercept ? { raid: true, raidId: opt.intercept, foe: opt.side, scramble: false } : {}); this.save(); this.warRoom(); this.briefing(f.id); } });
+  // days go by: the air forces, the troops on the map (warboard.js), diplomacy, the pilots' rest.  What happened is
+  // kept (this.replay) for the map to play when it is seen next.
+  passDays(n) {
+    const w = this.war, b = boardOf(w), from = new Map(b.units.map((u) => [u.id, { lon: u.lon, lat: u.lat, hp: u.hp }])), top = b.news[0] || null, news = [];
+    for (let i = 0; i < n; i++) { simulateDay(w); stepBoard(w); if (w.day % 4 === 0) aiDiplomacy(w); if (this.roster) restDay(this.roster); }
+    for (const x of b.news) { if (x === top) break; news.unshift(x); }
+    const p = this.replay;
+    this.replay = { from: p ? p.from : from, news: (p ? p.news : []).concat(news), days: (p ? p.days : 0) + n, fx: p ? p.fx : null };
+    this.raidAlert(); this.rollAlert(n); this.save();
   }
-  passDays(n) { for (let i = 0; i < n; i++) { simulateDay(this.war); stepBoard(this.war); if (this.war.day % 4 === 0) aiDiplomacy(this.war); if (this.roster) restDay(this.roster); } this.raidAlert(); this.rollAlert(n); this.save(); }
-  // enemy bombers on their way to your side's base or troops (Hadi tábla): the klaxon, you scramble to stop them
+  // enemy bombers on their way to your side's bases, ships or troops: the klaxon, you scramble to stop them
   raidAlert() {
     const w = this.war;
     if (!w || !w.started || w.over || this.s.alert || this.s.hospital || this.s.pow || !this.s.alive) return;
-    const r = raidOnPlayer(w);
-    if (!r) return;
+    const r = raidOnPlayer(w), t = r && unitOf(w.board, r.target);
+    if (!t || (this.s.branch === 'navy' && !this.nearSea(t))) return;
     r.pending = true; r.pendingDay = w.day;
-    this.s.alert = { front: r.front, raid: r.id, foe: r.side, drill: false };
+    this.s.alert = { front: r.front || nearFront(t), raid: r.id, foe: r.side, drill: false };
   }
-  // the enemy may strike without warning: whatever your rank, the alarm sounds the moment you come back to the
-  // operations room - no briefing, no button.  Some of them are only readiness exercises (nobody says so)
+  // the enemy may strike without warning, too: some alarms are only readiness exercises (nobody says so)
   rollAlert(n) {
     const w = this.war;
     if (!w || !w.started || w.over || this.s.alert || this.s.hospital || this.s.pow || !this.s.alive) return;
-    if (Math.random() >= 1 - Math.pow(0.93, n)) return;
+    if (Math.random() >= 1 - Math.pow(0.965, n)) return;
     const fronts = this.myFronts(w, w.player);
     if (!fronts.length) return;
-    this.s.alert = { front: fronts[Math.floor(Math.random() * fronts.length)].id, drill: Math.random() < 0.3 };
+    this.s.alert = { front: fronts[Math.floor(Math.random() * fronts.length)].id, drill: Math.random() < 0.5 };
   }
+  // you run: to the base (or the ship) under attack; `late` = the seconds you waited before you ran
   fireAlert(a) {
-    this.ensureRoster();
-    const o = this.makeOrder(a.front, { scramble: true, raid: !!a.raid, foe: a.foe });
-    o.alert = true; o.drill = a.drill; o.tod = Math.random() < 0.7 ? 'day' : 'night';
-    const m = this.missionOf(o);
-    m.alert = true; m.drill = a.drill; m.scramble = true;
-    m.raid = a.raid || null;
-    m.title = a.drill ? 'RIADÓ' : a.raid ? `RIADÓ! ${POWERS[o.foe].short} bombázók a bázis felé` : `RIADÓ! ${POWERS[o.foe].short} támadás a bázis ellen`;
-    this.fly(m, this.homePlace(), (r) => this.afterAlert(m, o, r));        // at the home base: the map is already there, nothing to wait for
+    const w = this.war, b = boardOf(w), r = a.raid ? b.raids.find((x) => x.id === a.raid) : null, e = frontEnemies(w, a.front);
+    const o = r ? { type: 'intercept', raid: r.id, front: a.front, foe: r.side } : { type: 'air', front: a.front, foe: a.foe || e[Math.floor(Math.random() * e.length)] || 'ru' };
+    this.flyWar(o, { scramble: true, alert: true, drill: a.drill, late: a.late || 0, tod: Math.random() < 0.7 ? 'day' : 'night' });
+  }
+  // nobody went up: the bombers do what they came for
+  skipAlert(a) {
+    const w = this.war;
+    if (a.raid) resolveRaid(w, a.raid, 1);
+    else if (!a.drill) { const P = w.powers[w.player]; P.damage = Math.min(0.8, (P.damage || 0) + 0.06); w.log.unshift({ day: w.day, text: 'A riadóra senki nem szállt fel: a támadás kárt tett a bázison' }); }
+    this.save();
   }
   afterAlert(m, o, r) {
-    this.s.order = null;
     if (r.why === 'drill') {
       this.s.sorties++; this.s.radio.push(r.radio); this.radioAvg();
       const t = r.scrambleSec, grade = t <= 60 ? 'kiváló' : t <= 100 ? 'jó' : t <= 150 ? 'megfelelő' : 'lassú';
       this.debrief({ ...r, title: 'Készenléti gyakorlat', text: `Nem éles riasztás volt, hanem gyakorlat: a gépedig és a gurulásig ${t} másodperc telt el a hangjelzéstől – ${grade} reakció.` });
       return;
     }
-    if (m.raid) resolveRaid(this.war, m.raid, !!r.won && !(r.scrambleSec > 150));     // too slow or beaten: the bombs fall
     // a slow reaction costs: the attackers did damage at the base
-    if (r.scrambleSec > 150) { const P = this.war.powers[this.war.player]; P.damage = Math.min(0.8, (P.damage || 0) + 0.1); this.war.log.unshift({ day: this.war.day, text: 'A lassú reakció miatt a támadás kárt tett a bázison (a gyártás −10 %)' }); }
+    if (r.scrambleSec > 150 && !m.war.raid) { const P = this.war.powers[this.war.player]; P.damage = Math.min(0.8, (P.damage || 0) + 0.1); this.war.log.unshift({ day: this.war.day, text: 'A lassú reakció miatt a támadás kárt tett a bázison (a gyártás −10 %)' }); }
     this.afterWarMission(m, o.foe, r, o.flight);
   }
-  // the order of the day: the front, the enemies there by their real fleets, your flight and help, sized by rank.
-  // You do not choose it: it is given to you.  From captain you choose your wingmen, from major the front, the
-  // kind of mission, the time of day and the jet - except when the klaxon sounds (an alert is not planned).
-  makeOrder(frontId, over = {}) {
-    const w = this.war, f = FRONTS.find((x) => x.id === frontId), enemies = frontEnemies(w, frontId), rank = this.s.rank || 0;
+  nearSea(p) { for (let a = 0; a < 12; a++) for (const d of [0.5, 1, 1.4]) if (!isLandAt(p.lon + Math.cos(a * Math.PI / 6) * d / Math.max(0.2, Math.cos(p.lat * DEG)), p.lat + Math.sin(a * Math.PI / 6) * d)) return true; return false; }
+  // where it is flown: the real place on the Earth (world.js builds it).  The Air Force needs land for its base:
+  // against ships at sea it flies from the nearest coast.
+  placeOf(o) {
+    const b = this.war.board, f = FRONTS.find((x) => x.id === o.front), r = o.raid ? b.raids.find((x) => x.id === o.raid) : null, u = o.unit ? unitOf(b, o.unit) : r ? unitOf(b, r.target) : null;
+    let p = u ? { lon: u.lon, lat: u.lat } : { lon: f.lon, lat: f.lat };
+    if (u && u.kind === 'fleet' && this.s.branch !== 'navy') p = coastNear(p.lon, p.lat) || p;
+    return { lat: Math.round(p.lat * 1000) / 1000, lon: Math.round(p.lon * 1000) / 1000, name: u ? u.name : f.name };
+  }
+  // the pilots with you: from captain on the ones you picked in the crew tab, else the squadron decides
+  planFlight(role) {
+    if (role === 'lead' && (this.s.rank || 0) >= 2) { const ids = (this.s.wingPick || []).filter((id) => (this.pilot(id) || {}).status === 'ready'); if (ids.length) return { leadId: null, wingIds: ids.slice(0, 3) }; }
+    return this.autoFlight(role, 1);
+  }
+  toggleWing(id) {
+    const L = this.s.wingPick || []; this.s.wingPick = L.includes(id) ? L.filter((x) => x !== id) : [...L, id].slice(-3);
+    this.s.wings2 = this.s.wingPick.join(); this.save();
+  }
+  // a mission of the war map: o = { type, unit, raid, front, foe }; x = { quick, jet, tod, flight, scramble, alert, drill, late, order }
+  flyWar(o, x = {}) {
+    const ord = this.makeOrder(o, x), m = this.missionOf(ord, o, x);
+    m.quick = !!x.quick && !x.scramble;
+    if (x.alert) { m.alert = true; m.drill = !!x.drill; m.late = x.late || 0; m.title = x.drill || !o.raid ? 'RIADÓ' : `RIADÓ! Bombázók tartanak ide: ${(unitOf(this.war.board, (this.war.board.raids.find((r) => r.id === o.raid) || {}).target) || { name: 'a bázis' }).name}`; }
+    const place = x.alert && !o.raid ? this.homePlace() : this.placeOf(o);
+    this.fly(m, place, (r) => (x.alert ? this.afterAlert(m, ord, r) : this.afterWarMission(m, ord.foe, r, ord.flight)));
+  }
+  // who is there: the enemy by his real fleet, your flight and help, sized by rank
+  makeOrder(o, x = {}) {
+    const w = this.war, b = boardOf(w), rank = this.s.rank || 0, foe = o.foe, f = FRONTS.find((q) => q.id === o.front), R = (n) => Math.floor(Math.random() * n), strike = isStrike(o.type);
     this.ensureRoster();
-    const foe = over.foe && enemies.includes(over.foe) ? over.foe : enemies[Math.floor(Math.random() * enemies.length)];
-    const big = Math.random() < 0.35 + rank * 0.05;
-    const nRed = big ? 4 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 2);   // at most 6; the Mission sends them in groups of 4
-    const red = over.strike ? [] : over.raid ? [{ type: 'bomber', n: 3, power: foe }, ...pickTypes(w.powers[foe].fleet, 2).map((t) => ({ type: t, n: 1, power: foe }))]
-      : pickTypes(w.powers[foe].fleet, nRed).map((t) => ({ type: t, n: 1, power: foe }));
+    const jets = (n) => pickTypes(w.powers[foe].fleet, n).map((t) => ({ type: t, n: 1, power: foe })), big = Math.random() < 0.35 + rank * 0.05, nRed = big ? 4 + R(3) : 2 + R(2);
+    const raid = o.raid ? b.raids.find((q) => q.id === o.raid) : null;
+    const red = o.type === 'intercept' ? [{ type: 'bomber', n: raid ? raid.n : 3, power: foe }, ...jets(rank >= 2 ? 2 : 1)] : o.type === 'escort' ? jets(3 + (rank >= 2 ? 1 : 0)) : strike ? [] : jets(nRed);
     // the Cobra comes back (a Russian front, from the second day): last in the list, so he may come with the reinforcements
-    const rv = this.rival();
-    const withRival = !over.strike && foe === 'ru' && !rv.out && w.day >= 2 && Math.random() < (rv.met ? 0.3 : 0.55);
+    const rv = this.rival(), withRival = o.type === 'air' && foe === 'ru' && !rv.out && w.day >= 2 && Math.random() < (rv.met ? 0.3 : 0.55);
     if (withRival) red.push(this.rivalGroup());
     // the plan changes in the air now and then (mission.js twists), and the way home is not always quiet
-    const twist = over.strike || over.raid || over.scramble ? null : Math.random() < 0.42 ? (Math.random() < 0.5 ? 'bombers' : 'csar') : null;
-    const rtbIncident = Math.random() < 0.22 ? ['fire', 'bird', 'leak'][Math.floor(Math.random() * 3)] : null;
-    const blue = [], nBlue = Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
+    const twist = o.type !== 'air' || x.scramble ? null : Math.random() < 0.42 ? (Math.random() < 0.5 ? 'bombers' : 'csar') : null;
+    const rtbIncident = Math.random() < 0.22 ? ['fire', 'bird', 'leak'][R(3)] : null;
+    const blue = [], nBlue = strike ? (rank >= 1 ? 1 : 0) : Math.max(0, nRed - 2 + (rank >= 2 ? 0 : 1));
     for (const t of pickTypes(w.powers.us.fleet, nBlue)) blue.push({ type: t === 'f22' && Math.random() < 0.5 ? 'f15' : t, n: 1, power: 'us', label: 'USAF' });
     for (const id of Object.keys(POWERS)) if (id !== 'us' && alliedWith(w, 'us', id) && f.sides.includes(id)) for (const t of pickTypes(w.powers[id].fleet, trustOf(w, 'us', id) >= 85 ? 4 : trustOf(w, 'us', id) >= 70 ? 3 : 2)) blue.push({ type: t, n: 1, power: id, label: POWERS[id].short });
     const role = rank < 1 ? 'wing' : 'lead';
-    return { front: frontId, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: Math.random() * Math.PI * 2,
-      kind: over.kind || (over.raid ? 'sweep' : Math.random() < 0.3 ? 'cap' : 'sweep'), raidId: over.raidId || null, sam: over.sam || 0, jet: over.jet || this.fleetJet(), tod: over.tod || 'day',
-      strike: over.strike || null, hex: over.hex || null, twist, rtbIncident, rival: withRival,
-      scramble: over.scramble !== undefined ? over.scramble : over.strike ? false : Math.random() < 0.3, flight: this.autoFlight(role, 1) };
+    return { front: o.front, foe, role, red, blue, rank, skill: ['normal', 'normal', 'hard', 'hard', 'ace', 'ace', 'ace'][rank], minutes: 8, bearing: Math.random() * Math.PI * 2,
+      kind: strike ? 'strike' : o.type === 'escort' ? 'escort' : o.type === 'intercept' ? 'sweep' : Math.random() < 0.3 ? 'cap' : 'sweep', jet: x.jet || this.fleetJet(), tod: x.tod || 'day', twist, rtbIncident, rival: withRival,
+      scramble: !!x.scramble, flight: x.flight || this.planFlight(role) };
   }
-  order(frontId) {
-    if (!this.s.order || this.s.order.front !== frontId) { this.s.order = this.makeOrder(frontId); this.save(); }
-    return this.s.order;
-  }
-  missionOf(o) {
-    const f = FRONTS.find((x) => x.id === o.front);
-    const m = { kind: o.kind, role: o.role, playerType: o.jet, red: o.red, blue: o.blue.map((b) => ({ ...b })), skill: o.skill, minutes: o.minutes, bearing: o.bearing, front: o.front,
-      strike: o.strike, hex: o.hex, raidId: o.raidId, sam: o.sam, title: o.strike ? `${f.name}: ${STRIKE_KINDS[o.strike][0]}` : `${f.name}: ${o.red.reduce((n, x) => n + x.n, 0)} ${POWERS[o.foe].short} gép${o.raidId ? ' (bombázók)' : ''}`, callsign: `${this.s.callsign} 1-${o.role === 'wing' ? 2 : 1}`, scramble: o.scramble, tod: o.tod,
-      twist: o.twist || null, rtbIncident: o.rtbIncident || null };
-    this.applyFlight(m, o.flight);
-    if (o.rival) m.portraits.ace = portraitUrl(RIVAL.portrait);
+  missionOf(ord, o, x = {}) {
+    const b = this.war.board, u = o.unit ? unitOf(b, o.unit) : null, f = FRONTS.find((q) => q.id === o.front), sams = u ? b.units.filter((v) => v.kind === 'sam' && v.side === ord.foe && v !== u && v.hp > 30 && Math.hypot(v.lon - u.lon, (v.lat - u.lat) * 1.6) < 3.4).length : 0;
+    const m = { kind: ord.kind, role: ord.role, playerType: ord.jet, red: ord.red, blue: ord.blue.map((q) => ({ ...q })), skill: ord.skill, minutes: ord.minutes, bearing: ord.bearing, front: o.front, foe: ord.foe,
+      war: { ...o, order: !!x.order }, strike: isStrike(o.type) ? { cas: 'army', factory: 'airbase' }[o.type] || o.type : null, sam: sams, title: `${u ? u.name : f.name}: ${MISSIONS[o.type].name}`,
+      callsign: `${this.s.callsign} 1-${ord.role === 'wing' ? 2 : 1}`, scramble: ord.scramble, tod: ord.tod, twist: ord.twist, rtbIncident: ord.rtbIncident };
+    this.applyFlight(m, ord.flight);
+    if (ord.rival) m.portraits.ace = portraitUrl(RIVAL.portrait);
     return m;
   }
-  crewHtml(o) {
-    const row = (p, label) => p ? `<div class="cr-pilot"><img src="${portraitUrl(p)}" alt=""><div><b>${label}: ${RANKS[p.rank]} ${p.name} „${p.callsign}”</b><span>${p.type.toUpperCase()} · közelharc ${p.dogfight} · rakétás ${p.bvr} · idegek ${p.nerve}</span></div></div>` : '';
-    return row(this.pilot(o.flight.leadId), 'Vezér') + (o.flight.wingIds || []).map((id) => row(this.pilot(id), 'Kísérő')).join('');
-  }
-  briefing(frontId) {
-    const o = this.order(frontId), w = this.war, f = FRONTS.find((x) => x.id === o.front), rank = this.s.rank || 0;
-    const jetName = (k) => k.toUpperCase();
-    const redTxt = [...new Set(o.red.map((r) => r.type))].map((t) => t.toUpperCase()).join(', ');
-    const canWing = rank >= 2 && !o.scramble, canPlan = rank >= 3 && !o.scramble;
-    this.frame(`<div class="cr-recruit"><img src="${person('general')}" alt="" class="cr-big"><div>
-      <h1>${o.scramble ? '🚨 RIADÓ!' : 'Parancs'}</h1>
-      <p><b>${f.name}</b> – ${f.why}</p>
-      ${o.scramble ? '<p>„Nincs idő a részletekre! Az ellenség már úton van. <b>Fuss a gépedhez</b>, a kifutó mellett áll, járatva. Indulj, a többit rádión kapod.”</p>'
-        : o.strike ? `<p>Feladat: <b>${STRIKE_KINDS[o.strike][0]}</b> – ${STRIKE_KINDS[o.strike][1]} Fegyver: bombák (3-as gomb). ${TODS.find((t) => t[0] === o.tod)[1]}</p>
-           <p>A gépeden (<b>${jetName(o.jet)}</b>) előbb fel kell venned a felszerelést, át kell vizsgálnod a kabint, engedélyt kérsz, és csak aztán szállsz fel. A cél a térképen kiválasztott hely fölött van.</p>`
-        : `<p>Feladat: <b>${KINDS[o.kind]}</b> · ellenség: <b>${o.red.reduce((n, x) => n + x.n, 0)} gép</b> (${o.foe ? POWERS[o.foe].short : ''}: ~${redTxt}) · ${TODS.find((t) => t[0] === o.tod)[1]}</p>
-           <p>A gépeden (<b>${jetName(o.jet)}</b>) előbb fel kell venned a felszerelést, át kell vizsgálnod a kabinban mindent, engedélyt kérsz a toronytól, és csak aztán szállsz fel. Hazafelé le kell szállnod, és a bevetés végén kézzel írt jelentést adsz le.</p>`}
-      ${o.rival ? `<p class="cr-award">⚠ Hírszerzés: a körzetben látták a <b>Fekete Kobrát</b> (${(this.rival().type || 'su35').toUpperCase()}).${this.rival().wins ? ` Eddig ${this.rival().wins}× lőtt le téged.` : ''}${this.rival().downs ? ` Te ${this.rival().downs}× lőtted le.` : ''}</p>` : ''}
-      ${this.crewHtml(o)}
-      <div class="buttons"><button type="button" class="primary" id="cr-go2">${o.scramble ? '🚨 Futás a géphez' : '▶ Indulás a felszereléshez'}</button>
-        ${!o.scramble && this.s.fullSorties ? '<button type="button" class="primary" id="cr-quick">⚡ Egyből a kifutóra</button>' : ''}
-        ${canWing ? '<button type="button" id="cr-wingmen">Kísérők kiválasztása</button>' : ''}
-        ${canPlan ? '<button type="button" id="cr-plan">Tervezés: hely, idő, gép</button>' : ''}
-        <button type="button" class="small" id="cr-back">Vissza</button></div>
-      ${rank < 2 ? '<p class="hint">Századostól te választhatod a kísérőidet, őrnagytól a helyet, az időpontot és a gépet is.</p>' : ''}</div></div>`, 'Karrier · eligazítás');
-    $('cr-go2').onclick = () => this.startOrder(o);
-    if ($('cr-quick')) $('cr-quick').onclick = () => this.startOrder(o, true);
-    $('cr-back').onclick = () => this.warRoom();
-    if ($('cr-wingmen')) $('cr-wingmen').onclick = () => this.wingScreen(o);
-    if ($('cr-plan')) $('cr-plan').onclick = () => this.planScreen(o);
-    void w;
-  }
-  startOrder(o, quick = false) {
-    const f = FRONTS.find((x) => x.id === o.front), m = this.missionOf(o);
-    m.quick = quick && !o.scramble;
-    this.fly(m, { lat: f.lat, lon: f.lon, name: f.name }, (r) => { this.s.order = null; this.afterWarMission(m, o.foe, r, o.flight); });
-  }
-  // rank 2+: pick the pilots who fly with you
-  wingScreen(o) {
-    const R = this.roster, kind = o.kind === 'cap' ? 'cap' : 'sweep', max = 3;
-    this.pickedW = this.pickedW || new Set(o.flight.wingIds || []);
-    const ready = R.filter((p) => p.status === 'ready').sort((a, b) => rating(b, kind) - rating(a, kind));
-    const row = (p) => `<label class="cr-pilot${this.pickedW.has(p.id) ? ' sel' : ''}"><input type="checkbox" data-wid="${p.id}" ${this.pickedW.has(p.id) ? 'checked' : ''}>
-      <img src="${portraitUrl(p)}" alt=""><div><b>${RANKS[p.rank]} ${p.name} „${p.callsign}”</b><span>${NATION_NAMES[p.nation]} · ${p.type.toUpperCase()} · ${p.sorties} bevetés · ${p.kills} győzelem</span>
-      <span>közelharc ${p.dogfight} · rakétás ${p.bvr} · idegek ${p.nerve} · fáradtság ${Math.round(p.fatigue * 100)}% · <b>${rating(p, kind)}</b></span></div></label>`;
-    this.frame(`<h2>Kísérők kiválasztása</h2><p class="hint">Legfeljebb ${max} pilóta repül veled. A legjobb választás a feladattól függ (légtérfölényhez a közelharcosok, járőrhöz a higgadtak). ${this.pickedW.size} kiválasztva.</p>
-      <div class="buttons"><button type="button" class="primary" id="cr-ok">Kész ▶</button><button type="button" id="cr-best">A legjobb ${max}</button></div>
-      <div class="cr-roster">${ready.slice(0, 60).map(row).join('')}</div>`, 'Karrier · kísérők');
-    for (const c of this.root.querySelectorAll('[data-wid]')) c.onchange = () => {
-      const id = Number(c.dataset.wid);
-      if (c.checked) { if (this.pickedW.size >= max) { c.checked = false; return; } this.pickedW.add(id); } else this.pickedW.delete(id);
-      this.wingScreen(o);
-    };
-    $('cr-best').onclick = () => { this.pickedW = new Set(ready.slice(0, max).map((p) => p.id)); this.wingScreen(o); };
-    $('cr-ok').onclick = () => { o.flight = { leadId: null, wingIds: [...this.pickedW] }; this.pickedW = null; this.save(); this.briefing(o.front); };
-  }
-  // rank 3+: where, what kind, when, with what
-  planScreen(o) {
-    const w = this.war, me = w.player;
-    const fronts = this.myFronts(w, me);
-    const jets = ['f16', 'f35', 'fa18', 'f15', 'f22'].filter((k) => (w.powers.us.fleet[k] || 0) > 0);
-    const opt = (name, val, cur, text) => `<label class="cr-chip"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><span>${text}</span></label>`;
-    this.frame(`<h2>Tervezés</h2><p class="hint">Őrnagyként te döntesz: hova, milyen feladatra, mikor és mivel megyünk.</p>
-      <h3>Hova</h3><div class="cr-chips">${fronts.map((f) => opt('front', f.id, o.front, `${f.name} <small>(hevesség ${Math.round(w.fronts[f.id].heat * 100)}%)</small>`)).join('')}</div>
-      <h3>Feladat</h3><div class="cr-chips">${Object.entries(KINDS).map(([k, t]) => opt('kind', k, o.kind, t)).join('')}</div>
-      <h3>Mikor</h3><div class="cr-chips">${TODS.map(([k, t]) => opt('tod', k, o.tod, t)).join('')}</div>
-      <h3>Mivel</h3><div class="cr-chips">${jets.map((k) => opt('jet', k, o.jet, `${k.toUpperCase()} <small>(raktáron: ${w.powers.us.fleet[k]})</small>`)).join('')}</div>
-      <div class="buttons"><button type="button" class="primary" id="cr-ok">Jóváhagyom ▶</button><button type="button" id="cr-back">Mégse</button></div>`, 'Karrier · tervezés');
-    const val = (n) => (this.root.querySelector(`input[name=${n}]:checked`) || {}).value;
-    $('cr-back').onclick = () => this.briefing(o.front);
-    $('cr-ok').onclick = () => {
-      const front = val('front') || o.front;
-      const n = front === o.front ? o : this.makeOrder(front, { scramble: false });
-      n.kind = val('kind') || o.kind; n.tod = val('tod') || o.tod; n.jet = val('jet') || o.jet; n.scramble = false;
-      if (front !== o.front) { n.flight = o.flight; this.s.assigned = front; }
-      this.s.order = n; this.save(); this.briefing(front);
-    };
-  }
   afterWarMission(m, foe, r, flight) {
-    const w = this.war;
+    const w = this.war, W = m.war || {};
     const losses = { [foe]: {}, us: {} };
-    if (m.kind !== 'strike') for (const t of r.redLost) if (t !== 'bomber') losses[foe][t] = (losses[foe][t] || 0) + 1;     // bombers are not in the fighter fleets
-    for (const t of r.blueLost) losses.us[t] = (losses.us[t] || 0) + 1;
+    for (const t of r.redLost || []) if ((w.powers[foe].fleet[t] || 0) > 0) losses[foe][t] = (losses[foe][t] || 0) + 1;     // (bombers, tanks and ships are not in the fighter fleets)
+    for (const t of r.blueLost || []) losses.us[t] = (losses.us[t] || 0) + 1;
     const trust = {};
     for (const b of m.blue) if (b.power !== 'us') trust[b.power] = (trust[b.power] || 0) + (r.won ? 4 : 1);
     if (!m.blue.some((b) => b.power === 'eu') && FRONTS.find((f) => f.id === m.front).sides.includes('eu') && r.won) trust.eu = 3;   // you helped Europe's front
-    nudgeBoard(w, m.front, r.won);
-    if (m.kind === 'strike') strikeBoard(w, m.hex, r.won, r.destroyed || 0, r.targets || 0);
-    if (m.raidId) resolveRaid(w, m.raidId, !!r.won);
+    // the board: what the sortie did there (the map shows it when it opens again), the stars, the reward
+    const eff = applySortie(w, m, r), st = starsOf(W.type || 'air', r), b = w.board, sk = `${W.type || 'air'}:${m.front}`;
+    b.stars[sk] = Math.max(b.stars[sk] || 0, st.n);
+    const kp = Math.round(80 * st.n * (W.order ? 1.5 : 1));
+    if (kp && window.game && window.game.research) window.game.research.add(kp);
+    this.replay = { from: null, news: [], days: 0, fx: eff.fx };
     applyMission(w, { losses, front: m.front, won: r.won, trust, trustWhy: 'közös harc a fronton', intel: 0.02 });
     // whoever you fight trusts you less: every enemy jet you shoot down costs trust with its country, and a little
     // with the countries allied to it (they saw it, too)
     const trustLines = [];
     {
-      const b0 = trustOf(w, w.player, foe), shot = (r.redLost || []).length, d = 3 + 1.2 * shot;
+      const b0 = trustOf(w, w.player, foe), shot = Object.values(losses[foe]).reduce((x, y) => x + y, 0), d = 3 + 1.2 * shot;
       changeTrust(w, w.player, foe, -d, `harcoltatok egymás ellen (${shot} lelőtt gép)`);
       for (const o of Object.keys(POWERS)) if (o !== w.player && o !== foe && alliedWith(w, foe, o)) changeTrust(w, w.player, o, -d * 0.4, `megtámadtátok a szövetségesét (${POWERS[foe].short})`);
       trustLines.push(`Bizalom ${POWERS[foe].short}: ${Math.round(b0)} → ${Math.round(trustOf(w, w.player, foe))} (harc ellenük)`);
     }
-    this.passDays(DAYS);
+    { const fx = this.replay.fx; this.replay = null; this.passDays(DAYS); this.replay.fx = fx; }
     this.s.sorties++; this.s.radio.push(r.radio); this.radioAvg();
     // awards and promotions
     const extra = [];
@@ -826,7 +737,10 @@ export class CareerMode {
     if (r.scramble && r.scrambleSec != null) extra.push(r.scrambleSec <= 150 ? `Riadó → felszállás: ${r.scrambleSec} s – gyors reakció!` : `Riadó → felszállás: ${r.scrambleSec} s – lassú volt.`);
     const fates = flight ? this.flightFates(flight, r) : '';
     this.save();
-    this.debrief({ ...r, title: m.title, extra: extra.map((e) => `<p class="cr-award">🎖 ${e}</p>`).join('') + fates + this.raceLine() });
+    const G = MISSIONS[W.type || 'air'].goals;
+    const stars = `<div class="wm-result"><div class="big">${[0, 1, 2].map((i) => `<i class="${i < st.n ? 'on' : ''}">★</i>`).join('')}</div><ul>${G.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul>${kp ? `<p><b>+${kp} KP</b>${W.order ? ' (a parancsért másfélszeres)' : ''}</p>` : ''}</div>`;
+    const effect = eff.lines.length ? `<div class="cr-news"><b>🗺 HATÁSA A TÉRKÉPEN</b>${eff.lines.map((l) => `<span>${l}</span>`).join('')}</div>` : '';
+    this.debrief({ ...r, title: m.title, extra: stars + effect + extra.map((e) => `<p class="cr-award">🎖 ${e}</p>`).join('') + fates + this.raceLine() });
   }
   // ---- the pilots: pick who flies a mission you do not fly yourself
   rosterScreen(frontId) {
