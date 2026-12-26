@@ -21,13 +21,14 @@ export class Stunts {
     }
     if (L.houses) { const h = L.houses.at(P.x, P.y); if (h > 0 && P.z < h - 0.5) this.crash(p, 'épület'); }
   }
-  crash(p, what) { if (this.g.tutorial && this.g.tutorial.god) return; p.crash(this.g.world, what === 'épület' ? 'nekirepültél egy épületnek' : `nekirepültél: ${what}`); this.prev = null; }
+  crash(p, what) { if (this.g.tutorial && this.g.tutorial.god) return; const r = this.g.race; if (r && r.air && this.g.opts.assist) { r.bump(what); return; }          // (easy controls: seconds, not the jet)
+    p.crash(this.g.world, what === 'épület' ? 'nekirepültél egy épületnek' : `nekirepültél: ${what}`); this.prev = null; }
   gate(i, a, b) {
     const k = i.kind, g = this.g, half = SPAN[k]; if (this.done.has(i)) return;
     if (half && (a.x < 0) !== (b.x < 0)) { const t = a.x / (a.x - b.x), y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t; if (Math.abs(y) < half && z < -1.5) { this.win(i, `ÁTREPÜLTÉL ${UNDER[k].toUpperCase()} ALATT!`, k === 'chain' ? 'akárcsak Besenyei Péter' : 'ezt kevesen merik', k === 'chain' ? 100 : 60); return; } }
     const G = GATE[k]; if (!G || !G.kp) return; for (const ax of G.both ? ['x', 'y'] : [G.ax]) { const A = ax === 'x' ? [a.x, b.x, a.y, b.y] : [a.y, b.y, a.x, b.x]; if ((A[0] < 0) === (A[1] < 0)) continue; const t = A[0] / (A[0] - A[1]), w = A[2] + (A[3] - A[2]) * t, z = a.z + (b.z - a.z) * t; if (Math.abs(w) < G.w && z > G.z[0] && z < G.z[1]) { this.win(i, G.text, 'ezt kevesen merik', G.kp); return; } } void g;
   }
-  win(i, text, sub, kp) { const g = this.g; this.done.add(i); this.count = (this.count || 0) + 1; g.hud.splash(text, `${sub} · +${kp} KP`, 2.6); g.sounds.play('medal', 0.7); if (g.research) g.research.add(kp); if (g.addScore && !g.tutorial) g.addScore(kp * 2); if (g.medal) g.medal('stunt'); }
+  win(i, text, sub, kp) { const g = this.g; this.done.add(i); this.count = (this.count || 0) + 1; if (!g.race) { g.hud.splash(text, `${sub} · +${kp} KP`, 2.6); g.sounds.play('medal', 0.7); } if (g.research) g.research.add(kp); if (g.addScore && !g.tutorial) g.addScore(kp * 2); if (g.medal) g.medal('stunt'); }
   // ------------------------------------------------------------ is the way from a to b through one of its walls?  (the middle and both wing tips)
   touch(i, a, b, p) {
     const q = p.fm.quat, w = (p.spec.span || 10) * 0.42, r = V(w, 0, 0).applyQuaternion(q), an = i.m.rotation.z, c = Math.cos(-an), s = Math.sin(-an), R = V((r.x * c - r.y * s) / i.s, (r.x * s + r.y * c) / i.s, r.z / i.s); const G = this.grid(i);

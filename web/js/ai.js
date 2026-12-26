@@ -71,6 +71,16 @@ export function steerTowards(fm, direction, c, maxGFrac = 1, precision = 1, nose
   return off;
 }
 
+// The controls for an acceleration (m/s², without gravity): bank into it and pull, never upside down.  For flying along a line
+// (airrace.js); aim, w: the player's own aim is mixed in, w is the weight of the line.
+export function steerAcc(fm, want, c, maxG = 0.95, aim = null, w = 1) {
+  const s = fm.spec, right = fm.right, path = norm(fm.vel, fm.forward), lift = norm(cross(right, path), fm.up), side = cross(path, lift), acc = want.clone();
+  if (aim && w < 1) { const d = norm(aim), off = Math.acos(clamp(dot(d, path), -1, 1)), perp = sub(d, mul(path, dot(d, path))), n = len(perp); acc.multiplyScalar(w); if (n > 1e-5) acc.addScaledVector(perp, (1 - w) * Math.min(1, off * 1.2) * fm.speed / n); }
+  acc.z = Math.max(acc.z + G, 1.5); acc.addScaledVector(path, -dot(acc, path));
+  const roll = Math.atan2(dot(acc, side), dot(acc, lift)), nz = clamp(len(acc) / G * Math.max(0, Math.cos(clamp(roll, -Math.PI / 2, Math.PI / 2))), 0, s.gMax * maxG);
+  c.roll = clamp(roll * 2 - fm.omega.y * 0.32, -1, 1); c.pitch = clamp(nz >= 1 ? (nz - 1) / (s.gMax - 1) : (nz - 1) / (1 - s.gMin), -1, 1); c.yaw = 0; c.postStall = false;
+}
+
 const PLAYER_G = 0.85;
 
 export class PlayerPilot {
@@ -93,6 +103,7 @@ export class PlayerPilot {
     // the instructor keeps a little G margin (~7.6 G) so the pilot does not black out; S pulls the full 9 G.
     // In extreme mode (thrust vectoring) it flies the full 9 G turns itself.
     // It puts the nose on the cursor (not the direction of flight), so the jet always points where you aim.
+    if (this.rail) { steerAcc(fm, this.rail.acc, c, 0.95, this.aim, this.rail.w); return; }          // (the air race's easy controls)
     c.postStall = false;
     steerTowards(fm, this.aim, c, fm.extreme ? 1 : PLAYER_G, fm.extreme ? 1.5 : 1.3, true);
     if (this.yaw !== null) c.yaw = this.yaw;

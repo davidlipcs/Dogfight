@@ -122,13 +122,18 @@ export class HUD {
       // the targeting camera: its own cross and marks, the scopes and the warnings stay
       this.cockpit = false; this.groundMarks(player, world, cam); game.pod.draw(this, cam);
       this.radarScope(player); this.rwrScope(player); this.warnings(player, world); this.missileList(player, world); this.damageDiagram(player, dt);
+    } else if (player && player.alive && game.air) {
+      // the air race (airrace.js): the gates, the others and the clock, none of the weapons
+      if (!camCtl.follow) this.flightSymbols(player, cam, camCtl);
+      if (game.raceTarget) this.raceMark(player, cam, game.raceTarget, game.raceLabel);
+      game.air.board(this, player, cam); this.drawMessages(this.h * 0.68, this.h * 0.68 + 60 * this.u);
     } else if (player && player.alive) {
       this.incomingMissiles(player, cam);
       if (!camCtl.follow) this.flightSymbols(player, cam, camCtl);
       this.targets(player, world, cam);
       this.navMarks(player, cam);
       this.groundMarks(player, world, cam);
-      if (game.raceTarget) this.raceMark(player, cam, game.raceTarget);
+      if (game.raceTarget) this.raceMark(player, cam, game.raceTarget, game.raceLabel);
       if (game.guide) this.guideMark(player, cam, game.guide);
       this.weaponSymbols(player, world, cam, dt);
       if (!camCtl.follow) this.panels(player, world);
@@ -157,12 +162,14 @@ export class HUD {
     this.text(k > 0.25 ? 'MAGAS' : k < -0.25 ? 'ALACSONY' : 'JÓ', cx, cy + hh + 28 * u, k < -0.7 ? RED : WHITE, 10 * u + 2, 'center');
     this.text(`${Math.round(m.dist)} m`, cx, cy + hh + 42 * u, DIM, 10 * u + 2, 'center');
   }
+  // a long line broken at its dots so that it fits
+  lines(t, x, y) { const g = this.g, s = 15 * this.u + 3; g.font = `${s}px ${MONO}`; let row = ''; for (const k of t.split(' · ')) { const n = row ? `${row} · ${k}` : k; if (row && g.measureText(n).width > this.w * 0.62) { this.text(row, x, y, WHITE, s, 'center'); y += s * 1.5; row = k; } else row = n; } this.text(row, x, y, WHITE, s, 'center'); }
   // ring race: the next ring - a ring marker with the distance, or an arrow at the edge
-  raceMark(ac, cam, c) {
+  raceMark(ac, cam, c, label = null) {
     const u = this.u, p = this.project(cam, c), d = len(sub(c, ac.pos));
     if (!p) { this.edgeArrow(cam, c, AMBER); return; }
     this.circle(p[0], p[1], 16 * u, AMBER); this.circle(p[0], p[1], 3 * u, AMBER);
-    this.text(`GYŰRŰ ${(d / 1000).toFixed(1)} km`, p[0], p[1] - 26 * u, AMBER, 12 * u + 2, 'center');
+    this.text(`${label || 'GYŰRŰ'} ${(d / 1000).toFixed(1)} km`, p[0], p[1] - 26 * u, AMBER, 12 * u + 2, 'center');
   }
   // a point to fly to (green diamond, its name and distance; an arrow at the edge when behind)
   guideMark(ac, cam, gd) {
@@ -194,7 +201,7 @@ export class HUD {
   // added layer: score, game mode line, popups, medal banner, camera label
   extras(game, camCtl) {
     const u = this.u, fs = 12 * u + 3;
-    if (game.score !== undefined && !this.tutorial) {
+    if (game.score !== undefined && !this.tutorial && !game.air) {
       const streak = game.streak > 1 ? `   SOROZAT ${game.streak}` : '';
       const line = `PONT ${game.score}${streak}   KREDIT ${game.credits}   KP ${game.kp ?? 0}`;
       this.text(line, 20 * u, 82 * u, AMBER, fs);
@@ -214,10 +221,10 @@ export class HUD {
       this.g.fillRect(x, y - 5 * u, w * (on ? b.active / 4 : b.charge), 10 * u);
       this.text(on ? 'BULLET TIME' : b.charge >= 1 ? 'O = bullet time' : 'bullet time töltődik', x + w + 8 * u, y, on ? AMBER : DIM, 10 * u + 2);
     }
-    if (game.modeLine) this.text(game.modeLine, 20 * u, 102 * u, WHITE, 11 * u + 2);
+    if (game.modeLine && !game.air) this.text(game.modeLine, 20 * u, 102 * u, WHITE, 11 * u + 2);
     if (game.warp) this.warpLine(game.warp);
     if (game.chal && !this.tutorial) this.challengeBox(game.chal, 20 * u, (game.bt ? 138 : 120) * u);
-    let y = this.h / 2 + 70 * u; const px = this.podOn ? this.w / 2 + 400 * u : this.w / 2;
+    let y = game.air ? this.h * 0.36 : this.h / 2 + 70 * u; const px = this.podOn ? this.w / 2 + 400 * u : this.w / 2;
     for (const p of this.popups) {
       const k = Math.min(1, p.t / 0.5), rise = (1.8 - p.t) * 26 * u;
       this.g.globalAlpha = k;
@@ -980,6 +987,7 @@ export class HUD {
   }
   overlay(game) {
     const u = this.u, fs = 12 * u + 3;
+    if (game.air) { if (!this.touchLayout) this.text('H = súgó   Esc = menü   V = kabin', 20 * u, 22 * u, DIM, 11 * u + 2); if (game.banner) this.text(game.banner, this.w / 2, this.h * 0.4, WHITE, 44 * u + 6, 'center', 'Oswald, Impact, sans-serif'); if (game.subBanner) this.lines(game.subBanner, this.w / 2, this.h * 0.4 + 50 * u); return; }
     this.text(`${game.missionLine || `HULLÁM ${game.wave}`}   LELŐVE ${game.kills}   HALÁL ${game.deaths}`, 20 * u, 22 * u, WHITE, fs);
     const hint = this.touchLayout ? '' : this.cockpit ? 'H = súgó   Esc = menü   N = kijelzők nézése   J / K / L = lapozás' : (this.player && this.player.spec.heavy ? 'H = súgó   Esc = menü   V = célzókamera   Szóköz (tartsd) = bombasorozat' : 'H = súgó   Esc = menü   V = kabin   N = kijelzők');
     this.text(hint, 20 * u, 42 * u, DIM, 11 * u + 2);

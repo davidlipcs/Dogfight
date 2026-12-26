@@ -27,7 +27,9 @@ import { keyEditor, buildMap } from './keys.js';
 import { Race, fmtTime } from './race.js';
 import { CanyonRun, LIMIT as CANYON_LIMIT } from './canyon.js';
 import { TubeRun } from './tube.js';
-import { pilotSvg, visorEffect } from './skinart.js';
+import { AirRace, courseHere, COURSES, racePlace } from './airrace.js';
+import { visorEffect } from './skinart.js';
+import { outfitUrl } from './roster.js';
 import { Parachute } from './wreck.js';
 import { room, Link, MAX_PLAYERS, cleanCode, isLinkCode } from './net.js';
 import { NetSession, NET_SCENS, NET_SIDE } from './session.js';
@@ -541,7 +543,7 @@ class Game {
     this.radio.callsign = this.opts.callsign || 'VIPER 1-1';
     this.radio.portraits = { ...(this.opts.portraits || {}) }; this.radio.names = {};
     const ps = this.hangar.pilotSkin;
-    if (ps) this.radio.portraits.you = pilotSvg(ps);                  // the bought flight outfit shows on the radio portrait
+    if (ps) this.radio.portraits.you = outfitUrl(ps.id);                  // the bought flight outfit shows on the radio portrait
     this.radio.cleared = { taxi: false, takeoff: false, land: false };
     const tr = this.testRange;
     this.nav.zone = tr ? { x: tr.x, y: tr.y, r: 1500, engage: 1500, label: 'LŐTÉR' } : { ...ZONE, engage: ZONE.r + ENGAGE_MARGIN };
@@ -590,9 +592,10 @@ class Game {
     if (race) {
       // ring race: 3 km north of the base, heading north, the first ring ahead
       const start = V(field.x, field.y + 3000, 0);
-      if (!this.race) this.race = canyon ? new CanyonRun(this.terrain, this.view.scene) : tube ? new TubeRun(this.terrain, this.view.scene, V(field.x, field.y + 3500, 0)) : new Race(this.terrain, this.view.scene, start, 0);
+      if (!this.race) this.race = canyon ? new CanyonRun(this.terrain, this.view.scene) : tube ? new TubeRun(this.terrain, this.view.scene, V(field.x, field.y + 3500, 0)) : courseHere(this) ? new AirRace(this, courseHere(this)) : new Race(this.terrain, this.view.scene, start, 0);
       this.race.reset();
-      if (tube) { const pose = this.race.startPose(); pos = pose.pos; heading = pose.heading; speed = 230; }
+      if (this.race.air) { const pose = this.race.startPose(); pos = pose.pos; heading = pose.heading; speed = 245; }
+      else if (tube) { const pose = this.race.startPose(); pos = pose.pos; heading = pose.heading; speed = 230; }
       else {
         const r0 = this.race.rings[0];
         pos = add(r0.c, mul(r0.n, -1800));
@@ -666,7 +669,7 @@ class Game {
       this.state.subBanner = this.opts.carrierStart && this.carrier.active !== false ? CAT_HINT : spec.noAB ? TAKEOFF_HINT_NOAB : TAKEOFF_HINT;
     }
     w.addAircraft(ac);
-    this.player = ac; this.pilot = new PlayerPilot(ac);
+    this.player = ac; this.pilot = new PlayerPilot(ac); if (this.race && this.race.air) this.race.field(!this.net.active);
     this.transit = null; this.warp.reset();
     this.pilot.noInstructor = this.simMode;                    // simulator: the jet does what the stick says, nothing more
     this.cam.reset(ac);
@@ -678,7 +681,7 @@ class Game {
     this.autoRespawn = 0; this.assistState = null;
     if (this.opts.quick && !this.firstTips) {               // the four keys once, for a friend who never played
       this.firstTips = true;
-      const t = spec.heavy ? (this.touchOn() ? 'Bal kar: kormány  ·  NÉZET: célzókamera  ·  BOMBA (tartsd): mind más célra  ·  FLARE, ha rakéta jön' : 'Egér: arra fordul a gép  ·  V: célzókamera  ·  Szóköz (tartsd): bombák, mind más célra  ·  X: flare, ha rakéta jön')
+      const t = this.race && this.race.air ? (this.touchOn() ? 'Bal kar: kormány  ·  repülj a kapuk között és a hidak alatt!' : 'Egér: arra fordul a gép  ·  Shift / Z: gáz  ·  repülj a kapuk között és a hidak alatt!') : spec.heavy ? (this.touchOn() ? 'Bal kar: kormány  ·  NÉZET: célzókamera  ·  BOMBA (tartsd): mind más célra  ·  FLARE, ha rakéta jön' : 'Egér: arra fordul a gép  ·  V: célzókamera  ·  Szóköz (tartsd): bombák, mind más célra  ·  X: flare, ha rakéta jön')
         : this.touchOn() ? 'Bal kar: kormány  ·  ÁGYÚ  ·  RAKÉTA (ha zöld a jel)  ·  FLARE, ha rakéta jön'
         : 'Egér: arra fordul a gép  ·  Bal klikk: ágyú  ·  Szóköz: rakéta (ha zöld a jel)  ·  X: flare, ha rakéta jön';
       this.hud.message(t, 'good', 9, 'tips');
@@ -1246,9 +1249,9 @@ class Game {
     const p = this.player, c = p.controls, tr = this.terrain;
     if (!p.alive || p.onGround || p.ejected || this.tutorial) return;
     const a = this.assistState || (this.assistState = { lockT: 0, pull: false });
-    const v = p.vel;
-    let danger = p.pos.z - tr.height(p.pos.x, p.pos.y) < 110 && v.z < 0;
-    for (let t = 0.5; t <= 6 && !danger; t += 0.5) {
+    const v = p.vel, air = this.race && this.race.air; if (air) this.race.help(this.pilot, 0.7, dt);
+    let danger = !air && p.pos.z - tr.height(p.pos.x, p.pos.y) < 110 && v.z < 0;
+    for (let t = 0.5; t <= 6 && !danger && !air; t += 0.5) {
       const x = p.pos.x + v.x * t, y = p.pos.y + v.y * t, z = p.pos.z + v.z * t;
       if (z - tr.height(x, y) < 60 + 12 * t) danger = true;
     }
@@ -1592,7 +1595,7 @@ class Game {
     st.warp = this.player && !this.walking && !this.replay ? this.warpInfo(dt) : null;
     st.meatball = this.meatball();
     st.bt = this.hangar.modOn('bullettime') ? this.bt : null;
-    st.raceTarget = this.race && this.race.target ? this.race.target.c : null;
+    st.raceTarget = this.race && this.race.target ? this.race.target.c : null; st.air = this.race && this.race.air ? this.race : null; st.raceLabel = st.air ? st.air.label() : null;
     st.guide = this.guide || null;                         // a mark to fly to (the back seat's circuit, careermode.js)
     st.pod = this.pod;
     this.hud.touchLayout = this.touchOn() && !this.inMenu;
@@ -1600,7 +1603,7 @@ class Game {
     if (film) this.sounds.film(this.cinema.cam && this.cinema.cam.jet, this.world, this.cam.position, dt);
     else this.sounds.update(this.player, st.paused, this.world, this.cam.position, this.cam.cockpit && !this.cam.follow);
     this.feedback(dt);
-    this.touch.update(this.touchOn() && !st.paused && !this.inMenu, this.player);
+    this.touch.update(this.touchOn() && !st.paused && !this.inMenu, this.player); if (!!st.air !== this.airBody) document.body.classList.toggle('air-race', this.airBody = !!st.air);
     // real frames per second (wall clock; the old counter used the clamped dt and read too high on slow machines)
     const rf = this.realFps, now = performance.now();
     rf.n++;
@@ -2086,6 +2089,7 @@ class Game {
     const prev = this.prevPos || copy(p.pos);
     this.prevPos = copy(p.pos);
     const ev = r.update(dt, p, prev);
+    if (r.air) { r.tick(dt, this.view.stars.visible); if (ev) r.shown(ev); if (ev === 'finish') { this.myFin = this.raceTime(); if (this.net.active) room.send(this.progress()); this.versus(); } return; }
     if (ev === 'finish') { this.myFin = this.raceTime(); if (this.net.active) room.send(this.progress()); this.versus(); }
     if (this.scenario === 'tube' && ev === 'lap') {
       this.addScore(60); this.hud.popup(`${r.lap - 1}. KÖR  ${fmtTime(r.lastLap)}`, 'rgba(255,200,64,0.95)'); this.sounds.play('medal', 0.4);
@@ -2176,6 +2180,7 @@ class Game {
     if (this.tutorial) return '';
     if (this.scenario === 'race' && this.race) {
       const r = this.race;
+      if (r.air) return `${r.text()}${this.friendLine()}`;
       return `GYŰRŰVERSENY · ${Math.min(r.next, r.rings.length)}/${r.rings.length} · ${fmtTime(r.time)} · rekord ${fmtTime(r.best)}${this.friendLine()}`;
     }
     if (this.scenario === 'tube' && this.race) {
@@ -2707,7 +2712,7 @@ async function boot() {
     // research.js: you fly your own jets (test flight: any jet).  A jet that is not yours yet is one of the two
     // free picks while you have one; a match the room starts takes your first own jet instead of a locked one.
     let jetNote = null;
-    if (!tutorial && !benchmark && !opts.onWar && opts.scenario !== 'test' && !research.owns(opts.aircraft)) {
+    if (!tutorial && !benchmark && !opts.onWar && !opts.lend && opts.scenario !== 'test' && !research.owns(opts.aircraft)) {
       const name = ALL[opts.aircraft].short;
       if (research.pickFree(opts.aircraft)) jetNote = `${name}: a tiéd! (ingyenes választás${research.free ? `, még ${research.free} maradt` : ''})`;
       else if (fromPeer) {
@@ -3037,6 +3042,11 @@ async function boot() {
   $('nd-city').innerHTML = TOWN_PLACES.map((t) => `<option value="${t.id}">${t.town}</option>`).join('');
   const playCity = () => { const t = TOWN_PLACES.find((q) => q.id === $('nd-city').value) || TOWN_PLACES[0], tod = $('nd-tod').value; if (!townKeep) townKeep = place; nd.open(false); $('quick').hidden = true; place = { id: t.id, name: t.name, lat: t.lat, lon: t.lon, tod }; start(true, false, false, { ...QUICK, scenario: 'front' }); };
   $('nd-citygo').addEventListener('click', playCity); window.dogfightPlayCity = playCity;
+  // an air race over a city (airrace.js), alone or with the room; jet: only for this flight
+  $('nd-race').innerHTML = COURSES.map((c) => `<option value="${c.id}">${c.name} · ${c.cup}</option>`).join('');
+  const playRace = (id, tod, jet = null) => { if (!townKeep) townKeep = place; if (jet) { if (!planeKeep) planeKeep = pick('plane'); setPick('plane', jet); } nd.open(false); $('quick').hidden = true; place = racePlace(id, tod || 'day'); start(true, false, false, { ...QUICK, scenario: 'race', enemies: 0, loadout: 'default', ...(jet ? { aircraft: jet, lend: true } : {}) }); };
+  $('nd-racego').addEventListener('click', () => playRace($('nd-race').value, $('nd-tod').value)); single.onRace = playRace; window.dogfightPlayRace = playRace;
+  $('q-race').addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } single.open(); single.races(); });
   // a mission of the war map flown with the open room (careermode.js roomFly): o = { place, war, jet, difficulty }; done(r): its result
   window.dogfightRoomWar = {
     count: () => (room.open && room.role === 'host' ? room.members.size : 0),

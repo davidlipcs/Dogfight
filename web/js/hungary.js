@@ -4,7 +4,7 @@
 import { CareerMode } from './careermode.js';
 import { newWar } from './campaign.js';
 import { boardOf, pickOrder } from './warboard.js';
-import { makeRoster, portraitUrl } from './roster.js';
+import { makeRoster, portraitUrl, HELMETS } from './roster.js';
 
 const K = { s: 'dogfight-hu-career', r: 'dogfight-hu-roster', w: 'dogfight-hu-war' }, $ = (id) => document.getElementById(id);
 const pic = (n) => { const p = `war/${n}.jpg`; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[p]) || `assets/${p}`; };
@@ -54,14 +54,14 @@ export class HungarianWar extends CareerMode {
   }
   reset() { this.s = this.war = this.roster = null; if (this.map) { this.map.close(); this.map = null; } for (const k of Object.values(K)) localStorage.removeItem(k); }
   enlist() {
-    const face = (i) => `<label class="cr-face"><input type="radio" name="cr-face" value="${i}" ${i === 0 ? 'checked' : ''}><img src="${portraitUrl({ nation: 'hu', portrait: i })}" alt=""></label>`, real = window.dogfightCareerMode && window.dogfightCareerMode.s;
+    const face = (i) => `<label class="cr-face"><input type="radio" name="cr-face" value="${i}" ${i === 0 ? 'checked' : ''}><img src="${portraitUrl({ nation: 'hu', portrait: i })}" alt=""><b>${HELMETS[i][0]}</b><small>${HELMETS[i][1]}</small></label>`, real = window.dogfightCareerMode && window.dogfightCareerMode.s;
     this.frame(`<div class="we-hero hu-hero"><img src="${pic('hu_gripen')}" alt=""><div><h1><i class="hu-flag"></i> Magyar pilóta a háborúban</h1></div></div><div><div>
       <p>„Hajnali négykor az orosz csapatok átlépték a Kárpátokat. Kecskemét riadókészültségben: tizennégy Gripen védi az ország egét.
       Nem vagyunk egyedül – Európa és Amerika velünk harcol. De az első vonalban mi állunk.”</p>
       <p class="hint">Kiképzés nélkül, rögtön a hadi táblán kezdesz, JAS–39 Gripennel. A háborút Oroszország ellen vívod, a NATO oldalán – ha Kecskemét elesik, vége. Az amerikai karriered ettől független, megmarad.</p>
       <div class="opts"><div class="row"><label class="label" for="cr-name">Neved</label><input id="cr-name" type="text" value="${real && real.name ? String(real.name).replace(/["<>&]/g, '') : 'Kovács Bence'}"></div>
       <div class="row"><label class="label" for="cr-cs">Hívójeled</label><input id="cr-cs" type="text" value="Puma" maxlength="12"></div>
-      <div class="row"><span class="label">Arc</span><div class="cr-faces">${[0, 1, 2, 3].map(face).join('')}</div></div>
+      <div class="row"><span class="label">Sisak</span><div class="cr-faces">${[0, 1, 2, 3].map(face).join('')}</div></div>
       <div class="row"><span class="label">Halál</span><label class="hint"><input type="checkbox" id="cr-perma"> <b>Valódi halál</b>: ha lelőnek és nem katapultálsz (Ctrl+E kétszer), a pályád véget ér.</label></div></div>
       <div class="buttons"><button type="button" class="primary" id="cr-sign">Szolgálatra jelentkezem ▶</button></div></div></div>`, 'Magyar Honvédség · 2027');
     $('cr-sign').onclick = () => {

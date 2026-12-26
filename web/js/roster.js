@@ -45,6 +45,11 @@ export function portraitUrl(p) {
   return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[path]) || `assets/${path}`;
 }
 
+// the hangar's flight outfits (skins.js PILOT_SKINS), rendered like the pilots; without one the grey helmet everybody gets
+export function outfitUrl(id) { const path = id ? `people/outfit_${id}.jpg` : 'people/pilots/us_0.jpg'; return (window.DOGFIGHT_ASSETS && window.DOGFIGHT_ASSETS[path]) || `assets/${path}`; }
+// the four helmets of a nation, as they are called where you choose one
+export const HELMETS = [['Klasszikus', 'szürke, széles csíkkal'], ['Célzó', 'fekete sisakkijelző'], ['Nemzeti', 'fehér, a zászló színeivel'], ['Terepmintás', 'álcafestés, rézszínű üveg']];
+
 // a squadron's worth of pilots for a power (the player's side), all different
 export function makeRoster(power, n = 240, seed = 7) {
   const r = rng(seed * 31 + power.length), out = [], used = new Set();

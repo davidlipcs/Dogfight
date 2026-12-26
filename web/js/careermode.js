@@ -17,7 +17,7 @@ import { OPS, OP_KP, opDay, opSortie } from './ops.js';
 import { MISSIONS, isStrike, starsOf, threatOf, weatherOf, textOf, swarmGoals, cityGoals } from './warmissions.js';
 import { POWERS, FRONTS, QUALITY, NATION_NAMES, newWar, loadWar, saveWar, trustOf, alliedWith, atWar,
   proposeAlliance, proposeCeasefire, answerOffer, simulateDay, aiDiplomacy, applyMission, pickTypes, frontEnemies, changeTrust, COST } from './campaign.js';
-import { makeRoster, rating, afterSortie, restDay, portraitUrl, RANKS, STATUS_HU } from './roster.js';
+import { makeRoster, rating, afterSortie, restDay, portraitUrl, HELMETS, RANKS, STATUS_HU } from './roster.js';
 import { Grader, Incident, sheetHtml, scoreReply, gradeOf, INCIDENT_NAME } from './exam.js';
 import { story, drawPaper, loadImg, savePaper } from './newspaper.js';
 import { cityNear } from './landmarks.js';
@@ -194,7 +194,7 @@ export class CareerMode {
     return RANKS[this.s.rank || 0];
   }
   enlist() {
-    const pick = (i) => `<label class="cr-face"><input type="radio" name="cr-face" value="${i}" ${i === 0 ? 'checked' : ''}><img src="${portraitUrl({ nation: 'us', portrait: i })}" alt=""></label>`;
+    const pick = (i) => `<label class="cr-face"><input type="radio" name="cr-face" value="${i}" ${i === 0 ? 'checked' : ''}><img src="${portraitUrl({ nation: 'us', portrait: i })}" alt=""><b>${HELMETS[i][0]}</b><small>${HELMETS[i][1]}</small></label>`;
     this.frame(`<div class="cr-recruit"><img src="${person('general')}" alt="" class="cr-big"><div>
       <h1>Jelentkezés</h1><p>„Szóval vadászpilóta akarsz lenni? Hosszú út: felszerelés, centrifuga, rádió, T-6, aztán a sugárhajtású gyakorló, és csak utána a vadászgép.
       Közben a világ egyre feszültebb… ha kitör a háború, rád is szükség lesz.”</p>

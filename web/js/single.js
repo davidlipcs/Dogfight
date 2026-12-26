@@ -8,6 +8,8 @@ import { MISSIONS, starsOf, HEAVY_US, textOf, swarmGoals, cityGoals, isStrike } 
 import { AIRCRAFT } from './specs.js';
 import { DUELS, duelOf } from './duel.js';
 import { taskStore } from './challenges.js';
+import { COURSES, MEDALS, raceStore } from './airrace.js';
+import { fmtTime } from './race.js';
 
 const KEY = 'dogfight-single', $ = (id) => document.getElementById(id), KP = 60;
 // key: { name, icon, pic, type (warmissions.js), raid: [who, side, how many], text }
@@ -54,9 +56,24 @@ export class SingleMissions extends CareerMode {
     this.kind = null; const sum = KINDS.reduce((n, k) => n + (this.best[k.key] || 0), 0);
     this.frame(`<h1>Egyedi küldetés</h1><p class="hint">A 3. világháború küldetései karrier nélkül: válassz egyet, és pár másodperc múlva a levegőben vagy. Összesen ${sum} / ${KINDS.length * 3} ★ · minden új csillag ${KP} KP.</p>
       <button type="button" class="sm-front" id="sm-front"><img src="${pic('drop')}" alt=""><b>🛡 Frontcsata</b><small>Tíz támadás egymás után a bázisod ellen: drónraj, bombázók, ejtőernyősök, ászok. Haverokkal is megy: nyiss szobát, és indítsd ott!</small></button>
+      <button type="button" class="sm-front" id="sm-race"><img src="${pic('race')}" alt=""><b>🏁 Légiverseny</b><small>Kapuk között a Dunán, a pesti hidak alatt, három ász ellen. Budapest, London, Párizs és New York: ${COURSES.filter((c) => (raceStore()[c.id] || {}).medal === 0).length} / ${COURSES.length} arany. Haverokkal is megy.</small></button>
       <div class="sm-grid">${KINDS.map((k, i) => `<button type="button" data-k="${i}"><img src="${pic(k.pic)}" alt="" onerror="this.remove()"><b>${k.icon} ${k.name}</b><small>${k.text}</small>${this.row(this.best[k.key] || 0)}</button>`).join('')}</div>`, 'Egyedi küldetés');
     $('sm-front').onclick = () => { this.root.hidden = true; if (this.onFront) this.onFront(); };
+    $('sm-race').onclick = () => this.races();
     for (const x of this.root.querySelectorAll('[data-k]')) x.onclick = () => this.card(KINDS[Number(x.dataset.k)]);
+  }
+  // the air races (airrace.js): the four courses with your best time and medal, the jet, the time of day
+  races() {
+    this.kind = null; const P = this.pickd, S = raceStore(), id = P.race || 'budapest', C = COURSES.find((c) => c.id === id) || COURSES[0], chip = (a, v, t, on) => `<button type="button" data-${a}="${v}" class="${on ? 'on' : ''}">${t}</button>`, easy = $('assist'), jet = JETS.includes(P.jet) ? P.jet : 'f16';
+    this.frame(`<div class="sm-card"><div class="sm-hero"><img src="${pic('race')}" alt=""><h1>🏁 Légiverseny</h1></div><p>Oda-vissza a folyó felett: repülj a pilonok között, kerüld meg a szlalomoszlopot a jelölt oldalon, és bújj át a hidak alatt. Három ász versenyez veled, mindegyik egy érem idejével.</p>
+      <ul class="sm-goals"><li>⏱ Pilont érsz vagy kapu mellett mész el: +3 s</li><li>🌉 Átbújsz egy híd alatt: −2 s</li><li>👻 A legjobb köröd szellemgépként veled repül</li></ul>
+      <div class="sm-race">${COURSES.map((c) => { const s = S[c.id] || {}; return `<button type="button" data-r="${c.id}" class="${c.id === C.id ? 'on' : ''}"><img src="${pic(`race_${c.id}`)}" alt="" onerror="this.remove()"><b>${c.name}</b><i>${s.medal >= 0 ? MEDALS[s.medal][1] : ''}</i><small>${c.cup}</small><span>${s.best ? `legjobb: ${fmtTime(s.best)}` : 'még nem repültél'}</span></button>`; }).join('')}</div><p class="hint">${C.text}</p>
+      <h3>Gép</h3><div class="sm-chips">${JETS.map((j) => chip('j', j, AIRCRAFT[j].short || AIRCRAFT[j].name, j === jet)).join('')}</div>
+      <div class="sm-two"><div><h3>Napszak</h3><div class="sm-chips">${TODS.map(([v, t]) => chip('t', v, t, v === P.tod)).join('')}</div></div><div><h3>Irányítás</h3><div class="sm-chips">${chip('e', 1, 'könnyű: a pályán tart', easy.checked)}${chip('e', 0, 'magam repülök', !easy.checked)}</div></div></div>
+      <div class="buttons sm-foot"><button type="button" class="primary" id="sm-go">▶ Rajt</button><button type="button" id="sm-back">◀ Másik küldetés</button></div></div>`, 'Légiverseny');
+    const on = (a, f) => { for (const x of this.root.querySelectorAll(`[data-${a}]`)) x.onclick = () => { f(x.dataset[a]); this.keep(); const y = this.root.scrollTop; this.races(); this.root.scrollTop = y; }; };
+    on('r', (v) => { P.race = v; }); on('j', (v) => { P.jet = v; }); on('t', (v) => { P.tod = v; }); on('e', (v) => { if (easy.checked !== (v === '1')) easy.click(); });
+    $('sm-back').onclick = () => this.list(); $('sm-go').onclick = () => { this.keep(); this.root.hidden = true; if (this.onRace) this.onRace(C.id, P.tod, jet); };
   }
   card(k) {
     this.kind = k; const P = this.pickd, strike = isStrike(k.type), heavy = strike && !['naval', 'cas', 'scud'].includes(k.type) ? Object.keys(HEAVY_US) : [], jets = k.type === 'naval' ? ['fa18', 'f35'] : JETS;

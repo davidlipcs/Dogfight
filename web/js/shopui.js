@@ -3,7 +3,8 @@
 import { SKINS, PILOT_SKINS, MODS, exportSave, importSave } from './hangar.js';
 import { JET_MODS, KP_KILL, KP_GROUND, jetPrice, PILOT_SKILLS, PILOT_MAX } from './research.js';
 import { RARITY } from './skins.js';
-import { swatch, pilotSvg } from './skinart.js';
+import { swatch } from './skinart.js';
+import { outfitUrl } from './roster.js';
 import { loadPaint, savePaint, paintSkin } from './paint.js';
 import { PainterUI } from './painterui.js';
 import { AIRCRAFT, BANDITS, TRAINERS, PLANE_GROUPS, fmtBR } from './specs.js';
@@ -172,13 +173,13 @@ export class HangarUI {
   }
   pilots() {
     const d = this.h.data, list = PILOT_SKINS.filter((s) => (this.flt.pilots === 'all' || s.rarity === this.flt.pilots) && (!this.own.pilots || d.pilots[s.id]));
-    const none = `<div class="item${d.pilot ? '' : ' sel'}"><b>Alap egyenruha</b><span>Átlátszó napellenző, nincs színezés.</span>${d.pilot ? '<button type="button" class="small" data-act="equip-pilot" data-id="-">Felszerelem</button>' : '<em>felszerelve</em>'}</div>`;
+    const none = `<div class="item big${d.pilot ? '' : ' sel'}" data-fit><img alt="" src="${outfitUrl(null)}" class="fit-pic"><div><b>Alap egyenruha</b></div><span>Zöld repülőruha, szürke sisak. Átlátszó napellenző, nincs színezés.</span>${d.pilot ? '<button type="button" class="small" data-act="equip-pilot" data-id="-">Felszerelem</button>' : '<em>felszerelve</em>'}</div>`;
     const glass = (s) => `${s.mirror ? 'tükörbevonatú ' : ''}üveg · fényáteresztés ${Math.round(s.visorT * 100)}%`;
     return `<p class="hint">Tíz kidolgozott repülő-öltözet. A napellenző valódi üveg: a pilótafülke-nézetben (V) a színe és sötétsége befolyásolja, mit látsz. A rádió portréján és a katapultált pilótán is látszik. Ha a megvett öltözeted: ${PILOT_SKINS.length} van.</p>` + this.filters('pilots', PILOT_SKINS, d.pilots) + '<div class="grid">' + none + list.map((s) => {
       const own = !!d.pilots[s.id], on = d.pilot === s.id;
       const btn = on ? '<em>felszerelve</em>' : own ? `<button type="button" class="small" data-act="equip-pilot" data-id="${s.id}">Felszerelem</button>`
         : `<button type="button" class="small primary" data-act="buy-pilot" data-id="${s.id}">Megveszem</button>`;
-      return `<div class="item big${on ? ' sel' : ''}" style="display:grid;grid-template-columns:120px 1fr;gap:6px 12px"><img alt="" src="${pilotSvg(s)}" style="width:120px;height:140px;border-radius:8px;grid-row:span 4"><div><b>${s.name}</b> <span class="rar rar-${s.rarity}">${RARITY[s.rarity]}</span></div><span>${s.desc}</span><span style="display:flex;align-items:center;gap:8px"><i style="width:18px;height:18px;border-radius:50%;background:${hex(s.visor)};border:1px solid #fff6;display:inline-block"></i>${glass(s)}</span><div>${this.price(s.price, own)} ${btn}</div></div>`;
+      return `<div class="item big${on ? ' sel' : ''}" data-fit><img alt="" src="${outfitUrl(s.id)}" class="fit-pic"><div><b>${s.name}</b> <span class="rar rar-${s.rarity}">${RARITY[s.rarity]}</span></div><span>${s.desc}</span><span style="display:flex;align-items:center;gap:8px"><i style="width:18px;height:18px;border-radius:50%;background:${hex(s.visor)};border:1px solid #fff6;display:inline-block"></i>${glass(s)}</span><div>${this.price(s.price, own)} ${btn}</div></div>`;
     }).join('') + '</div>';
   }
   mods() {

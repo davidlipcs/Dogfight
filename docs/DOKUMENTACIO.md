@@ -1060,6 +1060,24 @@ A nevezetességek és a házak Blenderben készülnek, kódból.
   annyival, amennyit a célvonal elfordul; rövid sorozatokat lőnek, és három tartalék hőkövetőjük van. A találataik a nehézségtől
   függően 26–85%-ot sebeznek. Minden szakasz elején 7 másodpercig alig sebezhetők, így nincs vége egyetlen sorozattól.
 
+### 6.49 Légiverseny a városok felett (`airrace.js`)
+
+- **Négy pálya:** Budapest, London, Párizs, New York (`COURSES`). A pontok a folyó közepére ugranak (`landmarks.js` `waters`), közéjük
+  700 méterenként kerülnek a kapuk: két pilon, szlalomoszlop a jelölt oldalon, híd, a végén Párizsban az Eiffel-torony. Oda-vissza.
+- **Szabályok:** pilon, kihagyott vagy túl magas kapu +3 s, híd alatt −2 s. Senkinek nem kell visszafordulnia. Az alacsony Margit híd
+  felett kell átmenni (alatta is jár a bónusz), a Tower Bridge-nél a két torony között.
+- **Ellenfelek:** három ász a pálya vonalán (`lead`), mindegyik egy érem idejével; a saját legjobb köröd áttetsző szellemgép
+  (`dogfight-airrace` a böngészőben, 5 állapot másodpercenként).
+- **Könnyű irányítás:** `help` + `ai.js steerAcc`: a pálya vonalához húzza a gépet, a hídnak ütközés csak +3 s. Enélkül lezuhansz.
+- **Indítás:** főmenü → Légiverseny, vagy a szoba ablakából együtt. A hely azonosítója `race-<város>`, a küldetésfajta a régi `race`.
+- A kijelzőn nincs fegyver: óra, helyezés, a pálya sávja mindenkivel, sebesség, magasság, éremidők (`board`).
+
+### 6.50 A pilóták képei (`tools/blender/build_pilots.py`)
+
+- 13 nemzet négy-négy sisakja (`assets/people/pilots/<nemzet>_<0-3>.jpg`: klasszikus, sisakkijelzős, nemzeti csíkos, terepmintás) és a
+  hangár tíz ruhája (`outfit_<id>.jpg`) ugyanazzal a modellel készül, mint az ászok portréi (`build_aces.py`), a `skins.js` színeiből.
+- Ezt látod a karrier és a magyar pilóta sisakválasztójában, a hangárban, a századnál és a rádióban.
+
 ## 7. A modellek (Blender)
 
 ![F/A-18E elölről (Blender-render)](../models/fa18/previews/fa18_front.png)
@@ -1177,6 +1195,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/swarm.js` | drónraj és robotrepülők elfogása (`SwarmMission`) |
 | `js/duel.js` | párbaj az ászokkal: a nyolc ász, a párbaj szakaszai, a völgyrepülés |
 | `js/duelintro.js` | a párbaj előtti rövid film |
+| `js/airrace.js` | légiverseny a városok felett: pálya, kapuk, óra, ellenfelek, kijelző |
 | `js/city.js` | fővárosok védelme: célpontok, légvédelem, találatok, a városok szavai |
 | `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (rajzolás, éjszakai fények, Budapest) |
 | `js/citypack.js` | a Blenderben készült városi modellek betöltése, közös anyaguk (éjszakai ablakok, díszkivilágítás, korom) |
@@ -1371,6 +1390,8 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 93 | Városok Blenderben | 74 nevezetesség újraépítve, körülöttük igazi városok: bérházak, sorházak, felhőkarcolók, parkok, éjjel világító ablakok |
 | 94 | A város a háborúban | rombolás, tűzfény, sziréna, elsötétítés, vegyes támadás, átrepülés a hidak alatt |
 | 95 | A párbaj újratöltve | bemutatkozó jelenet, nyolc portré és embléma, nyolc harcstílus, tényleg lövő ászok |
+| 96 | Légiverseny | négy város folyója felett, hidak alatt, három ász ellen, szellemgéppel és érmekkel; haverokkal is |
+| 97 | Új pilótaképek | Blenderben készült sisakok és ruhák a választókban |
 
 ---
 
