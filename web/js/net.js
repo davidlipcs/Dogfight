@@ -15,7 +15,7 @@ const PREFIX = 'dfplus-', CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_L
 const FAST_ID = 77;                         // the negotiated fast channel next to PeerJS's own reliable one
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 // what a guest may say (the host forwards it); the rest (welcome, roster, enemies, wave state) only the host says
-const GUEST_SAYS = new Set(['s', 'hello', 'bye', 'launch', 'dmg', 'kill', 'start', 'prog']);
+const GUEST_SAYS = new Set(['s', 'hello', 'bye', 'launch', 'dmg', 'kill', 'start', 'prog', 'gd', 'cw']);
 const FAST_TYPES = new Set(['s', 'en']);
 
 // PeerJS is loaded only when a room is opened or joined (the one-file offline copy carries it inline)

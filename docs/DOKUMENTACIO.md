@@ -1078,6 +1078,19 @@ A nevezetességek és a házak Blenderben készülnek, kódból.
   hangár tíz ruhája (`outfit_<id>.jpg`) ugyanazzal a modellel készül, mint az ászok portréi (`build_aces.py`), a `skins.js` színeiből.
 - Ezt látod a karrier és a magyar pilóta sisakválasztójában, a hangárban, a századnál és a rádióban.
 
+### 6.51 A 3. világháború együtt (`coopwar.js`, `squad.js`, `roomstrike.js`)
+
+- **Egy térkép az egész szobának:** a gazda térképe (a közös háború – `CoopWar`, saját mentéssel –, a karrierje vagy a magyar háborúja)
+  12 kB-os darabokban megy át (`cw` üzenet), valahányszor változik (kb. 22–27 kB). A többiek élőben látják (`WarWatch`), nézelődhetnek
+  rajta, és küldetést javasolhatnak; a gazdának ez sávként jelenik meg. A vendégnél semmi nem mentődik. A kapott szövegekből a
+  `<>&"` jeleket kivesszük, mielőtt a képernyőre kerülnek.
+- **Földi küldetések szobában:** hadoszlop, csapattámogatás, légibázis, légvédelem, gyár (`roomstrike.js`, a `front.js` szkriptjének `ground`
+  része). Minden gép ugyanabból a magból ugyanazt a célpontot építi fel; a sebzés megy át (`gd`: egység sorszáma, mennyi). A légvédelem
+  mindenkinél a saját pilótájára lő. Ha elfogyott a bombád, 7 km-re a céltól újratölt.
+- **Közös század** (`squad.js`): névre szólóan küldetés, légi győzelem, földi cél, veszteség és rang; a jelentésben és a Legénység fülön.
+- A szoba vendégei csak a `net.js` `GUEST_SAYS` listájában lévő üzeneteket küldhetik: új üzenettípust oda is fel kell venni.
+- A karrier kiképzése (iskola, vizsgák) továbbra is egyedül megy; közösen a háborús szakasz játszható.
+
 ## 7. A modellek (Blender)
 
 ![F/A-18E elölről (Blender-render)](../models/fa18/previews/fa18_front.png)
@@ -1196,6 +1209,7 @@ F/A-18: 19 cm lett lejjebb; az F-22 kabintetője közben valódi buborékformát
 | `js/duel.js` | párbaj az ászokkal: a nyolc ász, a párbaj szakaszai, a völgyrepülés |
 | `js/duelintro.js` | a párbaj előtti rövid film |
 | `js/airrace.js` | légiverseny a városok felett: pálya, kapuk, óra, ellenfelek, kijelző |
+| `js/coopwar.js`, `js/squad.js`, `js/roomstrike.js` | a szoba közös háborúja: térkép, század, földi küldetések |
 | `js/city.js` | fővárosok védelme: célpontok, légvédelem, találatok, a városok szavai |
 | `js/landmarks.js` | nevezetességek 3D-ben a valódi helyükön (rajzolás, éjszakai fények, Budapest) |
 | `js/citypack.js` | a Blenderben készült városi modellek betöltése, közös anyaguk (éjszakai ablakok, díszkivilágítás, korom) |
@@ -1392,6 +1406,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 95 | A párbaj újratöltve | bemutatkozó jelenet, nyolc portré és embléma, nyolc harcstílus, tényleg lövő ászok |
 | 96 | Légiverseny | négy város folyója felett, hidak alatt, három ász ellen, szellemgéppel és érmekkel; haverokkal is |
 | 97 | Új pilótaképek | Blenderben készült sisakok és ruhák a választókban |
+| 98 | A 3. világháború együtt | közös térkép, javaslatok, közös földi küldetések, közös század rangokkal |
 
 ---
 

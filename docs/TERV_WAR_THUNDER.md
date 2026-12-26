@@ -132,3 +132,4 @@ megoldással, saját grafikával. A War Thunder nevét, grafikáját, hangjait, 
 | 7.25 A párbaj újratöltve (jelenet, portrék, harcstílusok) | kész | `duel.js`, `duelintro.js`, `build_aces.py` |
 | 7.26 Légiverseny a városok felett | kész | `airrace.js` |
 | 7.27 Blenderes pilóták a sisakválasztókban | kész | `build_pilots.py` |
+| 7.28 A 3. világháború barátokkal együtt | kész | `coopwar.js`, `squad.js`, `roomstrike.js` |

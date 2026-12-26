@@ -8,6 +8,7 @@ import { WarMap, FRONT_VIEW } from './warmap.js';
 import { OPS, OP_KP, OP_DAYS, opsFor, opStep, isStep, startOp, dropOp, stepName } from './ops.js';
 import { MISSIONS, textOf, contextOf, threatOf, isStrike, weatherOf, SKY_HU, heavyOf, HEAVY_RANK, heavyRec } from './warmissions.js';
 import { portraitUrl, RANKS, STATUS_HU, rating } from './roster.js';
+import { squadHtml } from './squad.js';
 
 const JET = { f16: 'F–16C', f35: 'F–35A', fa18: 'F/A–18E', f15: 'F–15EX', f22: 'F–22A', typhoon: 'Typhoon', rafale: 'Rafale', gripen: 'Gripen', su35: 'Szu–35', su57: 'Szu–57', mig31: 'MiG–31', mig29: 'MiG–29', j20: 'J–20',
   b2: 'B–2A Spirit', b21: 'B–21A Raider', b1b: 'B–1B', b52: 'B–52H' };
@@ -39,7 +40,7 @@ export class WarUI {
         <button type="button" data-tab="pol"><i>🤝</i>Politika</button><button type="button" data-tab="res"><i>🏅</i>Eredmények</button></nav></footer>
       <div class="wm-alert" hidden></div>
       <div class="wm-load"><div><b>HADI TÁBLA</b><span>A világtérkép betöltése…</span><div class="bar"><i></i></div></div></div>`;
-    document.body.appendChild(root);
+    document.body.appendChild(root); root.classList.toggle('watch', !!this.cm.watching);
     for (const e of ['keydown', 'keyup']) root.addEventListener(e, (x) => x.stopPropagation());
     for (const t of root.querySelectorAll('[data-tab]')) t.onclick = () => this.showTab(t.dataset.tab);
     this.$('.wm-news').onclick = () => this.showTab('res');
@@ -73,6 +74,7 @@ export class WarUI {
       if (this.lastView) { Object.assign(m.view, this.lastView); Object.assign(m.goal, this.lastView); } else { m.jump(30, 40, 190); m.view.pitch = m.goal.pitch = 1.15; }
       m.place('snap');
     }
+    if (cm.watching) { if (first && !this.lastView) { const p = orderPlace(); m.flyTo(p[0], p[1], p[2], 0.95); } this.toastBar(`${cm.s.name || 'A gazda'} térképe – nézz körül, és javasolj küldetést!`, 'good'); return; }          // (a guest of the room: coopwar.js)
     const rep = cm.replay; cm.replay = null;
     this.busy = true;
     if (rep) {
@@ -104,6 +106,15 @@ export class WarUI {
     m.refresh();
   }
   renderAll() { this.top(); this.fronts(); this.news(); this.opChip(); if (this.sel) this.card(); }
+  // a guest: the host's map has changed; he looks at something (we follow while we do nothing ourselves)
+  update() { if (!this.map || !this.map.kinds) return; const m = this.map; m.w = m.o.war = this.w; if (this.sel) { const s = this.sel; if ((s.unit && !unitOf(this.b, s.unit)) || (s.raid && !this.b.raids.some((r) => r.id === s.raid))) this.select(null); } m.refresh(); this.renderAll(); if (this.tab !== 'map') this.showTab(this.tab); }
+  follow(sel) { if (this.busy || this.tab !== 'map' || performance.now() - (this.ownT || -1e9) < 12000) return; this.select(sel, { fly: true }); }
+  // the host: somebody in the room would like to fly this one
+  proposal(name, sel) {
+    const b = this.b, u = sel.unit ? unitOf(b, sel.unit) : null, r = sel.raid ? b.raids.find((x) => x.id === sel.raid) : null, f = sel.front ? FRONTS.find((x) => x.id === sel.front) : null; if (!u && !r && !f) return; const old = this.$('.wm-prop'); if (old) old.remove();
+    const d = document.createElement('div'); d.className = 'wm-prop'; d.innerHTML = `<span>👉 <b>${esc(name)}</b> ezt javasolja: <b>${esc(u ? u.name : r ? `${RAIDER_HU[r.type]} → ${r.tname}` : f.name)}</b></span><button type="button" class="wm-go">Megnézem</button><button type="button" class="small">✕</button>`; this.root.appendChild(d); this.sound('rwr_new', 0.35);
+    const [go, no] = d.querySelectorAll('button'); go.onclick = () => { d.remove(); if (!this.busy) this.select(sel, { fly: true }); }; no.onclick = () => d.remove(); setTimeout(() => d.remove(), 25000);
+  }
   showErr(t) { this.toastBar(t, 'bad'); }
   toastBar(t, cls = '') { const d = document.createElement('div'); d.className = `wm-toast ${cls}`; d.textContent = t; this.root.appendChild(d); setTimeout(() => d.remove(), 3200); }
   // guns in the distance: one dull thump of the battle on the screen
@@ -194,7 +205,7 @@ export class WarUI {
     return `<h4>Hadműveletek <small>(három küldetés, nagy csapás a végén · +${OP_KP} KP)</small></h4><div class="wm-ops">${L.map((o, i) => `<div><h5>${OPS[o.key].icon} ${OPS[o.key].name}</h5><p>${OPS[o.key].why}</p>${list(o, -1)}<button type="button" class="wm-opgo" data-op="${i}">Hadművelet indítása</button></div>`).join('')}</div>`;
   }
   // ------------------------------------------------------------------ choosing something on the map
-  onPick(sel) { if (this.busy) return; if (sel && sel.duel) { this.duelBox(sel.duel); return; } this.sound('rclick', 0.4); this.select(sel, { fly: !!(sel && (sel.front || this.map.view.dist > 60)) }); }
+  onPick(sel) { this.ownT = performance.now(); if (this.busy) return; if (sel && sel.duel) { this.duelBox(sel.duel); return; } this.sound('rclick', 0.4); this.select(sel, { fly: !!(sel && (sel.front || this.map.view.dist > 60)) }); }
   select(sel, o = {}) {
     this.sel = sel; this.opt = 0; this.map.select(sel);
     if (this.tab !== 'map') this.showTab('map');
@@ -251,6 +262,7 @@ export class WarUI {
     for (const x of el.querySelectorAll('[data-tod]')) x.onclick = () => { this.pick.tod = x.dataset.tod; this.card(); };
     if (o && this.$('#wm-go')) this.$('#wm-go').onclick = () => this.start(o, true);
     if (o && this.$('#wm-room')) this.$('#wm-room').onclick = () => { if (this.busy) return; const free = (cm.s.rank || 0) >= 3; this.sound('squelch', 0.4); cm.roomFly(o, { jet: free && !heavyOf(this.w.player)[this.pick.jet] ? this.pick.jet : null, tod: free ? this.pick.tod : null, order: this.isOrder(o) }); };
+    if (o && this.$('#wm-prop')) this.$('#wm-prop').onclick = () => { this.ownT = performance.now(); cm.share.propose(this.sel); this.sound('squelch', 0.4); this.toastBar('Elküldtem a javaslatodat', 'good'); };
     if (o && this.$('#wm-full')) this.$('#wm-full').onclick = () => this.start(o, false);
     if (o && this.$('#wm-order')) this.$('#wm-order').onclick = () => this.sendCrew(o);
     void cm;
@@ -290,10 +302,10 @@ export class WarUI {
       <h4>Ajánlott gépek <small>(zöld)</small></h4><div class="wm-jets">${chips}</div>${big}
       ${free ? `<div class="wm-jets tod">${tods.map(([k, n]) => `<button type="button" data-tod="${k}" class="${(this.pick.tod || 'day') === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
       ${crew.length ? `<div class="wm-crew">${crew.map(([p, l]) => `<div><img src="${portraitUrl(p)}" alt=""><span><b>${esc(p.callsign)}</b>${l} · ${jetName(p.type)}</span></div>`).join('')}</div>` : ''}
-      <div class="wm-act"><button type="button" class="wm-go" id="wm-go">${cm.roomCan(o) ? 'Indítás egyedül' : 'Küldetés indítása'}</button>${cm.roomCan(o) ? `<button type="button" class="wm-go wm-room" id="wm-room">👥 A szobával (${cm.roomCan(o)} pilóta)</button>` : ''}</div>
+      ${cm.watching ? `<div class="wm-act"><button type="button" class="wm-go wm-room" id="wm-prop">👉 Ezt javaslom</button></div><p class="wm-tip">A küldetést ${esc(s.name || 'a szoba gazdája')} indítja, és mindenki együtt repüli. A saját gépeddel mész: azt a főmenüben választod ki.</p></div>` : `<div class="wm-act"><button type="button" class="wm-go" id="wm-go">${cm.roomCan(o) ? 'Indítás egyedül' : 'Küldetés indítása'}</button>${cm.roomCan(o) ? `<button type="button" class="wm-go wm-room" id="wm-room">👥 A szobával (${cm.roomCan(o)} pilóta)</button>` : ''}</div>
       ${cm.roomCan(o) ? '' : cm.roomKind(o) ? '<p class="wm-tip">👥 Haverokkal is megy: nyiss szobát a főmenüben (Haverokkal), aztán gyere vissza ide.</p>' : ''}
       ${rank >= 4 ? '<button type="button" class="wm-full wm-send" id="wm-order">🎖 A pilótáim repüljék (nélkülem)</button>' : ''}
-      ${quick && !navy ? '<button type="button" class="wm-full" id="wm-full">teljes felkészüléssel (felszerelés, séta, ellenőrzés)</button>' : navy ? '<p class="wm-tip">Indulás a hordozóról, katapulttal.</p>' : '<p class="wm-tip">Az első bevetésed: teljes felkészülés a felszereléstől a naplóig. Utána egyből a kifutóról is indulhatsz.</p>'}</div>`;
+      ${quick && !navy ? '<button type="button" class="wm-full" id="wm-full">teljes felkészüléssel (felszerelés, séta, ellenőrzés)</button>' : navy ? '<p class="wm-tip">Indulás a hordozóról, katapulttal.</p>' : '<p class="wm-tip">Az első bevetésed: teljes felkészülés a felszereléstől a naplóig. Utána egyből a kifutóról is indulhatsz.</p>'}</div>`}`;
   }
   // who flies with you: stays the same while you look at the card
   plan(o) {
@@ -396,10 +408,11 @@ export class WarUI {
     return `<h2>Légierő</h2><p class="wm-lead">Ha egy hatalom harci kedve nullára esik, leteszi a fegyvert. A sikeres bevetéseid, a megsemmisített csapatok, elesett bázisok és bombázott gyárak törik meg.</p><div class="wm-grid">${Object.keys(POWERS).sort((a, b) => (b === me) - (a === me)).map(one).join('')}</div>`;
   }
   crewHtml() {
+    if (this.cm.watching) return `<h2>A közös század</h2>${squadHtml(this.cm.s)}`;
     const cm = this.cm, s = cm.s, R = cm.roster || (cm.ensureRoster(), cm.roster), rank = s.rank || 0, mate = cm.mate(), W = new Set(s.wingPick || []);
     const ready = R.filter((p) => p.status === 'ready').sort((a, b) => rating(b) - rating(a)), away = R.filter((p) => p.status === 'wounded' || p.status === 'pow'), kia = R.filter((p) => p.status === 'kia');
     const row = (p, pickable) => `<div class="wm-pil${W.has(p.id) ? ' on' : ''}" ${pickable ? `data-w="${p.id}"` : ''}><img src="${portraitUrl(p)}" alt=""><div><b>${RANKS[p.rank]} ${esc(p.name)} „${esc(p.callsign)}”</b><span>${jetName(p.type)} · ${p.sorties} bevetés · ${p.kills} győzelem</span><span>közelharc ${p.dogfight} · rakétás ${p.bvr} · idegek ${p.nerve} · fáradtság ${Math.round(p.fatigue * 100)}%</span></div><em>${p.status === 'ready' ? rating(p) : STATUS_HU[p.status]}</em></div>`;
-    return `<h2>Legénység</h2>${mate ? cm.raceLine() : ''}
+    return `${s.squad && Object.keys(s.squad).length ? `<h2>A közös század</h2>${squadHtml(s)}` : ''}<h2>Legénység</h2>${mate ? cm.raceLine() : ''}
       <p class="wm-lead">${rank >= 2 ? 'Válaszd ki, kik repüljenek veled (legfeljebb 3). Ha nem választasz, a század jelöli ki őket.' : 'A kísérődet és a vezéredet a század jelöli ki. Századosi rangtól te választhatsz.'}</p>
       ${rank >= 4 ? '<div class="buttons"><button type="button" class="small" id="wm-send">Pilóták kiküldése egy frontra (nélküled)</button></div>' : ''}
       <div class="wm-pils">${ready.slice(0, 24).map((p) => row(p, rank >= 2)).join('')}</div>

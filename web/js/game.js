@@ -39,8 +39,10 @@ import { Radio } from './radio.js';
 import { MapPicker } from './mappick.js';
 import { Stunts } from './stunts.js';
 import { FrontBattle } from './front.js';
+import { strikeStart } from './roomstrike.js';
 import { townHere, TOWN_PLACES } from './city.js';
 import { HungarianWar } from './hungary.js';
+import { CoopWar, WarShare } from './coopwar.js';
 import { SingleMissions } from './single.js';
 import { CareerMode } from './careermode.js';
 import { Base, Lobby } from './base.js';
@@ -628,6 +630,8 @@ class Game {
       // quick play (friends mode): inside the combat zone, heading north - the enemies come a few km ahead
       pos = V(ZONE.x + this.rnd.uniform(-2500, 2500), ZONE.y - ZONE.r * 0.5, 4200);
       pos.z = Math.max(pos.z, this.terrain.height(pos.x, pos.y) + 1500); speed = 250;
+    } else if (air && sc === 'front' && strikeStart(this)) {
+      const a = strikeStart(this); pos = a.pos; heading = a.heading; speed = 240;
     } else if (air && sc === 'front' && townHere(this)) {
       // over the town we defend, side by side, facing where they come from (front.js)
       const t = townHere(this), h = t.from * DEG, sl = this.net.active && room.me ? room.me.sl : 0, o = (sl % 2 ? 1 : -1) * Math.ceil(sl / 2) * 260;
@@ -1900,7 +1904,7 @@ class Game {
       if (kind === 'launch' && d.missile && d.missile.shooter === this.wingman) this.radio.event('wing_fox');
       if (kind === 'kill' && d.killer === this.wingman) this.radio.event('wing_splash');
     }
-    if (kind === 'groundkill') { this.groundKill(d); return; }
+    if (kind === 'groundkill') { if (this.front && this.front.ground) this.front.ground.onEvent(kind, d); this.groundKill(d); return; }
     if (kind !== 'kill') return;
     const st = this.state, p = this.player, scen = this.scenario;
     if (d.victim === p && p.ejected) { this.hud.message('Az elhagyott gép lezuhant – a pilóta életben van', 'info', 3, 'eject'); return; }
@@ -2708,11 +2712,11 @@ async function boot() {
       ? { airStart: true, difficulty: 'normal', enemies: 4, mode: 'arcade', aircraft, enemyTypes: ['f16', 'fa18', 'su35', 'typhoon'], loadout, tutorial: false, scenario: 'waves', wingman: 0, benchmark: true }
       : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, brMatch, loadout, tutorial, scenario, wingman,
         assist: !tutorial && $('assist').checked, belt: pick('belt'), testArm: pick('tarm'), testDamage: pick('tdmg') };
-    if (over && !benchmark && !tutorial) Object.assign(opts, over);
+    if (over && !benchmark && !tutorial) Object.assign(opts, over); if (opts.war && opts.war.ground && !tutorial) opts.agLoad = String(opts.war.ground.k || 'army');          // (a strike flown by the room: bombs for everybody)
     // research.js: you fly your own jets (test flight: any jet).  A jet that is not yours yet is one of the two
     // free picks while you have one; a match the room starts takes your first own jet instead of a locked one.
     let jetNote = null;
-    if (!tutorial && !benchmark && !opts.onWar && !opts.lend && opts.scenario !== 'test' && !research.owns(opts.aircraft)) {
+    if (!tutorial && !benchmark && !opts.onWar && !opts.lend && !opts.war && opts.scenario !== 'test' && !research.owns(opts.aircraft)) {
       const name = ALL[opts.aircraft].short;
       if (research.pickFree(opts.aircraft)) jetNote = `${name}: a tiéd! (ingyenes választás${research.free ? `, még ${research.free} maradt` : ''})`;
       else if (fromPeer) {
@@ -2736,7 +2740,7 @@ async function boot() {
     if (!tutorial && !benchmark && room.open && NET_SCENS.has(opts.scenario)) {
       room.introduce(me());                                    // the jet may have changed in the menu
       // the whole room flies the same match (a friend who joins later comes straight into it)
-      if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, ...(opts.war ? { war: opts.war } : {}), place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon, ...(place.tod ? { tod: place.tod } : {}) } });
+      if (!fromPeer) room.send({ t: 'start', scen: opts.scenario, quick: !!opts.quick, ...(opts.war ? { war: opts.war } : {}), place: placeKey(place) === 'island' ? null : { id: place.id, name: place.name, lat: place.lat, lon: place.lon, ...(place.tod ? { tod: place.tod } : {}), ...(place.site ? { site: { kind: place.site.kind, bearing: place.site.bearing } } : {}) } });
     }
     if (!tutorial && !benchmark) { career.data.matches++; career.save(); }
     $('menu').hidden = true;
@@ -2817,6 +2821,10 @@ async function boot() {
   for (const id of ['open-single', 'q-single']) { const el = $(id); if (el) el.addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } single.open(); }); }
   // the war as a Hungarian pilot, with a save of its own (hungary.js)
   const hun = window.dogfightHungary = new HungarianWar(launch); hun.onClose = () => goLobby();
+  // the war of a room (coopwar.js): one map for everybody
+  const coop = window.dogfightCoop = new CoopWar(launch); coop.onClose = () => share.o.home(); coop.jet = () => pick('plane'); coop.nameOf = () => netName();
+  const share = window.dogfightWarShare = new WarShare({ hosts: [careerMode, hun, coop], changed: () => dlgShow(), home: () => { if (window.game && !window.game.opts.lobby) window.dogfightRoomBack(true); else { $('menu').hidden = true; $('quick').hidden = false; $('net-host').click(); } },
+    free: () => { const g = window.game; return !g || g.inMenu || !!g.opts.lobby; }, hide: () => { nd.open(false); $('menu').hidden = true; $('quick').hidden = true; } });
   for (const id of ['open-hun', 'q-hun']) { const el = $(id); if (el) el.addEventListener('click', () => { const g = window.game; if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } hun.open(); }); }
   // the story (story.js): eight chapters with a briefing, stars and KP
   const story = window.dogfightStory = new Story({ launch, research, onClose: () => goLobby() });
@@ -2873,6 +2881,8 @@ async function boot() {
         ? 'Küldd el a kódot vagy a meghívót a barátaidnak (Messenger, Discord…). Aki beírja, belép – akár meccs közben is. Amit a Küldetésnél indítasz, azt az egész szoba együtt repüli.'
         : 'Bent vagy a szobában. Amit bárki elindít (Hullámok = közös harc, Csapatharc, versenyek, közös repülés), azt mindenki együtt repüli.';
       $('nd-startwrap').hidden = false;
+      { const host = room.role === 'host', wars = [['coop', coop.s && coop.war && !coop.war.over ? `A közös háborúnk (${coop.war.day}. nap)` : 'Új közös háború']]; if (careerMode.s && careerMode.s.alive && careerMode.s.stage === 'ww3' && careerMode.s.branch !== 'navy' && careerMode.war && careerMode.war.started) wars.push(['career', `A karrierem háborúja (${careerMode.war.day}. nap)`]); if (hun.s && hun.s.alive && hun.war) wars.push(['hun', `A magyar háborúm (${hun.war.day}. nap)`]);
+        const sel = $('nd-war'), was = sel.value; sel.innerHTML = wars.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); if (wars.some(([v]) => v === was)) sel.value = was; sel.hidden = !host; $('nd-warwrap').hidden = !host && !share.data; $('nd-wargo').textContent = host ? '🌍 3. világháború' : '🌍 A közös térképre'; }
       const list = [...room.members.values()].sort((a, b) => a.sl - b.sl);
       $('nd-members').innerHTML = list.map((m) => `<span class="mem${m.id === room.myId ? ' me' : ''}">${m.id === 'p0' ? '👑 ' : ''}${esc(m.n)}${m.id === room.myId ? ' (te)' : ''} · ${esc(planeName(m.a))} · ${m.tm ? 'B' : 'A'} csapat</span>`).join('')
         + `<span class="hint">${list.length}/${MAX_PLAYERS} pilóta · a Csapatharcban az A és a B csapat harcol egymással</span>`;
@@ -2894,8 +2904,8 @@ async function boot() {
   room.on('start', (m) => {
     if (!m || !NET_SCENS.has(m.scen)) return;
     const pl = m.place && typeof m.place === 'object' && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon)
-      ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon, ...(TODS_OK.has(m.place.tod) ? { tod: m.place.tod } : {}) } : null;
-    nd.open(false); $('quick').hidden = true; if (pl && /^(city|war)-/.test(pl.id) && !townKeep) townKeep = place; for (const c of [careerMode, hun, single]) { c.root.hidden = true; if (c.map) c.map.close(); }          // (the room calls: leave the map)
+      ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon, ...(TODS_OK.has(m.place.tod) ? { tod: m.place.tod } : {}), ...(m.place.site && /^(army|cas|airbase|sead|factory)$/.test(m.place.site.kind) && Number.isFinite(m.place.site.bearing) ? { site: { kind: m.place.site.kind, bearing: m.place.site.bearing } } : {}) } : null;
+    nd.open(false); $('quick').hidden = true; if (pl && /^(city|war)-/.test(pl.id) && !townKeep) townKeep = place; for (const c of [careerMode, hun, single, coop, share.watch]) { c.root.hidden = true; if (c.map) c.map.close(); }          // (the room calls: leave the map)
     setPick('scen', m.scen); place = pl || PLACES[0]; showPlace(); showHints();
     fromPeer = true;
     try { start(true, false, false, m.quick ? { quick: true, airStart: true, carrierStart: false, ...(m.war && typeof m.war === 'object' ? { war: m.war } : {}) } : null); } finally { fromPeer = false; }
@@ -2909,7 +2919,8 @@ async function boot() {
     openDlg('room');
     if (room.open || room.status === 'connecting') return;
     $('nd-msg').textContent = 'Szoba nyitása… (pár másodperc)';
-    try { await room.create(me()); $('nd-msg').textContent = ''; } catch (e) { fail(e); }
+    try { await room.create(me()); room.introduce(me()); $('nd-msg').textContent = ''; }          // (the name may have been typed meanwhile)
+    catch (e) { fail(e); }
     dlgShow();
   });
   $('net-join').addEventListener('click', () => { if (room.open) { room.leave(); netShow(); } else openDlg('join'); });
@@ -2931,7 +2942,7 @@ async function boot() {
     const m = /room=([A-Za-z0-9]+)/.exec(raw) || /\b([A-Za-z0-9]{5})\b(?!.*\b[A-Za-z0-9]{5}\b)/.exec(raw.replace(/https?:\/\/\S+/g, ''));
     const code = cleanCode(m ? m[1] : raw);
     $('nd-msg').textContent = `Belépés a(z) ${code} szobába…`;
-    try { await room.join(code, me()); $('nd-msg').textContent = ''; dlgShow(); } catch (e) { fail(e); }
+    try { await room.join(code, me()); room.introduce(me()); $('nd-msg').textContent = ''; dlgShow(); share.hello(); } catch (e) { fail(e); }
   };
   $('nd-enter').addEventListener('click', enter);
   $('nd-room').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
@@ -3050,12 +3061,15 @@ async function boot() {
   // a mission of the war map flown with the open room (careermode.js roomFly): o = { place, war, jet, difficulty }; done(r): its result
   window.dogfightRoomWar = {
     count: () => (room.open && room.role === 'host' ? room.members.size : 0),
-    fly(o, done) { if (!townKeep) townKeep = place; if (!planeKeep) planeKeep = pick('plane'); setPick('plane', o.jet); place = o.place; $('quick').hidden = true; start(true, false, false, { ...QUICK, scenario: 'front', aircraft: o.jet, loadout: 'default', difficulty: o.difficulty || 'normal', war: o.war, onWar: done }); },
+    fly(o, done) { share.fly = true; if (!townKeep) townKeep = place; if (!planeKeep) planeKeep = pick('plane'); setPick('plane', o.jet); place = o.place; $('quick').hidden = true; start(true, false, false, { ...QUICK, scenario: 'front', aircraft: o.jet, loadout: 'default', difficulty: o.difficulty || 'normal', war: o.war, onWar: done }); },
   };
   // the others: back to the room's window after it
-  window.dogfightRoomBack = async () => { await goLobby(); $('menu').hidden = true; $('quick').hidden = false; $('net-host').click(); };
+  window.dogfightRoomBack = async (plain) => { await goLobby(); $('menu').hidden = true; if (plain !== true && share.back()) return; $('quick').hidden = false; $('net-host').click(); };
+  // the common map: which of the host's wars it shows
+  $('nd-wargo').addEventListener('click', () => { if (room.role !== 'host') { share.show(); return; } const w = $('nd-war').value, cm = w === 'career' ? careerMode : w === 'hun' ? hun : coop, g = window.game; if (cm === coop) coop.begin(netName()); if (g) { g.inMenu = true; g.pause(); g.showOverlay(null); } nd.open(false); $('quick').hidden = true; cm.open(); });
   $('nd-pvp').addEventListener('click', () => { nd.open(false); $('quick').hidden = true; start(true, false, false, { scenario: 'pvp', airStart: true, carrierStart: false, mode: 'arcade', quick: true }); });
   const goLobby = async () => {
+    share.fly = false;
     if (townKeep) { place = townKeep; townKeep = null; if (planeKeep) { setPick('plane', planeKeep); planeKeep = null; } showPlace(); saveMenu(); }
     let game = window.game;
     const opts = lobbyOpts();

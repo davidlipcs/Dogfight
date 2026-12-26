@@ -13,6 +13,7 @@ import { homeDefence } from './sites.js';
 import { RIVALS, makeAce } from './aces.js';
 import { CityGuard, townHere } from './city.js';
 import { room } from './net.js';
+import { RoomStrike, GROUND, cleanGround } from './roomstrike.js';
 
 // raid: [type, how many, + per friend]; f: fighters; types: which; ace: the rivals who lead it
 const RU = ['su35', 'mig29', 'su35', 'mig31'], CN = ['j20', 'su35'];
@@ -32,7 +33,7 @@ export const STAGES = [
 export function cleanScript(o) {
   if (!o || typeof o !== 'object') return null; const str = (v, n) => String(v || '').replace(/[<>&"]/g, '').slice(0, n), int = (v, a, b) => (Number.isFinite(v) ? Math.max(a, Math.min(b, Math.round(v))) : a);
   const raid = (Array.isArray(o.raid) ? o.raid : []).slice(0, 2).filter((r) => Array.isArray(r) && BANDITS[r[0]]).map((r) => [r[0], int(r[1], 1, 20), int(r[2], 0, 3)]), types = (Array.isArray(o.types) ? o.types : []).filter((t) => BANDITS[t] && !BANDITS[t].bomber).slice(0, 8);
-  return { name: str(o.name, 40) || 'KÜLDETÉS', sub: str(o.sub, 90), raid, f: int(o.f, 0, 8), types: types.length ? types : ['su35'], ace: (Array.isArray(o.ace) ? o.ace : []).filter((a) => RIVALS[a]).slice(0, 1), dir: Number.isFinite(o.dir) ? o.dir : null };
+  return { name: str(o.name, 40) || 'KÜLDETÉS', sub: str(o.sub, 90), raid, f: int(o.f, 0, 8), types: types.length ? types : ['su35'], ace: (Array.isArray(o.ace) ? o.ace : []).filter((a) => RIVALS[a]).slice(0, 1), dir: Number.isFinite(o.dir) ? o.dir : null, ground: cleanGround(o.ground) };
 }
 const HURT = { geran: 4, kh101: 8, cj20: 8, ka52: 8, il76: 13, y20: 13 }, SLOW = { geran: [62, 15500, 330], kh101: [215, 27000, 95], ka52: [72, 13000, 70] };
 const MAX_JETS = 5, PAUSE = 9, HOLD = 280;
@@ -44,8 +45,10 @@ export class FrontBattle {
     // over a capital: the town is what we defend, its landmarks are the targets (city.js)
     this.town = townHere(g); if (this.town) { const h = this.town.from * DEG; this.front = h; this.city = new CityGuard(g, this.town.id, V(Math.sin(h), Math.cos(h), 0), !g.net.guest); this.base = this.city.at; }
     if (this.script && this.script.dir !== null) this.front = this.script.dir;
-    const c = this.base; this.area = { x: c.x + Math.sin(this.front) * 10000, y: c.y + Math.cos(this.front) * 10000, r: 9000, engage: 60000 }; g.nav.zone = { ...this.area, r: 9000, label: 'A FRONT' }; g.nav.base.r = 1; this.r = rng(Math.floor(Math.random() * 1e9));
-    if (!g.net.guest) { const gf = g.world.ground || (g.world.ground = new GroundForces(g.terrain, 7, { skill: 0.4 })); gf.time = g.world.time; if (!gf.sites.some((s) => s.home)) homeDefence(gf, f); }
+    // a strike: the target on the ground takes the base's place (roomstrike.js)
+    if (this.script && this.script.ground) { const S = this.ground = new RoomStrike(this, this.script.ground); this.base = V(S.site.x, S.site.y, g.terrain.height(S.site.x, S.site.y)); this.front = Math.atan2(S.dir.x, S.dir.y); }
+    const c = this.base; this.area = this.ground ? { x: c.x, y: c.y, r: 7000, engage: 16000 } : { x: c.x + Math.sin(this.front) * 10000, y: c.y + Math.cos(this.front) * 10000, r: 9000, engage: 60000 }; if (!this.ground) g.nav.zone = { ...this.area, r: 9000, label: 'A FRONT' }; g.nav.base.r = 1; this.r = rng(Math.floor(Math.random() * 1e9));
+    if (!g.net.guest && !this.ground) { const gf = g.world.ground || (g.world.ground = new GroundForces(g.terrain, 7, { skill: 0.4 })); gf.time = g.world.time; if (!gf.sites.some((s) => s.home)) homeDefence(gf, f); }
   }
   // the words: the base, or the town
   w(s) { const t = this.town; return t ? s.replace('FRONTCSATA', 'VÁROSVÉDELEM').replace('a bázis felett', `${t.name} felett`).replace('a bázist közben javítják', 'a tüzeket közben eloltják').replace('ne érjék el a bázist', `ne érjék el ${t.acc}`).replace('a bázisig', 'a városig').replace('A BÁZISRA', 'A VÁROSRA').replace('A BÁZISON', 'A VÁROSBAN').replace('A BÁZIS ELESETT', `${t.name.toUpperCase()} ELESETT`).replace('BÁZIS', t.name.toUpperCase()).replace('bázis:', `${t.name}:`).replace('a bázis elesett', 'a várost lerombolták') : s; }
@@ -54,11 +57,12 @@ export class FrontBattle {
   get stage() { return this.g.state.wave ? this.stages[(this.g.state.wave - 1) % this.stages.length] : null; }
   get round() { return this.script ? 0 : Math.floor((this.g.state.wave - 1) / this.stages.length); }
   alive() { return this.g.world.aircraft.filter((a) => a.team !== 'blue' && a.alive); }
-  line() { return this.script ? `${this.script.name} · ${this.script.raid.length ? `átjutott: ${this.passed}` : 'légi csata'}` : this.w(`${this.town ? 'VÁROSVÉDELEM' : 'FRONTCSATA'}${this.round > 0 ? ` · ${this.round + 1}. kör` : ''} · bázis: ${Math.max(0, Math.round(this.hp))}%`); }
+  line() { return this.script ? `${this.script.name} · ${this.ground ? `cél: ${this.ground.got} / ${this.ground.need}` : this.script.raid.length ? `átjutott: ${this.passed}` : 'légi csata'}` : this.w(`${this.town ? 'VÁROSVÉDELEM' : 'FRONTCSATA'}${this.round > 0 ? ` · ${this.round + 1}. kör` : ''} · bázis: ${Math.max(0, Math.round(this.hp))}%`); }
   // the bar at the top: the stage, the base's strength, who is still coming and when the first one is there
   bar() {
     const g = this.g, st = g.state, el = this.el || (this.el = document.getElementById('frontbar')); if (!el) return; const on = !g.inMenu && !g.replay && !g.photo && !(g.hud.big && g.hud.big.t < 2.6);
     if (el.hidden === on) el.hidden = !on; if (!on) return;
+    if (this.ground) { const j = this.alive().length, k = this.ground, hp = Math.min(100, Math.round(k.got / k.need * 100)), html = `<div><b>${this.script.name}</b><span>${k.line()}${j ? ` · ${j} vadász` : ''}</span></div><div class="fb"><small>CÉLOK</small><i><u style="width:${hp}%"></u></i><small>${hp}%</small></div>`; if (html !== this.html) { this.html = html; el.innerHTML = html; } return; }
     const s = this.stage, A = this.alive(), B = this.base; let eta = 1e9, r = 0, j = 0;
     for (const a of A) { if (!a.spec.bomber) { j++; continue; } if (a.counted) continue; r++; const d = Math.hypot(a.pos.x - B.x, a.pos.y - B.y), v = Math.max(30, Math.hypot(a.vel.x, a.vel.y)); eta = Math.min(eta, d / v); }
     const hp = Math.max(0, Math.round(this.hp)), t = !st.waveActive ? (hp <= 0 ? 'a bázis elesett – mindjárt újra' : 'készülj, mindjárt jönnek') : `${r ? `<b>${r}</b> támadó${eta < 900 ? ` · <b>${Math.floor(eta / 60)}:${String(Math.floor(eta % 60)).padStart(2, '0')}</b> a bázisig` : ''}` : ''}${r && j ? ' · ' : ''}${j ? `${j} vadász` : ''}`;
@@ -70,12 +74,13 @@ export class FrontBattle {
     const g = this.g, st = g.state; this.t += dt; if (this.troops) this.troops.update(dt);
     for (const x of this.soon) x.s -= dt; const due = this.soon.filter((x) => x.s <= 0); this.soon = this.soon.filter((x) => x.s > 0); for (const x of due) x.f();
     if ((this.barT = (this.barT || 0) - dt) <= 0) { this.barT = 0.25; this.bar(); }
-    if (g.net.guest) return;
+    if (this.ground && this.phase !== 'done') this.ground.step(dt); if (g.net.guest) return;
     if (this.phase === 'wait') { this.wait -= dt; if (this.wait <= 0) this.begin(); return; }
     if (this.phase === 'done') return;
     if (this.phase === 'fallen') { this.wait -= dt; if (this.wait <= 0) { this.hp = 100; if (this.city) { this.city.heal(); this.bits = 0; } st.wave = 0; this.phase = 'wait'; this.wait = 3; } return; }
     const A = this.alive(), jets = A.filter((a) => !a.raider).length;
     if (this.queue.length && (jets < 2 || (this.t > 60 && jets < MAX_JETS))) this.jet(this.queue.shift());
+    if (this.ground) { const x = this.ground.decided(); if (x) this.end(x === 1); return; }
     if (this.t > HOLD) for (const a of A) { a.alive = false; g.world.aircraft = g.world.aircraft.filter((x) => x !== a); }          // (whoever is left has no fuel)
     if (!this.queue.length && !this.soon.length && !this.alive().length) this.won();
   }
@@ -90,7 +95,7 @@ export class FrontBattle {
   players() { const N = this.g.net; return N.active ? 1 + N.humans.size : 1; }
   say(s) {
     const g = this.g; g.hud.splash(s.name, this.w(s.sub), 2); g.sounds.play('rwr_new', 0.35);
-    g.radio.say('awacs', s.raid ? `${g.radio.callsign}, Magic: raid inbound for ${this.town ? this.town.en : 'home plate'}. Stop them!` : `${g.radio.callsign}, Magic: fighters inbound. Defend ${this.town ? this.town.en : 'the base'}!`, 1500);
+    g.radio.say('awacs', this.ground ? `${g.radio.callsign}, Magic: target area ahead, seventeen kilometres. Cleared in hot!` : s.raid ? `${g.radio.callsign}, Magic: raid inbound for ${this.town ? this.town.en : 'home plate'}. Stop them!` : `${g.radio.callsign}, Magic: fighters inbound. Defend ${this.town ? this.town.en : 'the base'}!`, 1500);
   }
   spec(type) { return BANDITS[type] || BANDITS.su35; }
   put(type, x, y, z, hdg, v, name) {
@@ -99,7 +104,7 @@ export class FrontBattle {
     ac.fm.vel = V(Math.sin(hdg) * v, Math.cos(hdg) * v, 0); ac.specKey = type; g.world.addAircraft(ac); return ac;
   }
   jet(q) {
-    const g = this.g, s = this.stage, a = this.dir + (this.r() - 0.5) * 0.5, side = q.ace, type = side ? RIVALS[side].jets[side === 'ru' && this.round ? 1 : 0] : q.type, B = this.base, d = 24000 + this.r() * 3000;
+    const g = this.g, s = this.stage, a = this.dir + (this.r() - 0.5) * 0.5, side = q.ace, type = side ? RIVALS[side].jets[side === 'ru' && this.round ? 1 : 0] : q.type, B = this.base, d = (this.ground ? 9000 : 24000) + this.r() * 3000;
     const ac = this.put(type, B.x + Math.sin(a) * d, B.y + Math.cos(a) * d, 4500 + this.r() * 2200, a + Math.PI, 250);
     new AIPilot(ac, side ? { easy: 'normal', normal: 'hard' }[g.opts.difficulty] || 'ace' : g.opts.difficulty || 'easy', this.area);
     this.jets.push(type); if (side) { const A = RIVALS[side]; makeAce(ac, A, { toughness: 1.4 }); ac.bounty = 800; g.radio.names.ace = `★ ${A.name.toUpperCase()}`; g.radio.say('ace', A.hello, 3500); }
@@ -141,16 +146,16 @@ export class FrontBattle {
   // your own hits: a drone or a cruise missile is not an air victory in the report
   mine(v) { if (v && /^(geran|kh101|cj20)$/.test(v.specKey)) this.drones = (this.drones || 0) + 1; }
   // the war map's mission is over: the host's war gets the result, the others go back to the room
-  end() {
-    const g = this.g, st = g.state, ok = !this.sent || this.passed <= Math.floor(this.sent * 0.4), T = this.town; st.waveActive = false; this.phase = 'done'; this.over = ok ? 1 : 2; this.finale(); const time = this.t; if (g.net.active) room.send({ t: 'st', wave: st.wave, active: false, ...this.state() });          // (told at once)
+  end(done = null) {
+    const g = this.g, st = g.state, ok = done !== null ? done : !this.sent || this.passed <= Math.floor(this.sent * 0.4), T = this.town; st.waveActive = false; this.phase = 'done'; this.over = ok ? 1 : 2; this.finale(); const time = this.t; if (g.net.active) room.send({ t: 'st', wave: st.wave, active: false, ...this.state() });          // (told at once)
     // counted a little later: the last hits are still being booked
-    const result = () => { const sp = (g.player && g.player.spec) || {}; return { won: ok, why: null, status: 'ok', kills: Math.max(0, st.kills - (this.drones || 0)), killTypes: [], playerType: g.opts.aircraft, blueLost: Array(Math.min(6, st.deaths || 0)).fill(g.opts.aircraft), redLost: this.jets.slice(), radio: 100, time, hpLeft: st.deaths ? 0.5 : g.player && g.player.alive ? Math.max(0, g.player.hp / sp.hp) : 0.5,
-      ...(this.sent ? { bombers: this.sent, bombersThrough: this.passed, swarm: this.script.raid.some((x) => x[0] === 'geran' || x[0] === 'kh101' || x[0] === 'cj20'), ...(this.script.raid.some((x) => /^(geran|kh101|cj20)$/.test(x[0])) ? { dronesDown: this.sent - this.passed, dronesMine: this.drones || 0 } : {}) } : {}), ...(this.city && this.sent ? { city: { id: T.id, name: T.name, acc: T.acc, hit: this.city.hit.slice() } } : {}), room: [...g.net.humans.values()].map((h) => h.name || h.n || 'Pilóta').slice(0, 7) }; };
+    const result = () => { const sp = (g.player && g.player.spec) || {}; return { won: ok, why: null, status: 'ok', kills: Math.max(0, st.kills - (this.drones || 0)), killTypes: [], playerType: g.opts.aircraft, blueLost: Array(Math.min(6, st.deaths || 0)).fill(g.opts.aircraft), redLost: this.jets.filter((_, i) => !this.ground || i < this.jets.length - this.alive().length), radio: 100, time, hpLeft: st.deaths ? 0.5 : g.player && g.player.alive ? Math.max(0, g.player.hp / sp.hp) : 0.5,
+      ...(this.ground ? this.ground.result() : {}), ...(this.sent ? { bombers: this.sent, bombersThrough: this.passed, swarm: this.script.raid.some((x) => x[0] === 'geran' || x[0] === 'kh101' || x[0] === 'cj20'), ...(this.script.raid.some((x) => /^(geran|kh101|cj20)$/.test(x[0])) ? { dronesDown: this.sent - this.passed, dronesMine: this.drones || 0 } : {}) } : {}), ...(this.city && this.sent ? { city: { id: T.id, name: T.name, acc: T.acc, hit: this.city.hit.slice() } } : {}), rows: g.net.active ? g.net.rows().slice(0, 8).map((x) => ({ name: x.name, k: x.k, d: x.d, g: this.ground ? (x.me ? this.ground.mine : this.ground.by.get(x.id) || 0) : 0 })) : null, room: [...g.net.humans.values()].map((h) => h.name || h.n || 'Pilóta').slice(0, 7) }; };
     this.later(6, () => { if (g.opts.onWar) g.opts.onWar(result()); });
   }
   finale() {
-    const g = this.g, ok = this.over === 1; g.hud.splash(ok ? 'KÜLDETÉS TELJESÍTVE' : 'NEM SIKERÜLT', this.sent || this.script.raid.length ? (ok ? 'a támadók nagy részét megállítottátok' : 'túl sokan jutottak át') : 'miénk az ég', 3.4); g.sounds.play(ok ? 'medal' : 'caution', 0.7);
-    g.radio.say('awacs', ok ? 'All flights, Magic: mission complete. Outstanding work!' : 'All flights, Magic: they got through. Return to base.', 700); if (ok) { g.research.add(120); g.hud.popup('+120 KP', 'rgba(255,200,64,0.95)'); }
+    const g = this.g, ok = this.over === 1; g.hud.splash(ok ? 'KÜLDETÉS TELJESÍTVE' : 'NEM SIKERÜLT', this.ground ? (ok ? 'a cél megsemmisült, szép munka!' : 'a cél túlélte') : this.sent || this.script.raid.length ? (ok ? 'a támadók nagy részét megállítottátok' : 'túl sokan jutottak át') : 'miénk az ég', 3.4); g.sounds.play(ok ? 'medal' : 'caution', 0.7);
+    g.radio.say('awacs', ok ? 'All flights, Magic: mission complete. Outstanding work!' : `All flights, Magic: ${this.ground ? 'target still standing' : 'they got through'}. Return to base.`, 700); if (ok) { g.research.add(120); g.hud.popup('+120 KP', 'rgba(255,200,64,0.95)'); }
   }
   reward(bonus, last) {
     const g = this.g, p = g.player; if (this.town && p && p.alive && !p.ejected) { p.rearm(); p.fm.fuel = Math.max(p.fm.fuel, p.spec.internalFuel * 0.7); this.later(2.5, () => g.hud.message('ÚJRATÖLTVE a következő támadásra', 'good', 3, 'rearm')); }          // (the airfield is far from the town)

@@ -5,6 +5,7 @@
 //   conversion (a dogfight) -> wings -> air policing as a wingman, then as a flight lead -> World War 3.
 // In the war: missions at real places (world map), your own flights and the other powers' air forces
 // (campaign.js), the pilots you command (roster.js), awards and promotions; at the top, the politics.
+import { GROUND } from './roomstrike.js';
 import { AIRCRAFT } from './specs.js';
 import { CALLS, recognise } from './radio.js';
 import { V, DEG } from './util.js';
@@ -532,13 +533,13 @@ export class CareerMode {
       }) }, place);
   }
   // the same mission with the friends in the open room: air battles, and raids that come at something of ours
-  roomKind(o) { const r = o.raid && this.war.board.raids.find((x) => x.id === o.raid); return this.s.branch !== 'navy' && (o.type === 'air' || (o.type === 'intercept' && !!r && r.type !== 'hunters' && !isBallistic(r.type))); }
+  roomKind(o) { const r = o.raid && this.war.board.raids.find((x) => x.id === o.raid); return this.s.branch !== 'navy' && (o.type === 'air' || !!GROUND[o.type] || (o.type === 'intercept' && !!r && r.type !== 'hunters' && !isBallistic(r.type))); }
   roomCan(o) { const R = window.dogfightRoomWar; return R && this.roomKind(o) ? R.count() : 0; }
   roomFly(o, x = {}) {
     const ord = this.makeOrder(o, x), m = this.missionOf(ord, o, x), p = this.placeOf(o), rank = this.s.rank || 0, fair = m.red.map((r) => r.type).filter((t) => t !== undefined), raid = m.raid ? [[m.raid.type, m.raid.n, m.raid.type === 'geran' ? 2 : 1]] : [], ace = m.red.some((r) => r.ace) ? [ord.foe] : [];
     if (m.over) { p.lat = m.over[0]; p.lon = m.over[1]; } this.root.hidden = true; if (this.map) this.map.close(); if (x.alert) m.alert = true;
-    const sub = raid.length ? 'állítsátok meg őket, mielőtt célba érnek' : 'szerezzétek meg a légi fölényt';
-    window.dogfightRoomWar.fly({ place: { id: `war-${o.type}`, name: m.title, lat: p.lat, lon: p.lon, tod: m.tod || 'day' }, jet: m.playerType, difficulty: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard', 'ace'][rank], war: { name: m.title.toUpperCase().slice(0, 40), sub, raid, f: Math.min(6, ace.length ? fair.length - 1 : fair.length), types: fair, ace, dir: ord.bearing } }, (r) => {
+    const G = GROUND[o.type], ground = G ? { k: o.type, s: 1 + Math.floor(Math.random() * 1e9), z: Math.min(3, (m.size ?? 1) + (window.dogfightRoomWar.count() > 2 ? 1 : 0)), m: m.sam || 0, foe: ord.foe, b: ord.bearing, jets: m.parked, r: m.raider || null } : null, sub = G ? G.sub : raid.length ? 'állítsátok meg őket, mielőtt célba érnek' : 'szerezzétek meg a légi fölényt';
+    window.dogfightRoomWar.fly({ place: { id: `war-${o.type}`, name: m.title, lat: p.lat, lon: p.lon, tod: m.tod || 'day', ...(ground ? { site: p.site } : {}) }, jet: m.playerType, difficulty: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard', 'ace'][rank], war: { name: m.title.toUpperCase().slice(0, 40), sub, raid, f: Math.min(6, ace.length ? fair.length - 1 : fair.length), types: fair, ace, dir: ord.bearing, ...(ground ? { ground } : {}) } }, (r) => {
       this.s.radio.push(100); this.handleFate(r); r.withRoom = true; this.afterWarMission(m, ord.foe, r, null);
     });
   }
@@ -805,7 +806,8 @@ export class CareerMode {
     const stars = `<div class="wm-result"><div class="big">${[0, 1, 2].map((i) => `<i class="${i < st.n ? 'on' : ''}">★</i>`).join('')}</div><ul>${G.map((g, i) => `<li class="${st.ok[i] ? 'got' : ''}">${st.ok[i] ? '✔' : '✖'} ${g}</li>`).join('')}</ul>${kp ? `<p><b>+${kp} KP</b>${W.order ? ' (a parancsért másfélszeres)' : ''}</p>` : ''}</div>`;
     const effect = eff.lines.length ? `<div class="cr-news"><b>🗺 HATÁSA A TÉRKÉPEN</b>${eff.lines.map((l) => `<span>${l}</span>`).join('')}</div>` : '';
     const rankNow = this.s.rank || 0, lastAward = extra.find((e) => /^KITÜNTETÉS|Rend|Star|Medal|Kereszt|kereszt/.test(e)) || '';
-    this.debrief({ ...r, title: m.title, extra: stars + effect + extra.map((e) => `<p class="cr-award">🎖 ${e}</p>`).join('') + fates + this.raceLine() });
+    const S = r.withRoom && window.dogfightWarShare ? window.dogfightWarShare.report(this, m, r, st.n, eff.lines) : null, crew = S ? window.dogfightWarShare.rowsHtml({ rows: S.rows, up: S.up, l: [] }) : '';
+    this.debrief({ ...r, title: m.title, extra: stars + crew + effect + extra.map((e) => `<p class="cr-award">🎖 ${e}</p>`).join('') + fates + this.raceLine() });
     if (r.won && (st.n === 3 || (r.kills || 0) >= 3 || (op && op.done))) this.showPaper(m, r, { op: op && op.done ? op.name : null, award: lastAward, rank: rankNow }).catch((e) => console.warn('paper', e));
   }
   // an outstanding sortie: the next morning's front page (newspaper.js) under the report, with a button to save it

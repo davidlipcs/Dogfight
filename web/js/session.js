@@ -21,6 +21,7 @@ import { paintSkin } from './paint.js';
 // the matches a room plays together, and how far apart the jets start side by side (m)
 export const NET_SCENS = new Set(['waves', 'front', 'pvp', 'race', 'canyon', 'tube', 'free']);
 export const NET_SIDE = { race: 40, canyon: 25, tube: 35, free: 90, waves: 120, front: 120 };
+const DRONE = /^(geran|kh101|cj20)$/;             // (no air victories)
 const MAX_GUN_DAMAGE = 40;                       // the most one packet may hurt a jet
 
 // what comes from the other machines is not trusted: a malformed or absurd packet is dropped
@@ -42,6 +43,7 @@ export class NetSession {
     room.on('launch', (m, f) => this.onLaunch(m, f));
     room.on('dmg', (m, f) => this.onDamage(m, f));
     room.on('kill', (m, f) => this.onKill(m, f));
+    room.on('gd', (m, f) => { const F = this.game.front; if (m && this.active && F && F.ground && !F.over) F.ground.told(m, f); });          // (a strike flown together: roomstrike.js)
     room.on('prog', (m, f) => { if (m && isNum(m.n, 0, 1e4) && isNum(m.total, 0, 1e4)) { this.prog.set(f, m); this.game.versus(); } });
     room.on('closed', () => { this.clear(); this.game.hud.message('A szoba bezárult (a nyitója kilépett) – egyedül repülsz tovább', 'warn', 5, 'net'); });
   }
@@ -219,12 +221,12 @@ export class NetSession {
     const cause = ['pilot', 'wing', 'tail', 'fire'].includes(m.c) ? m.c : null;
     if (victim && victim.ghost && (victim.human ? m.v === from : from === 'p0')) this.ghostDies(victim, killer, typeof m.w === 'string' ? m.w.slice(0, 24) : 'crash', cause);
     if (m.v === from && typeof m.k !== 'object') this.bump(m.v, typeof m.k === 'string' ? m.k : null);     // (only the victim's own machine speaks for it)
+    else if (this.coop && from === 'p0' && victim && !victim.human && victim !== this.game.player && !DRONE.test(victim.specKey) && typeof m.k === 'string') this.bump(m.v, m.k);          // (together against the enemy: his jets count)
     if (this.pvp && this.host && m.v === from) this.tally(m.v, m.k);
   }
-  // the table: a death of a player, and the kill of another player (an AI's death or kill is not counted)
+  // the table: a death of a player, and who shot whom down (the enemy's jets count when the room fights together)
   bump(victimId, killerId) {
-    this.boardAt = performance.now();
-    const isH = (id) => typeof id === 'string' && (id === room.myId || room.members.has(id));
+    const isH = (id) => typeof id === 'string' && (id === room.myId || room.members.has(id)); if (isH(victimId)) this.boardAt = performance.now();
     const row = (id) => { let r = this.board.get(id); if (!r) this.board.set(id, r = { k: 0, d: 0 }); return r; };
     if (isH(victimId)) row(victimId).d++;
     if (isH(killerId) && killerId !== victimId) row(killerId).k++;
@@ -259,7 +261,7 @@ export class NetSession {
       if (v !== p && !this.isMyAI(v)) return;
       const vid = this.idOf(v), kid = k ? this.idOf(k) : null;
       room.send({ t: 'kill', v: vid, k: kid, w: d.weapon, c: d.cause || null });
-      if (v === p) this.bump(vid, kid);
+      if (v === p || (this.coop && kid && !DRONE.test(v.specKey))) this.bump(vid, kid);
       if (this.pvp && this.host) this.tally(vid, kid);
     }
   }
