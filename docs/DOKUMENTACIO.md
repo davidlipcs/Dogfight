@@ -1084,6 +1084,8 @@ A nevezetességek és a házak Blenderben készülnek, kódból.
   12 kB-os darabokban megy át (`cw` üzenet), valahányszor változik (kb. 22–27 kB). A többiek élőben látják (`WarWatch`), nézelődhetnek
   rajta, és küldetést javasolhatnak; a gazdának ez sávként jelenik meg. A vendégnél semmi nem mentődik. A kapott szövegekből a
   `<>&"` jeleket kivesszük, mielőtt a képernyőre kerülnek.
+- **Rakétavadászat és AWACS-vadászat szobában:** az indítók idejét és az AWACS riadóját a gazda dönti el, a többiek bitekben kapják (`bits`,
+  `fromHost`), és az órájuk is a gazdáéhoz igazodik. Egyedül marad: a kíséret, a tengeri csapás, a tankolás és a párbaj.
 - **Földi küldetések szobában:** hadoszlop, csapattámogatás, légibázis, légvédelem, gyár (`roomstrike.js`, a `front.js` szkriptjének `ground`
   része). Minden gép ugyanabból a magból ugyanazt a célpontot építi fel; a sebzés megy át (`gd`: egység sorszáma, mennyi). A légvédelem
   mindenkinél a saját pilótájára lő. Ha elfogyott a bombád, 7 km-re a céltól újratölt.
@@ -1407,6 +1409,7 @@ játék saját függvényeivel mértük és próbáltuk ki (lásd 11.); automata
 | 96 | Légiverseny | négy város folyója felett, hidak alatt, három ász ellen, szellemgéppel és érmekkel; haverokkal is |
 | 97 | Új pilótaképek | Blenderben készült sisakok és ruhák a választókban |
 | 98 | A 3. világháború együtt | közös térkép, javaslatok, közös földi küldetések, közös század rangokkal |
+| 99 | Közös rakéta- és AWACS-vadászat | a szoba két új küldetésfajtája |
 
 ---
 

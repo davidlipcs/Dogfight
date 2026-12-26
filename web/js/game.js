@@ -2712,7 +2712,7 @@ async function boot() {
       ? { airStart: true, difficulty: 'normal', enemies: 4, mode: 'arcade', aircraft, enemyTypes: ['f16', 'fa18', 'su35', 'typhoon'], loadout, tutorial: false, scenario: 'waves', wingman: 0, benchmark: true }
       : { airStart: (airStart === true) || tutorial, carrierStart: airStart === 'carrier' && !tutorial, difficulty, enemies, mode: tutorial ? 'arcade' : mode, aircraft, enemyTypes, brMatch, loadout, tutorial, scenario, wingman,
         assist: !tutorial && $('assist').checked, belt: pick('belt'), testArm: pick('tarm'), testDamage: pick('tdmg') };
-    if (over && !benchmark && !tutorial) Object.assign(opts, over); if (opts.war && opts.war.ground && !tutorial) opts.agLoad = String(opts.war.ground.k || 'army');          // (a strike flown by the room: bombs for everybody)
+    if (over && !benchmark && !tutorial) Object.assign(opts, over); if (opts.war && opts.war.ground && opts.war.ground.k !== 'awacs' && !tutorial) opts.agLoad = String(opts.war.ground.k || 'army');          // (a strike flown by the room: bombs for everybody)
     // research.js: you fly your own jets (test flight: any jet).  A jet that is not yours yet is one of the two
     // free picks while you have one; a match the room starts takes your first own jet instead of a locked one.
     let jetNote = null;
@@ -2904,7 +2904,7 @@ async function boot() {
   room.on('start', (m) => {
     if (!m || !NET_SCENS.has(m.scen)) return;
     const pl = m.place && typeof m.place === 'object' && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon)
-      ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon, ...(TODS_OK.has(m.place.tod) ? { tod: m.place.tod } : {}), ...(m.place.site && /^(army|cas|airbase|sead|factory)$/.test(m.place.site.kind) && Number.isFinite(m.place.site.bearing) ? { site: { kind: m.place.site.kind, bearing: m.place.site.bearing } } : {}) } : null;
+      ? { id: String(m.place.id || 'net').slice(0, 40), name: String(m.place.name || 'Helyszín').slice(0, 60), lat: m.place.lat, lon: m.place.lon, ...(TODS_OK.has(m.place.tod) ? { tod: m.place.tod } : {}), ...(m.place.site && /^(army|cas|airbase|sead|factory|scud)$/.test(m.place.site.kind) && Number.isFinite(m.place.site.bearing) ? { site: { kind: m.place.site.kind, bearing: m.place.site.bearing } } : {}) } : null;
     nd.open(false); $('quick').hidden = true; if (pl && /^(city|war)-/.test(pl.id) && !townKeep) townKeep = place; for (const c of [careerMode, hun, single, coop, share.watch]) { c.root.hidden = true; if (c.map) c.map.close(); }          // (the room calls: leave the map)
     setPick('scen', m.scen); place = pl || PLACES[0]; showPlace(); showHints();
     fromPeer = true;

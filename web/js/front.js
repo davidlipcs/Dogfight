@@ -13,7 +13,7 @@ import { homeDefence } from './sites.js';
 import { RIVALS, makeAce } from './aces.js';
 import { CityGuard, townHere } from './city.js';
 import { room } from './net.js';
-import { RoomStrike, GROUND, cleanGround } from './roomstrike.js';
+import { makeTask, cleanGround } from './roomstrike.js';
 
 // raid: [type, how many, + per friend]; f: fighters; types: which; ace: the rivals who lead it
 const RU = ['su35', 'mig29', 'su35', 'mig31'], CN = ['j20', 'su35'];
@@ -46,7 +46,7 @@ export class FrontBattle {
     this.town = townHere(g); if (this.town) { const h = this.town.from * DEG; this.front = h; this.city = new CityGuard(g, this.town.id, V(Math.sin(h), Math.cos(h), 0), !g.net.guest); this.base = this.city.at; }
     if (this.script && this.script.dir !== null) this.front = this.script.dir;
     // a strike: the target on the ground takes the base's place (roomstrike.js)
-    if (this.script && this.script.ground) { const S = this.ground = new RoomStrike(this, this.script.ground); this.base = V(S.site.x, S.site.y, g.terrain.height(S.site.x, S.site.y)); this.front = Math.atan2(S.dir.x, S.dir.y); }
+    if (this.script && this.script.ground) { const S = this.ground = makeTask(this, this.script.ground); this.base = V(S.site.x, S.site.y, g.terrain.height(S.site.x, S.site.y)); this.front = Math.atan2(S.dir.x, S.dir.y); }
     const c = this.base; this.area = this.ground ? { x: c.x, y: c.y, r: 7000, engage: 16000 } : { x: c.x + Math.sin(this.front) * 10000, y: c.y + Math.cos(this.front) * 10000, r: 9000, engage: 60000 }; if (!this.ground) g.nav.zone = { ...this.area, r: 9000, label: 'A FRONT' }; g.nav.base.r = 1; this.r = rng(Math.floor(Math.random() * 1e9));
     if (!g.net.guest && !this.ground) { const gf = g.world.ground || (g.world.ground = new GroundForces(g.terrain, 7, { skill: 0.4 })); gf.time = g.world.time; if (!gf.sites.some((s) => s.home)) homeDefence(gf, f); }
   }
@@ -95,7 +95,7 @@ export class FrontBattle {
   players() { const N = this.g.net; return N.active ? 1 + N.humans.size : 1; }
   say(s) {
     const g = this.g; g.hud.splash(s.name, this.w(s.sub), 2); g.sounds.play('rwr_new', 0.35);
-    g.radio.say('awacs', this.ground ? `${g.radio.callsign}, Magic: target area ahead, seventeen kilometres. Cleared in hot!` : s.raid ? `${g.radio.callsign}, Magic: raid inbound for ${this.town ? this.town.en : 'home plate'}. Stop them!` : `${g.radio.callsign}, Magic: fighters inbound. Defend ${this.town ? this.town.en : 'the base'}!`, 1500);
+    g.radio.say('awacs', this.ground ? `${g.radio.callsign}, Magic: ${{ awacs: 'their radar plane is thirty kilometres ahead. Stay low, or it will see you!', scud: 'four missile launchers ahead, spread out. Find them before they fire!' }[this.script.ground.k] || 'target area ahead, seventeen kilometres. Cleared in hot!'}` : s.raid ? `${g.radio.callsign}, Magic: raid inbound for ${this.town ? this.town.en : 'home plate'}. Stop them!` : `${g.radio.callsign}, Magic: fighters inbound. Defend ${this.town ? this.town.en : 'the base'}!`, 1500);
   }
   spec(type) { return BANDITS[type] || BANDITS.su35; }
   put(type, x, y, z, hdg, v, name) {
@@ -169,15 +169,15 @@ export class FrontBattle {
   }
   lost() { const g = this.g, n = g.state.wave; g.hud.splash(this.w('A BÁZIS ELESETT'), `${n > 1 ? `${n - 1} támadást vertetek vissza` : 'legyetek gyorsabbak'} · mindjárt újra`, 2.4); g.radio.say('awacs', `All flights, Magic: ${this.town ? this.town.en : 'home plate'} is gone. Regroup, we will try again.`, 600); }
   // ------------------------------------------------------------------ a guest: what the host tells
-  state() { return { wave: this.g.state.wave, active: !!this.g.state.waveActive, b: Math.round(this.hp), f: this.phase === 'fallen' ? 1 : 0, ...(this.city ? { h: this.bits || 0 } : {}), ...(this.script ? { e: this.over || 0, p: this.passed } : {}) }; }
+  state() { return { wave: this.g.state.wave, active: !!this.g.state.waveActive, b: Math.round(this.hp), f: this.phase === 'fallen' ? 1 : 0, ...(this.city ? { h: this.bits || 0 } : {}), ...(this.script ? { e: this.over || 0, p: this.passed, ...(this.ground ? { x: this.ground.bits(), c: Math.round(this.t) } : {}) } : {}) }; }
   fromHost(m) {
     const st = this.g.state, was = st.wave, on = st.waveActive; if (typeof m.b === 'number' && m.b >= 0 && m.b <= 100) { if (m.b < this.hp - 0.5) { let what = null; if (this.city) what = this.told(m.h, true); if (!what) this.boom(); if (m.b > 0) this.g.hud.message(what ? `TALÁLAT: ${what.toUpperCase()} · ${this.town.name} ${m.b}%` : this.w(`TALÁLAT A BÁZISON! · maradt ${m.b}%`), 'bad', 4, 'front'); } else if (this.city) this.told(m.h, false); this.hp = m.b; }
-    const g0 = this.g; if (this.script) { if (Number.isInteger(m.p)) this.passed = m.p; if (m.e && !this.over) { this.over = m.e === 1 ? 1 : 2; st.waveActive = false; this.finale(); setTimeout(() => { if (g0.front === this && window.dogfightRoomBack) window.dogfightRoomBack(); }, 7000); return; } if (this.over) return; }
+    const g0 = this.g; if (this.script) { if (Number.isInteger(m.p)) this.passed = m.p; if (this.ground) { if (m.x) this.ground.fromHost(m.x); if (m.active && Number.isInteger(m.c) && m.c >= 0 && m.c < 2000 && Math.abs(m.c - this.t) > 1.5) this.t = m.c; } if (m.e && !this.over) { this.over = m.e === 1 ? 1 : 2; st.waveActive = false; this.finale(); setTimeout(() => { if (g0.front === this && window.dogfightRoomBack) window.dogfightRoomBack(); }, 7000); return; } if (this.over) return; }
     st.wave = m.wave; st.waveActive = !!m.active; if (m.f && !this.down) { this.down = true; st.wave = was; this.lost(); st.wave = m.wave; } else if (!m.f) this.down = false;
     if (st.waveActive && (m.wave !== was || !on) && this.stage) this.say(this.stage);
     if (on && !st.waveActive && !m.f && m.wave > 0) this.reward(100 * m.wave, m.wave % STAGES.length === 0);
   }
   // the host's list of the hit buildings: burn the ones that are new here
   told(h, loud) { if (!Number.isInteger(h) || h < 0 || h > 65535) return null; if ((this.bits || 0) & ~h) { this.city.heal(); this.bits = 0; } const add = h & ~(this.bits || 0); this.bits = h; let name = null; for (let k = 0; k < this.city.marks.length; k++) if (add & (1 << k)) { name = this.city.marks[k].name; this.city.strike(k, loud); } return name; }
-  dispose() { const el = document.getElementById('frontbar'); if (el) el.hidden = true; if (this.troops) { this.troops.dispose(); this.troops = null; } this.g.nav.base.r = 14000; }
+  dispose() { const el = document.getElementById('frontbar'); if (el) el.hidden = true; if (this.troops) { this.troops.dispose(); this.troops = null; } if (this.ground) this.ground.dispose(); this.g.nav.base.r = 14000; }
 }
